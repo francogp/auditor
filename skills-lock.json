@@ -68,15 +68,15 @@
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "computedHash": "7d4453f798d7785c945972abe0871493caf884fa3ee82725cc71e783de6176ea",
-      "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+      "computedHash": "ac7f5e4da794edf7939deeef09bce56c3e5d24de32d63c04eea2b8adb8b05880",
+      "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
     },
     "fallow": {
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github",
       "skillPath": "fallow/skills/fallow/SKILL.md",
-      "computedHash": "1772e9be5fed6c3b90f7f1908be7dfd3013f500a3807aea3276528375a145c3e",
-      "commit": "9b942b97ffca520bdfeb9f30210c597e9ebe3543"
+      "computedHash": "655d9978b784525867d2356c9e8c6a11c0a3989b89d27f171a7bab30b3c93cdd",
+      "commit": "67d221f3b648be720c8a1f5fc68b9e776b013d2a"
     },
     "fallow-review": {
       "source": "fallow-rs/fallow-skills",

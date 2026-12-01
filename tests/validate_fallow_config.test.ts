@@ -213,8 +213,10 @@ describe('ValidateFallowConfigAuditor', () => {
 
   describe('Clean Execution', () => {
     it('passes with zero errors on a valid, synchronized configuration', async () => {
+      const mainFile = path.join(scratchDir, 'src/main.ts');
       const targetFile = path.join(scratchDir, 'src/logic/calc.ts');
       fs.mkdirSync(path.dirname(targetFile), { recursive: true });
+      fs.writeFileSync(mainFile, 'export const app = 1;\n', 'utf-8');
       fs.writeFileSync(
         targetFile,
         'export const ADD = (a: number, b: number) => a + b;\n',
@@ -254,6 +256,9 @@ describe('ValidateFallowConfigAuditor', () => {
 
   describe('Auto-Fix Verification', () => {
     it('scaffolds canonical .fallowrc.json when missing and fix: true is set', async () => {
+      const entryFile = path.join(scratchDir, 'src/index.ts');
+      fs.mkdirSync(path.dirname(entryFile), { recursive: true });
+      fs.writeFileSync(entryFile, 'export const ok = true;\n', 'utf-8');
       const configPath = path.join(scratchDir, '.fallowrc.json');
       expect(fs.existsSync(configPath)).toBe(false);
 
@@ -261,6 +266,7 @@ describe('ValidateFallowConfigAuditor', () => {
       const result = await auditor.fix();
 
       expect(fs.existsSync(configPath)).toBe(true);
+      expect(result.findings).toStrictEqual([]);
       expect(result.summary.errors).toBe(0);
       expect(result.status).toBe('passed');
 
@@ -268,7 +274,7 @@ describe('ValidateFallowConfigAuditor', () => {
       expect(createdContent.entry).toContain('src/index.ts');
       expect(createdContent.ignorePatterns).toContain('dist/**');
       expect(createdContent.typeAware).toBeUndefined();
-      expect(createdContent.duplicates?.nearMiss).toBe(false);
+      expect(createdContent.duplicates?.near).toBe(false);
       expect(createdContent.duplicates?.mode).toBe('mild');
     });
 
@@ -331,7 +337,7 @@ describe('ValidateFallowConfigAuditor', () => {
       const config = {
         entry: ['.auditor/audit.config.ts'],
         duplicates: {
-          nearMiss: false,
+          near: false,
           mode: 'mild',
           minLines: 20,
           minTokens: 120
@@ -359,12 +365,12 @@ describe('ValidateFallowConfigAuditor', () => {
       Reflect.set(auditor, 'currentFixActive', true);
 
       const config: Record<string, unknown> & {
-        duplicates: { nearMiss?: boolean; mode?: string; minLines?: number };
+        duplicates: { near?: boolean; mode?: string; minLines?: number };
         health: { maxCrap?: number };
       } = {
         $schema: 'https://fallow.tools/schema/config.json',
         duplicates: {
-          nearMiss: false,
+          near: false,
           mode: 'lenient',
           minLines: 20
         },
@@ -375,7 +381,7 @@ describe('ValidateFallowConfigAuditor', () => {
 
       const modified = validateUndeclaredFallowEntries(config, auditor);
       expect(modified).toBe(true);
-      // Canonical defaults in auditor: nearMiss: false, mode: 'mild', maxCrap: 0, minLines removed
+      // Canonical defaults in auditor: near: false, mode: 'mild', maxCrap: 0, minLines removed
       expect(config.duplicates.mode).toBe('mild');
       expect(config.duplicates.minLines).toBeUndefined();
       expect(config.health.maxCrap).toBe(0);
@@ -689,6 +695,32 @@ describe('ValidateFallowConfigAuditor', () => {
       expect(cleared).toBe(true);
       expect(satelliteConfig.ignoreExports).toBeUndefined();
       expect(FALLOW_REDUNDANT_CONFIG_DIAGNOSTIC_KINDS).toContain('ignore-exports-name-unmatched');
+    });
+
+    it('ignores node-modules-missing when package.json is absent and reports it when package.json exists', async () => {
+      const auditorWithoutPkg = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      validateFallowWorkspaceDiagnostics(
+        [{ kind: 'node-modules-missing', message: 'node_modules directory is missing' }],
+        auditorWithoutPkg
+      );
+      const withoutPkgResult = await auditorWithoutPkg.finishAudit();
+      expect(
+        withoutPkgResult.findings.some((f) => f.ruleId === 'fallow-config-workspace-diagnostic')
+      ).toBe(false);
+
+      fs.writeFileSync(path.join(scratchDir, 'package.json'), '{}', 'utf-8');
+
+      const auditorWithPkg = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      validateFallowWorkspaceDiagnostics(
+        [{ kind: 'node-modules-missing', message: 'node_modules directory is missing' }],
+        auditorWithPkg
+      );
+      const withPkgResult = await auditorWithPkg.finishAudit();
+      const diagnostics = withPkgResult.findings.filter(
+        (f) => f.ruleId === 'fallow-config-workspace-diagnostic'
+      );
+      expect(diagnostics).toHaveLength(1);
+      expect(diagnostics[0]?.context).toBe('node-modules-missing');
     });
   });
 });

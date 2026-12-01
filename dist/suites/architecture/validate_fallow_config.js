@@ -73,7 +73,10 @@ function createDefaultFallowConfigContent() {
 			"scratch/**",
 			"tests/**"
 		],
-		duplicates: { ...DEFAULT_FALLOW_DUPLICATES_SETTINGS },
+		duplicates: {
+			near: DEFAULT_FALLOW_DUPLICATES_SETTINGS.nearMiss,
+			mode: DEFAULT_FALLOW_DUPLICATES_SETTINGS.mode
+		},
 		health: { maxCrap: 0 }
 	}, null, 2) + "\n";
 }
@@ -429,6 +432,8 @@ const FALLOW_REDUNDANT_CONFIG_DIAGNOSTIC_KINDS = [
 	...FALLOW_IGNORE_EXPORTS_DIAGNOSTIC_KINDS
 ];
 const REDUNDANT_CONFIG_DIAGNOSTIC_SET = new Set(FALLOW_REDUNDANT_CONFIG_DIAGNOSTIC_KINDS);
+const ALWAYS_IGNORED_WORKSPACE_DIAGNOSTIC_SET = /* @__PURE__ */ new Set(["boundaries-not-configured", "rule-packs-not-configured"]);
+const NODE_MODULES_MISSING_DIAGNOSTIC_KIND = "node-modules-missing";
 function executeFallowJsonCommand(projectRoot, subcmdArgs, timeoutMs = FALLOW_CONFIG_EXECUTION_TIMEOUT_MS) {
 	if (process.env.FALLOW_SKIP_BINARY_VERIFY === "1" || process.env.FALLOW_SKIP_BINARY_VERIFY === "true") return {
 		data: null,
@@ -521,39 +526,44 @@ function isSsotDeclaredRedundantEntry(diag, auditConfig) {
 	if (diag.kind === "entry-pattern-redundant") return (projectFallowConfigFromAuditConfig(auditConfig).entry ?? []).includes(diag.pattern);
 	return false;
 }
+function isIgnoredWorkspaceDiagnostic(diagnostic, hasPackageJson) {
+	if (!diagnostic.kind) return false;
+	if (ALWAYS_IGNORED_WORKSPACE_DIAGNOSTIC_SET.has(diagnostic.kind)) return true;
+	return diagnostic.kind === NODE_MODULES_MISSING_DIAGNOSTIC_KIND && !hasPackageJson;
+}
+function tryAutoFixWorkspaceDiagnostic(diagnostic, isRedundantConfigEntry, config) {
+	if (isRedundantConfigEntry && pruneRedundantFallowConfigDiagnostic(diagnostic, config)) return true;
+	return Boolean(diagnostic.kind === "skipped-source-dotdir" && config && repairSkippedSourceDotdir(diagnostic, config));
+}
 function validateFallowWorkspaceDiagnostics(diagnostics, auditor, config) {
 	if (!Array.isArray(diagnostics)) return false;
 	const auditConfig = getAuditConfig(auditor.projectRoot);
+	const hasPackageJson = fs.existsSync(path.join(auditor.projectRoot, "package.json"));
+	const fixActive = auditor.isFixActive();
 	let modified = false;
-	for (const d of diagnostics) {
-		if (d.kind === "boundaries-not-configured" || d.kind === "rule-packs-not-configured") continue;
-		const isRedundantConfigEntry = Boolean(d.kind && REDUNDANT_CONFIG_DIAGNOSTIC_SET.has(d.kind));
-		if (isRedundantConfigEntry && isSsotDeclaredRedundantEntry(d, auditConfig)) continue;
-		if (isRedundantConfigEntry && auditor.isFixActive() && pruneRedundantFallowConfigDiagnostic(d, config)) {
+	for (const diagnostic of diagnostics) {
+		if (isIgnoredWorkspaceDiagnostic(diagnostic, hasPackageJson)) continue;
+		const isRedundantConfigEntry = Boolean(diagnostic.kind && REDUNDANT_CONFIG_DIAGNOSTIC_SET.has(diagnostic.kind));
+		if (isRedundantConfigEntry && isSsotDeclaredRedundantEntry(diagnostic, auditConfig)) continue;
+		if (fixActive && tryAutoFixWorkspaceDiagnostic(diagnostic, isRedundantConfigEntry, config)) {
 			modified = true;
 			continue;
-		}
-		if (d.kind === "skipped-source-dotdir" && auditor.isFixActive() && config) {
-			if (repairSkippedSourceDotdir(d, config)) {
-				modified = true;
-				continue;
-			}
 		}
 		auditor.addViolation({
 			ruleId: "fallow-config-workspace-diagnostic",
 			severity: "error",
-			file: d.path && d.path !== "." ? d.path : ".fallowrc.json",
+			file: diagnostic.path && diagnostic.path !== "." ? diagnostic.path : ".fallowrc.json",
 			line: 1,
-			message: `Workspace diagnostic (Fallow): [${d.kind || "diagnostic"}] ${d.message || ""}`,
-			context: d.kind || "workspace_diagnostic",
-			fixable: isRedundantConfigEntry && (Boolean(d.pattern) || IGNORE_EXPORTS_DIAGNOSTIC_SET.has(d.kind ?? ""))
+			message: `Workspace diagnostic (Fallow): [${diagnostic.kind || "diagnostic"}] ${diagnostic.message || ""}`,
+			context: diagnostic.kind || "workspace_diagnostic",
+			fixable: isRedundantConfigEntry && (Boolean(diagnostic.pattern) || IGNORE_EXPORTS_DIAGNOSTIC_SET.has(diagnostic.kind ?? ""))
 		});
 	}
 	return modified;
 }
 function projectDuplicatesConfig(fallow) {
 	const duplicatesCfg = {
-		nearMiss: fallow?.duplicates?.nearMiss ?? DEFAULT_FALLOW_DUPLICATES_SETTINGS.nearMiss,
+		near: fallow?.duplicates?.nearMiss ?? DEFAULT_FALLOW_DUPLICATES_SETTINGS.nearMiss,
 		mode: fallow?.duplicates?.mode ?? DEFAULT_FALLOW_DUPLICATES_SETTINGS.mode
 	};
 	if (fallow?.duplicates?.minLines !== void 0) duplicatesCfg["minLines"] = fallow.duplicates.minLines;

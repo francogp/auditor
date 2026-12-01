@@ -20,8 +20,8 @@
     "cyclomaticPolicy": "standard"
   },
   "duplicates": {
-    "nearMiss": false,
-    "mode": "mild"
+    "mode": "mild",
+    "near": false
   },
   "minimumVersion": "3.42.0"
 }

@@ -35,7 +35,7 @@ export interface FallowConfigSchema {
   typeAware?: boolean | FallowTypeAwareConfig;
   duplicates?: {
     mode?: string;
-    nearMiss?: boolean;
+    near?: boolean;
     minTokens?: number;
     minLines?: number;
     minOccurrences?: number;
