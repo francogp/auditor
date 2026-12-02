@@ -2,6 +2,7 @@ import { DEFAULT_SUPABASE_DOCKER_CONFIG } from "../supabase/supabaseConfigTypes.
 import { assertCoverageReason, assertNarrowCoverageGlob, filterOutExemptRoots, getExemptRootsForPolicy } from "./auditConfigAntiAbuse.js";
 import { DEFAULT_AUDIT_CONFIG, DEFAULT_SQLITE_MIGRATIONS_DIR, collectDeclaredSubsystems } from "./auditConfigDefaults.js";
 import { ACKNOWLEDGEABLE_EXEMPTION_POLICIES, CANONICAL_RULE_SEVERITY_LEVELS } from "./auditConfigTypes.js";
+import { createDomainSet } from "./domainCollections.js";
 import { normalizePosixPath } from "./reportUtils.js";
 import path from "node:path";
 // src/core/auditConfigBuilders.ts
@@ -10,6 +11,7 @@ import path from "node:path";
 *
 * Subsystem configuration builders and canonical defineAuditConfig coordinator.
 */
+const ACKNOWLEDGEABLE_EXEMPTION_POLICIES_SET = createDomainSet(ACKNOWLEDGEABLE_EXEMPTION_POLICIES);
 function buildPathsConfig(raw, persistence) {
 	const p = raw ?? {};
 	const defaultMigrations = persistence?.engine === "sqlite" ? DEFAULT_SQLITE_MIGRATIONS_DIR : DEFAULT_AUDIT_CONFIG.paths.migrationsDir;
@@ -622,7 +624,7 @@ function resolveAcknowledgedDegradations(rawDegradations, paths, protectedRoots)
 	for (const entry of rawDegradations ?? []) {
 		const glob = entry?.glob ?? "";
 		const policy = entry?.policy;
-		if (!policy || !ACKNOWLEDGEABLE_EXEMPTION_POLICIES.includes(policy)) throw new Error(`[AuditConfig] 'coverage.acknowledgedDegradations' declares an unknown policy '${String(policy)}'. Valid: ${ACKNOWLEDGEABLE_EXEMPTION_POLICIES.join(", ")}.`);
+		if (!policy || !ACKNOWLEDGEABLE_EXEMPTION_POLICIES_SET.has(policy)) throw new Error(`[AuditConfig] 'coverage.acknowledgedDegradations' declares an unknown policy '${String(policy)}'. Valid: ${ACKNOWLEDGEABLE_EXEMPTION_POLICIES.join(", ")}.`);
 		const exemptRoots = getExemptRootsForPolicy(policy, paths);
 		const effectiveProtectedRoots = exemptRoots.length > 0 ? filterOutExemptRoots(protectedRoots, exemptRoots) : protectedRoots;
 		assertNarrowCoverageGlob("coverage.acknowledgedDegradations", glob, effectiveProtectedRoots);

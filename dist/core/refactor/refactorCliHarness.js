@@ -1,3 +1,5 @@
+import { loadAuditConfig } from "../auditConfigLoader.js";
+import "../auditConfig.js";
 import { COMMON_CLI_ARGS, defineCommand, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../cli/cittyHarness.js";
 import { renderBanner, renderBoxTable } from "../unifiedTheme.js";
 import { scanProjectSourceFiles } from "./refactorFileScanner.js";
@@ -88,6 +90,10 @@ Usage via project npm scripts:
 `);
 	if (def.extendedHelp) console.log(def.extendedHelp);
 }
+function resolveFindingsInFile(def, fullPath, engine) {
+	if (engine && typeof engine.discoverInFile === "function") return engine.discoverInFile(fullPath);
+	return def.discoverInFile(fullPath);
+}
 function handleDiscoverCommand(def, projectRoot, engine, isHuman = false) {
 	const files = engine ? engine.getScannableFiles() : scanProjectSourceFiles(projectRoot);
 	const tableRows = [];
@@ -95,7 +101,7 @@ function handleDiscoverCommand(def, projectRoot, engine, isHuman = false) {
 	const fileSummaryList = [];
 	for (const file of files) {
 		const fullPath = path.isAbsolute(file) ? file : path.resolve(projectRoot, file);
-		const fileFindings = def.discoverInFile(fullPath);
+		const fileFindings = resolveFindingsInFile(def, fullPath, engine);
 		if (fileFindings.length > 0) {
 			allFindings.push(...fileFindings);
 			const relFile = path.relative(projectRoot, fullPath);
@@ -129,13 +135,15 @@ function resolveTargetFileOrExit(projectRoot, targetFile) {
 	}
 	return fullPath;
 }
-function handleInspectCommand(def, projectRoot, targetFile) {
+function resolvePlan(def, planId, findings, engine) {
+	return engine && typeof engine.createPlan === "function" ? engine.createPlan(planId, findings) : def.createPlan(planId, findings);
+}
+function handleInspectCommand(def, projectRoot, engine, targetFile) {
 	if (!targetFile) {
 		console.error(styleText("red", `[Error] You must specify a file to inspect. E.g.: ${def.toolName} inspect src/components/Modal.vue or --file <path>`));
 		process.exit(1);
 	}
-	const fullPath = resolveTargetFileOrExit(projectRoot, targetFile);
-	const findings = def.discoverInFile(fullPath);
+	const findings = resolveFindingsInFile(def, resolveTargetFileOrExit(projectRoot, targetFile), engine);
 	if (findings.length === 0) {
 		console.log(styleText("green", `[OK] File ${targetFile} has zero findings for ${def.toolDescription}.`));
 		return;
@@ -148,7 +156,7 @@ function handleInspectCommand(def, projectRoot, targetFile) {
 		console.log(`     Suggestion:   ${styleText("green", d.suggestedReplacement)}`);
 		console.log(`     Explanation:  ${d.explanation}\n`);
 	}
-	const plan = def.createPlan(`${def.toolName}-plan-${Temporal.Now.instant().epochMilliseconds}`, findings);
+	const plan = resolvePlan(def, `${def.toolName}-plan-${Temporal.Now.instant().epochMilliseconds}`, findings, engine);
 	console.log(styleText("yellow", "[Plan] Suggested declarative plan (--plan):\n"));
 	console.log(JSON.stringify(plan, null, 2));
 }
@@ -157,7 +165,7 @@ function handlePlanCommand(def, projectRoot, engine, targetFile, outputPath) {
 	const filesScanned = [];
 	if (targetFile) {
 		const fullPath = resolveTargetFileOrExit(projectRoot, targetFile);
-		const findings = def.discoverInFile(fullPath);
+		const findings = resolveFindingsInFile(def, fullPath, engine);
 		if (findings.length > 0) {
 			filesScanned.push(fullPath);
 			allFindings.push(...findings);
@@ -166,15 +174,14 @@ function handlePlanCommand(def, projectRoot, engine, targetFile, outputPath) {
 		const files = engine ? engine.getScannableFiles() : scanProjectSourceFiles(projectRoot);
 		for (const file of files) {
 			const fullPath = path.isAbsolute(file) ? file : path.resolve(projectRoot, file);
-			const findings = def.discoverInFile(fullPath);
+			const findings = resolveFindingsInFile(def, fullPath, engine);
 			if (findings.length > 0) {
 				filesScanned.push(fullPath);
 				allFindings.push(...findings);
 			}
 		}
 	}
-	const planId = `${def.toolName.replace(/^auditor[-:]/, "")}-plan-${Temporal.Now.instant().epochMilliseconds}`;
-	const plan = def.createPlan(planId, allFindings);
+	const plan = resolvePlan(def, `${def.toolName.replace(/^auditor[-:]/, "")}-plan-${Temporal.Now.instant().epochMilliseconds}`, allFindings, engine);
 	if (outputPath) {
 		const resolvedOutput = path.isAbsolute(outputPath) ? outputPath : path.resolve(projectRoot, outputPath);
 		fs.mkdirSync(path.dirname(resolvedOutput), { recursive: true });
@@ -218,7 +225,7 @@ async function dispatchRefactorCommand(command, def, projectRoot, engine, isHuma
 			handleDiscoverCommand(def, projectRoot, engine, isHuman);
 			return;
 		case "inspect":
-			handleInspectCommand(def, projectRoot, resolveTargetFileFromParsed(parsed));
+			handleInspectCommand(def, projectRoot, engine, resolveTargetFileFromParsed(parsed));
 			return;
 		case "plan":
 			handlePlanCommand(def, projectRoot, engine, resolveTargetFileFromParsed(parsed), typeof parsed.write === "string" && parsed.write ? parsed.write : void 0);
@@ -245,6 +252,7 @@ async function runRefactorCliHarness(def, argv = getProcessCliArgs()) {
 	}
 	const rawProject = typeof parsed.project === "string" && parsed.project.length > 0 ? parsed.project : ".";
 	const projectRoot = path.resolve(rawProject);
+	await loadAuditConfig(projectRoot);
 	const engine = def.engineFactory?.(projectRoot);
 	if (engine && !engine.isToolEnabled()) {
 		console.log(styleText("yellow", `\n[Warning] Tool '${engine.toolId}' is disabled in .auditor/audit.config.ts.\n`));

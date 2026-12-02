@@ -46,6 +46,7 @@ const GOVERNED_SATELLITE_FILES = [
   "vite.config.js",
   "vite.config.mjs"
 ];
+const GOVERNED_SATELLITE_FILES_SET = new Set(GOVERNED_SATELLITE_FILES);
 
 function checkSatelliteRedirect(cmd) {
   if (!/>+|>>|\|\s*tee\b/i.test(cmd)) return false;
@@ -143,7 +144,7 @@ function main() {
       const targetPath = String(args.Path ?? args.path ?? '').trim();
       const fileName = targetPath.split(/[\/\\]/).pop() || '';
 
-      if (GOVERNED_SATELLITE_FILES.includes(fileName)) {
+      if (GOVERNED_SATELLITE_FILES_SET.has(fileName)) {
         let specificGuidance = '';
         if (fileName.startsWith('vite.config.')) {
           specificGuidance =

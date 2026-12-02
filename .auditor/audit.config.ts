@@ -138,7 +138,11 @@ export default defineAuditConfig({
       'oxlintRuleId',
       'candidate_id',
       'requiredSuiteId',
-      'rule_id'
+      'rule_id',
+      'taskId',
+      'planId',
+      'auditorId',
+      'sourceId'
     ],
     timezoneVariable: 'APP_TIMEZONE',
     allowedNumericConstantPrefixes: [
@@ -248,7 +252,7 @@ export default defineAuditConfig({
       'type-coverage'
     ],
     security: {
-      enabled: false // CLI tool without server or network endpoints
+      enabled: true
     },
     enforceTargets: true,
     maxTargetPriority: 'medium',

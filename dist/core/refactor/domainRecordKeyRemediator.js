@@ -1,4 +1,6 @@
 import { createUnifiedAstSourceFile } from "../astScriptExtractor.js";
+import { getPackageJson } from "../packageJson.js";
+import { toPosixRelative } from "../safePath.js";
 import path from "node:path";
 import fs from "node:fs";
 import ts from "typescript";
@@ -10,11 +12,33 @@ import ts from "typescript";
 * Provides standalone AST discovery and deterministic remediation for prohibited open Record<string, T>
 * contracts, transforming them to nominal domain keys or DisplayText primitives.
 */
+const AUDIT_CONTRACT_REL_PATH = "src/core/auditContract.ts";
+/**
+* Resolves the import specifier for DisplayText: relative path inside @francogp/auditor,
+* null for auditContract.ts itself, and '@francogp/auditor' for consumer projects.
+*/
+function resolveDisplayTextImportSpecifier(filePath, projectRoot) {
+	if (!projectRoot) return "@francogp/auditor";
+	if (getPackageJson(projectRoot)?.name !== "@francogp/auditor") return "@francogp/auditor";
+	const relFile = toPosixRelative(projectRoot, filePath);
+	if (relFile === AUDIT_CONTRACT_REL_PATH) return null;
+	const fromDir = path.posix.dirname(relFile);
+	const relImport = path.posix.relative(fromDir, AUDIT_CONTRACT_REL_PATH);
+	return relImport.startsWith(".") ? relImport : `./${relImport}`;
+}
+/**
+* Builds the canonical import statement for DisplayText, or null when no import is needed.
+*/
+function buildDisplayTextImportStatement(filePath, projectRoot) {
+	const specifier = resolveDisplayTextImportSpecifier(filePath, projectRoot);
+	if (!specifier) return null;
+	return `import type { DisplayText } from '${specifier}';`;
+}
 /**
 * Discovers Record<string, T> and Record<PropertyKey, T> declarations via TypeScript AST.
 */
-function discoverRecordKeyFindings(filePath, sourceText) {
-	const { sourceFile } = createUnifiedAstSourceFile(filePath, sourceText);
+function discoverRecordKeyFindings(filePath, sourceText, preParsedSourceFile) {
+	const sourceFile = preParsedSourceFile ?? createUnifiedAstSourceFile(filePath, sourceText).sourceFile;
 	const findings = [];
 	function visitRecord(node) {
 		if (ts.isTypeReferenceNode(node)) {
@@ -50,6 +74,8 @@ function discoverRecordKeyFindings(filePath, sourceText) {
 */
 function injectImportStatement(content, importToAdd, isVue) {
 	if (content.includes(importToAdd)) return content;
+	const importedSymbol = importToAdd.match(/\{\s*(?:type\s+)?([A-Za-z0-9_$]+)\s*\}/)?.[1];
+	if (importedSymbol && new RegExp(`\\bimport\\b[\\s\\S]*?\\b${importedSymbol}\\b[\\s\\S]*?\\bfrom\\b`).test(content)) return content;
 	if (isVue) {
 		const scriptMatch = content.match(/<script\b[^>]*>/);
 		if (scriptMatch && scriptMatch.index !== void 0) {
@@ -86,8 +112,10 @@ function remediateRecordKeysInFile(fullPath, projectRoot) {
 	}
 	const isVue = fullPath.endsWith(".vue");
 	const isDts = fullPath.endsWith(".d.ts");
-	const relPath = path.relative(projectRoot, fullPath).replaceAll(path.win32.sep, path.posix.sep);
-	if (count > 0 && !isDts && !relPath.startsWith("src/")) currentContent = injectImportStatement(currentContent, "import type { DisplayText } from '@francogp/auditor';", isVue);
+	if (count > 0 && !isDts) {
+		const importToAdd = buildDisplayTextImportStatement(fullPath, projectRoot);
+		if (importToAdd) currentContent = injectImportStatement(currentContent, importToAdd, isVue);
+	}
 	if (currentContent !== content) {
 		fs.writeFileSync(fullPath, currentContent, "utf-8");
 		return {
@@ -100,4 +128,4 @@ function remediateRecordKeysInFile(fullPath, projectRoot) {
 		replacementCount: 0
 	};
 }
-export { discoverRecordKeyFindings, injectImportStatement, remediateRecordKeysInFile };
+export { buildDisplayTextImportStatement, discoverRecordKeyFindings, injectImportStatement, remediateRecordKeysInFile, resolveDisplayTextImportSpecifier };

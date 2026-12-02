@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { styleText } from 'node:util';
 
+import { loadAuditConfig } from '../auditConfig.ts';
 import {
   COMMON_CLI_ARGS,
   defineCommand,
@@ -144,6 +145,17 @@ Usage via project npm scripts:
   }
 }
 
+function resolveFindingsInFile<TFinding, TPlan>(
+  def: RefactorCliDefinition<TFinding, TPlan>,
+  fullPath: string,
+  engine?: BaseRefactorEngine<TFinding, TPlan>
+): readonly TFinding[] {
+  if (engine && typeof engine.discoverInFile === 'function') {
+    return engine.discoverInFile(fullPath);
+  }
+  return def.discoverInFile(fullPath);
+}
+
 function handleDiscoverCommand<TFinding, TPlan>(
   def: RefactorCliDefinition<TFinding, TPlan>,
   projectRoot: string,
@@ -157,7 +169,7 @@ function handleDiscoverCommand<TFinding, TPlan>(
 
   for (const file of files) {
     const fullPath = path.isAbsolute(file) ? file : path.resolve(projectRoot, file);
-    const fileFindings = def.discoverInFile(fullPath);
+    const fileFindings = resolveFindingsInFile(def, fullPath, engine);
     if (fileFindings.length > 0) {
       allFindings.push(...fileFindings);
       const relFile = path.relative(projectRoot, fullPath);
@@ -204,9 +216,21 @@ function resolveTargetFileOrExit(projectRoot: string, targetFile: string): strin
   return fullPath;
 }
 
+function resolvePlan<TFinding, TPlan>(
+  def: RefactorCliDefinition<TFinding, TPlan>,
+  planId: string,
+  findings: readonly TFinding[],
+  engine?: BaseRefactorEngine<TFinding, TPlan>
+): TPlan {
+  return engine && typeof engine.createPlan === 'function'
+    ? engine.createPlan(planId, findings)
+    : def.createPlan(planId, findings);
+}
+
 function handleInspectCommand<TFinding, TPlan>(
   def: RefactorCliDefinition<TFinding, TPlan>,
   projectRoot: string,
+  engine?: BaseRefactorEngine<TFinding, TPlan>,
   targetFile?: string
 ): void {
   if (!targetFile) {
@@ -221,7 +245,7 @@ function handleInspectCommand<TFinding, TPlan>(
 
   const fullPath = resolveTargetFileOrExit(projectRoot, targetFile);
 
-  const findings = def.discoverInFile(fullPath);
+  const findings = resolveFindingsInFile(def, fullPath, engine);
   if (findings.length === 0) {
     console.log(
       styleText('green', `[OK] File ${targetFile} has zero findings for ${def.toolDescription}.`)
@@ -240,10 +264,8 @@ function handleInspectCommand<TFinding, TPlan>(
     console.log(`     Explanation:  ${d.explanation}\n`);
   }
 
-  const plan = def.createPlan(
-    `${def.toolName}-plan-${Temporal.Now.instant().epochMilliseconds}`,
-    findings
-  );
+  const planId = `${def.toolName}-plan-${Temporal.Now.instant().epochMilliseconds}`;
+  const plan = resolvePlan(def, planId, findings, engine);
   console.log(styleText('yellow', '[Plan] Suggested declarative plan (--plan):\n'));
   console.log(JSON.stringify(plan, null, 2));
 }
@@ -260,7 +282,7 @@ function handlePlanCommand<TFinding, TPlan>(
 
   if (targetFile) {
     const fullPath = resolveTargetFileOrExit(projectRoot, targetFile);
-    const findings = def.discoverInFile(fullPath);
+    const findings = resolveFindingsInFile(def, fullPath, engine);
     if (findings.length > 0) {
       filesScanned.push(fullPath);
       allFindings.push(...findings);
@@ -269,7 +291,7 @@ function handlePlanCommand<TFinding, TPlan>(
     const files = engine ? engine.getScannableFiles() : scanProjectSourceFiles(projectRoot);
     for (const file of files) {
       const fullPath = path.isAbsolute(file) ? file : path.resolve(projectRoot, file);
-      const findings = def.discoverInFile(fullPath);
+      const findings = resolveFindingsInFile(def, fullPath, engine);
       if (findings.length > 0) {
         filesScanned.push(fullPath);
         allFindings.push(...findings);
@@ -279,7 +301,7 @@ function handlePlanCommand<TFinding, TPlan>(
 
   const toolSlug = def.toolName.replace(/^auditor[-:]/, '');
   const planId = `${toolSlug}-plan-${Temporal.Now.instant().epochMilliseconds}`;
-  const plan = def.createPlan(planId, allFindings);
+  const plan = resolvePlan(def, planId, allFindings, engine);
 
   if (outputPath) {
     const resolvedOutput = path.isAbsolute(outputPath)
@@ -369,7 +391,7 @@ async function dispatchRefactorCommand<TFinding, TPlan>(
       return;
     case 'inspect': {
       const targetFile = resolveTargetFileFromParsed(parsed);
-      handleInspectCommand(def, projectRoot, targetFile);
+      handleInspectCommand(def, projectRoot, engine, targetFile);
       return;
     }
     case 'plan': {
@@ -417,6 +439,7 @@ export async function runRefactorCliHarness<TFinding, TPlan>(
   const rawProject =
     typeof parsed.project === 'string' && parsed.project.length > 0 ? parsed.project : '.';
   const projectRoot = path.resolve(rawProject);
+  await loadAuditConfig(projectRoot);
   const engine = def.engineFactory?.(projectRoot);
 
   if (engine && !engine.isToolEnabled()) {

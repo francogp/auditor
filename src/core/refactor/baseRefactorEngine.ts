@@ -14,6 +14,7 @@ import path from 'node:path';
 
 import { getAuditConfig } from '../auditConfig.ts';
 import type { AuditEngineConfig } from '../auditConfigTypes.ts';
+import type { Brand } from '../auditContract.ts';
 import { BaseAuditor } from '../auditorBase.ts';
 import { isTestPath } from '../auditTestPredicates.ts';
 import { isPathExempt } from '../reportUtils.ts';
@@ -42,12 +43,22 @@ export function assertValidRefactorEngineOptions<TAuditor extends BaseAuditor = 
   return options ?? {};
 }
 
+export type RefactorToolId =
+  | 'auditor-magic'
+  | 'auditor-domain'
+  | 'auditor-motion'
+  | 'auditor-o1'
+  | 'auditor-types'
+  | 'auditor-dupes'
+  | 'auditor-hygiene'
+  | Brand<string, 'RefactorToolId'>;
+
 export interface IRefactorEngine<
   TFinding = unknown,
   TPlan = unknown,
   TAuditor extends BaseAuditor = BaseAuditor
 > {
-  readonly toolId: string;
+  readonly toolId: RefactorToolId;
   readonly configSectionKey?: keyof AuditEngineConfig;
   readonly projectRoot: string;
   readonly config: AuditEngineConfig;
@@ -84,7 +95,7 @@ export abstract class BaseRefactorEngine<
   /**
    * Unique identifier of this refactoring tool (e.g. 'auditor-magic', 'auditor-domain').
    */
-  public abstract readonly toolId: string;
+  public abstract readonly toolId: RefactorToolId;
 
   /**
    * Configuration section key in AuditEngineConfig (e.g. 'constants', 'domain', 'animation').

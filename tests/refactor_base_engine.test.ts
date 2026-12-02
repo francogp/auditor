@@ -28,6 +28,7 @@ import { MagicNumberExtractor } from '../src/core/refactor/magicNumberExtractor.
 import { MotionRefactorEngine } from '../src/core/refactor/motionRefactorEngine.ts';
 import { O1RefactorEngine } from '../src/core/refactor/o1RefactorEngine.ts';
 import { TypesRefactorEngine } from '../src/core/refactor/typesRefactorEngine.ts';
+import { WorktreeSandboxManager } from '../src/core/refactor/worktreeSandbox.ts';
 import { toPosixRelative } from '../src/core/safePath.ts';
 
 class DummyAuditor extends FileScanAuditor<'dummy-rule'> {
@@ -670,6 +671,20 @@ describe('BaseRefactorEngine & Inherited Refactor Engines', () => {
       expect(isExemptFile('src/constants.ts', cfg)).toBe(true);
       expect(isExemptFile('src/other.ts', cfg)).toBe(false);
       expect(isExemptFile('', cfg)).toBe(false);
+    });
+  });
+
+  describe('WorktreeSandboxManager path containment', () => {
+    it('rejects sessionName path traversal escaping sandboxBase (CWE-22)', () => {
+      expect(() => WorktreeSandboxManager.createSession(process.cwd(), '../../escape')).toThrow(
+        /Security Violation CWE-22/
+      );
+    });
+
+    it('rejects dot sessionName resolving to sandboxBase itself', () => {
+      expect(() => WorktreeSandboxManager.createSession(process.cwd(), '.')).toThrow(
+        /Security Violation CWE-22/
+      );
     });
   });
 });

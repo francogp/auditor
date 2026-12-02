@@ -100,6 +100,8 @@ flowchart TD
 
 ## 4. Reaction Protocol: When Improvements are Requested (Refactor Engines)
 
+> **Broad Project Improvement Requests**: When the user asks for general improvement suggestions (`"sugerencias de mejoras"`, `"qué mejoras recomiendas"`), use [`improvement-discovery-guide.md`](./improvement-discovery-guide.md) as the primary orchestrator (combining CI baseline, advisors, targeted refactor engines, conditional `/modern-web-guidance` for web projects, `/security-review`, and `/security-and-hardening`).
+
 When the user asks to optimize, deduplicate, modernize, or clean up code (_"check for refactoring opportunities"_, _"extract magic numbers"_, _"deduplicate code"_), agents MUST follow the **Enhancement Protocol**:
 
 ```mermaid
@@ -224,6 +226,16 @@ Use this format when formulating an elective modernization, token extraction, or
    `npm run auditor:[tool] apply scratch/[tool]_plan.json worktree`
 3. Verify test suite passes: `npm test`.
 4. Verify auditor remains 100% green: `npm run auditor`.
+
+## 6. Modern Web Guidance (Web Projects Only)
+
+- **Web Classification**: `WEB_PROJECT` (resolved dynamically from `.auditor/audit.config.ts` `paths.*` and UI dependencies).
+- **Applied Guide IDs**: `[dialog, accessibility, ...]` (per `modern-web-guidance` `legacy-scan` / `retrieve`, including required Baseline fallbacks).
+
+## 7. Security Review & Hardening
+
+- **Dependency CVEs**: `validate_dependency_vulnerabilities` / `npm audit --json`.
+- **High-Confidence Findings (`/security-review`) & STRIDE (`/security-and-hardening`)**: `[location, boundary, mitigation, Ask First gate status]`.
 ````
 
 ---

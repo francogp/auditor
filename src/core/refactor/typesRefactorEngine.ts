@@ -27,10 +27,6 @@ import {
 } from './baseRefactorEngine.ts';
 import type { TypesFindingItem, TypesRefactorPlan } from './refactorContracts.ts';
 
-const AS_ANY_REGEX = /\bas\s+any\b/g;
-const ANGLE_ANY_REGEX = /<any>\s*([a-zA-Z0-9_$.()]+)/g;
-const DOUBLE_ASSERTION_REGEX = /\bas\s+(?:unknown|any)\s+as\s+([A-Za-z0-9_$.<>[\]|& ]+)/g;
-
 const VOID_ACTION_CALL_NAMES: ReadonlySet<string> = new Set([
   'notify',
   'emit',
@@ -46,6 +42,14 @@ const VOID_ACTION_CALL_NAMES: ReadonlySet<string> = new Set([
   'info'
 ]);
 
+function isNamedOrAssignedFunction(node: ts.ArrowFunction | ts.FunctionExpression): boolean {
+  const parent = node.parent;
+  return (
+    (ts.isVariableDeclaration(parent) && !parent.type && parent.initializer === node) ||
+    ts.isExportAssignment(parent)
+  );
+}
+
 function isUntypedFunctionDeclaration(
   node: ts.Node
 ): node is
@@ -53,13 +57,16 @@ function isUntypedFunctionDeclaration(
   | ts.ArrowFunction
   | ts.FunctionExpression
   | ts.MethodDeclaration {
-  return (
-    (ts.isFunctionDeclaration(node) ||
-      ts.isArrowFunction(node) ||
-      ts.isFunctionExpression(node) ||
-      ts.isMethodDeclaration(node)) &&
-    !node.type
-  );
+  if (ts.isFunctionDeclaration(node)) {
+    return !node.type;
+  }
+  if (ts.isMethodDeclaration(node)) {
+    return !node.type && !ts.isObjectLiteralExpression(node.parent);
+  }
+  if ((ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && !node.type) {
+    return isNamedOrAssignedFunction(node);
+  }
+  return false;
 }
 
 function resolveFunctionReturnTypeInsertRange(
@@ -131,65 +138,69 @@ export class TypesRefactorEngine extends BaseRefactorEngine<
   public static discoverInFile(filePath: string): readonly TypesFindingItem[] {
     if (!fs.existsSync(filePath)) return [];
     const sourceText = fs.readFileSync(filePath, 'utf-8');
-    const { sourceFile, textToParse } = createUnifiedAstSourceFile(filePath, sourceText);
+    const { sourceFile } = createUnifiedAstSourceFile(filePath, sourceText);
 
     const findings: TypesFindingItem[] = [];
+    const skippedInnerAsNodes = new Set<ts.Node>();
 
-    // 1. Line-based scan for `as any` and double assertions (fast syntax check)
-    const lines = textToParse.split('\n');
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]!;
-      const actualLine = i + 1;
-
-      DOUBLE_ASSERTION_REGEX.lastIndex = 0;
-      let doubleMatch: RegExpExecArray | null;
-      if ((doubleMatch = DOUBLE_ASSERTION_REGEX.exec(line)) !== null) {
-        const fullMatch = doubleMatch[0];
-        const targetType = doubleMatch[1]?.trim() || 'TargetType';
+    // AST-based scan for `as any`, double assertions, `<any>` casts, and missing function return types
+    function visit(node: ts.Node): void {
+      if (ts.isAsExpression(node)) {
+        let innerExpr: ts.Expression = node.expression;
+        while (ts.isParenthesizedExpression(innerExpr)) {
+          innerExpr = innerExpr.expression;
+        }
+        if (
+          ts.isAsExpression(innerExpr) &&
+          (innerExpr.type.kind === ts.SyntaxKind.UnknownKeyword ||
+            innerExpr.type.kind === ts.SyntaxKind.AnyKeyword)
+        ) {
+          skippedInnerAsNodes.add(innerExpr);
+          const fullMatch = sourceFile.text
+            .slice(innerExpr.expression.getEnd(), node.getEnd())
+            .trim();
+          const targetType = node.type.getText(sourceFile);
+          const line =
+            ts.getLineAndCharacterOfPosition(sourceFile, node.getStart(sourceFile)).line + 1;
+          findings.push({
+            file: filePath,
+            line,
+            kind: 'double-assertion',
+            originalSnippet: fullMatch,
+            suggestedReplacement: `as ${targetType} /* verify narrowing */`,
+            explanation: `Avoid double-casting (${fullMatch}). Use explicit type narrowing or domain-specific guards.`
+          });
+        } else if (node.type.kind === ts.SyntaxKind.AnyKeyword && !skippedInnerAsNodes.has(node)) {
+          const line =
+            ts.getLineAndCharacterOfPosition(sourceFile, node.type.getStart(sourceFile)).line + 1;
+          findings.push({
+            file: filePath,
+            line,
+            kind: 'as-any',
+            originalSnippet: 'as any',
+            suggestedReplacement: 'as unknown',
+            explanation:
+              'Avoid loose "as any" assertions. Prefer "as unknown" or domain types to maintain compile-time safety.'
+          });
+        }
+      } else if (
+        ts.isTypeAssertionExpression(node) &&
+        node.type.kind === ts.SyntaxKind.AnyKeyword
+      ) {
+        const fullMatch = node.getText(sourceFile);
+        const expr = node.expression.getText(sourceFile);
+        const line =
+          ts.getLineAndCharacterOfPosition(sourceFile, node.getStart(sourceFile)).line + 1;
         findings.push({
           file: filePath,
-          line: actualLine,
-          kind: 'double-assertion',
-          originalSnippet: fullMatch,
-          suggestedReplacement: `as ${targetType} /* verify narrowing */`,
-          explanation: `Avoid double-casting (${fullMatch}). Use explicit type narrowing or domain-specific guards.`
-        });
-        continue;
-      }
-
-      AS_ANY_REGEX.lastIndex = 0;
-      if (AS_ANY_REGEX.test(line)) {
-        findings.push({
-          file: filePath,
-          line: actualLine,
-          kind: 'as-any',
-          originalSnippet: 'as any',
-          suggestedReplacement: 'as unknown',
-          explanation:
-            'Avoid loose "as any" assertions. Prefer "as unknown" or domain types to maintain compile-time safety.'
-        });
-        continue;
-      }
-
-      ANGLE_ANY_REGEX.lastIndex = 0;
-      let angleMatch: RegExpExecArray | null;
-      if ((angleMatch = ANGLE_ANY_REGEX.exec(line)) !== null) {
-        const fullMatch = angleMatch[0];
-        const expr = angleMatch[1] || 'expr';
-        findings.push({
-          file: filePath,
-          line: actualLine,
+          line,
           kind: 'as-any',
           originalSnippet: fullMatch,
           suggestedReplacement: `(${expr} as unknown)`,
           explanation: `Avoid legacy angle-bracket syntax "${fullMatch}". Use "as unknown" or specific interfaces.`
         });
-        continue;
       }
-    }
 
-    // 2. AST-based scan for missing function return types
-    function visit(node: ts.Node): void {
       if (isUntypedFunctionDeclaration(node)) {
         const fnName = TypesRefactorEngine.resolveFunctionName(node, sourceFile);
         const inferredType = TypesRefactorEngine.inferFunctionReturnType(node, sourceFile);

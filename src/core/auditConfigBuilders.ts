@@ -92,7 +92,10 @@ import {
   ACKNOWLEDGEABLE_EXEMPTION_POLICIES,
   AUDITOR_DIR
 } from './auditConfigTypes.ts';
+import { createDomainSet } from './domainCollections.ts';
 import { normalizePosixPath } from './reportUtils.ts';
+
+const ACKNOWLEDGEABLE_EXEMPTION_POLICIES_SET = createDomainSet(ACKNOWLEDGEABLE_EXEMPTION_POLICIES);
 
 export function buildPathsConfig(
   raw?: DeepPartial<AuditEngineConfig['paths']>,
@@ -1099,7 +1102,7 @@ function resolveAcknowledgedDegradations(
   for (const entry of rawDegradations ?? []) {
     const glob = entry?.glob ?? '';
     const policy = entry?.policy;
-    if (!policy || !ACKNOWLEDGEABLE_EXEMPTION_POLICIES.includes(policy)) {
+    if (!policy || !ACKNOWLEDGEABLE_EXEMPTION_POLICIES_SET.has(policy)) {
       throw new Error(
         `[AuditConfig] 'coverage.acknowledgedDegradations' declares an unknown policy '${String(policy)}'. ` +
           `Valid: ${ACKNOWLEDGEABLE_EXEMPTION_POLICIES.join(', ')}.`

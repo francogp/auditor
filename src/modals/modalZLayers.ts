@@ -6,6 +6,10 @@
  * Zero Node.js or framework runtime dependencies.
  */
 
+import type { Brand } from '../core/auditContract.ts';
+
+export type ModalDomId = Brand<string, 'ModalDomId'>;
+
 /**
  * Canonical default Z-Layers scale. Acts strictly as the overridable default;
  * consumers may supply custom scales via `resolveModalZLayers(customZLayers)`
@@ -97,10 +101,10 @@ export interface ModalLayerValues {
 }
 
 export interface ModalDomIds {
-  readonly modalId: string;
-  readonly titleId: string;
-  readonly bodyId: string;
-  readonly closeButtonId: string;
+  readonly modalId: ModalDomId;
+  readonly titleId: ModalDomId;
+  readonly bodyId: ModalDomId;
+  readonly closeButtonId: ModalDomId;
 }
 
 const DEFAULT_CSS_VAR_NAMESPACE = 'modal';
@@ -140,7 +144,7 @@ export function resolveModalCssVars(
  * Resolves deterministic accessible DOM element IDs for a modal card,
  * its ARIA title/body labels, and its close control (`${baseId}-close-btn`).
  */
-export function resolveModalDomIds(baseId: string): ModalDomIds {
+export function resolveModalDomIds(baseId: ModalDomId): ModalDomIds {
   const normalized = baseId.trim();
   if (normalized.length === 0) {
     throw new Error('resolveModalDomIds requires a non-empty baseId');

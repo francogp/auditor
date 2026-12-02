@@ -1,4 +1,5 @@
 import { AuditEngineConfig } from "../auditConfigTypes.js";
+import { Brand } from "../auditContract.js";
 import { BaseAuditor } from "../auditorBase.js";
 export interface ScannedFileFindings<TFinding> {
   readonly file: string;
@@ -10,8 +11,9 @@ export interface RefactorEngineOptions<TAuditor extends BaseAuditor = BaseAudito
   readonly projectRoot?: string;
 }
 export declare function assertValidRefactorEngineOptions<TAuditor extends BaseAuditor = BaseAuditor>(options?: RefactorEngineOptions<TAuditor>): RefactorEngineOptions<TAuditor>;
+export type RefactorToolId = 'auditor-magic' | 'auditor-domain' | 'auditor-motion' | 'auditor-o1' | 'auditor-types' | 'auditor-dupes' | 'auditor-hygiene' | Brand<string, 'RefactorToolId'>;
 export interface IRefactorEngine<TFinding = unknown, TPlan = unknown, TAuditor extends BaseAuditor = BaseAuditor> {
-  readonly toolId: string;
+  readonly toolId: RefactorToolId;
   readonly configSectionKey?: keyof AuditEngineConfig;
   readonly projectRoot: string;
   readonly config: AuditEngineConfig;
@@ -41,7 +43,7 @@ export declare abstract class BaseRefactorEngine<TFinding = unknown, TPlan = unk
   /**
    * Unique identifier of this refactoring tool (e.g. 'auditor-magic', 'auditor-domain').
    */
-  abstract readonly toolId: string;
+  abstract readonly toolId: RefactorToolId;
   /**
    * Configuration section key in AuditEngineConfig (e.g. 'constants', 'domain', 'animation').
    */

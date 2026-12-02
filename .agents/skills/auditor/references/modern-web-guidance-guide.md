@@ -76,6 +76,14 @@ npm exec --yes -- modern-web-guidance@latest legacy-scan src --json
 | **Improvement Advice & Refactoring** (`auditor:config`, `auditor:motion`, `auditor:magic`, "qué mejoras recomiendas") | `npm run auditor:config` / `auditor:magic discover` / `auditor:motion discover` | Run `legacy-scan src --json` + `search`/`retrieve` for relevant UI primitives (`dialog`, `popover`, `forms`, `performance`, `css`) so recommendations reflect modern Baseline Web standards. |
 | **Building or Fixing Web UI** (`.vue`, `.html`, `.scss`, client `.ts`) | `npm run auditor:lint` | Run `search` + `retrieve` **first**, adapt vanilla HTML/CSS/JS patterns to Vue 3 (`showModal()` via template refs, `:root`/`@starting-style` unscoped), and respect Baseline fallback policies. |
 
+### Web Project Detection Rule (`WEB_PROJECT` vs `NON_WEB_PROJECT`)
+
+Only run `/modern-web-guidance` when the project is classified as `WEB_PROJECT`:
+- `package.json` declares frontend UI dependencies (`vue`, `react`, `svelte`, `astro`, `nuxt`, `next`, `solid-js`) or a root `index.html` exists, **or**
+- `.vue`, `.html`, `.scss`, or `.css` files exist inside the roots configured in `.auditor/audit.config.ts` (`paths.componentsRoots`, `paths.viewsRoots`, `paths.stylesRoots`, `paths.codeRoots`; resolve `<webRoot>` dynamically from those configured paths, never hardcode `src/`).
+
+In pure Node.js CLI or backend/library projects (`NON_WEB_PROJECT`), mark `/modern-web-guidance` as `SKIPPED (Non-Web Project)`. For broad project improvement workflows, follow [`improvement-discovery-guide.md`](./improvement-discovery-guide.md).
+
 ### Response Disclosure Requirement
 
 Whenever `/modern-web-guidance` shapes code or improvement advice, include a concise `### Modern Web Guidance` summary listing the applied `<id>`s (e.g., `dialog`, `css`, `accessibility`) and key rules/fallbacks applied, or state which topics were checked if none applied.

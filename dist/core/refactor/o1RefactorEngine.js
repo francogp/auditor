@@ -1,6 +1,6 @@
 import { O1DataStructuresAuditor } from "../../suites/domain_data/validate_o1_data_structures.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
-import { executePlanFileReplacements, forEachSourceScriptLine, isSameFilePath } from "./refactorFileScanner.js";
+import { collectStringLiteralRanges, executePlanFileReplacements, forEachSourceScriptLine, isCommentLine, isInsideStringRange, isSameFilePath } from "./refactorFileScanner.js";
 // src/core/refactor/o1RefactorEngine.ts
 /**
 * src/core/refactor/o1RefactorEngine.ts
@@ -37,9 +37,12 @@ var O1RefactorEngine = class O1RefactorEngine extends BaseRefactorEngine {
 	static discoverInFile(filePath) {
 		const findings = [];
 		forEachSourceScriptLine(filePath, (line, actualLine) => {
+			if (isCommentLine(line)) return;
+			const stringRanges = collectStringLiteralRanges(line);
 			JSON_CLONE_REGEX.lastIndex = 0;
 			let jsonMatch;
 			while ((jsonMatch = JSON_CLONE_REGEX.exec(line)) !== null) {
+				if (isInsideStringRange(jsonMatch.index, stringRanges)) continue;
 				const fullMatch = jsonMatch[0];
 				const expr = jsonMatch[1];
 				if (!fullMatch || !expr) continue;
@@ -56,6 +59,7 @@ var O1RefactorEngine = class O1RefactorEngine extends BaseRefactorEngine {
 			REDUNDANT_SPREAD_RETURN_REGEX.lastIndex = 0;
 			let spreadMatch;
 			while ((spreadMatch = REDUNDANT_SPREAD_RETURN_REGEX.exec(line)) !== null) {
+				if (isInsideStringRange(spreadMatch.index, stringRanges)) continue;
 				const fullMatch = spreadMatch[0];
 				const expr = spreadMatch[1];
 				if (!fullMatch || !expr) continue;
@@ -72,6 +76,7 @@ var O1RefactorEngine = class O1RefactorEngine extends BaseRefactorEngine {
 			STATIC_ARRAY_INCLUDES_REGEX.lastIndex = 0;
 			let incMatch;
 			while ((incMatch = STATIC_ARRAY_INCLUDES_REGEX.exec(line)) !== null) {
+				if (isInsideStringRange(incMatch.index, stringRanges)) continue;
 				const fullMatch = incMatch[0];
 				const arrayIdent = incMatch[1];
 				const method = incMatch[2];

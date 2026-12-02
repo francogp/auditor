@@ -20,6 +20,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 import { resetAuditConfig } from '../src/core/auditConfig.ts';
 import type { ViolationInput } from '../src/core/auditorBase.ts';
 import { validateAuditorConstruction } from '../src/core/auditorContractConformance.ts';
+import { O1RefactorEngine } from '../src/core/refactor/o1RefactorEngine.ts';
 import {
   O1DataStructuresAuditor,
   O1_RULES,
@@ -340,6 +341,29 @@ return [
       const issues = scanFileForO1Issues('src/logic/canaryActive.ts', code);
       expect(issues).toHaveLength(1);
       expect(issues[0]?.ruleId).toBe('o1-redundant-spread-return');
+    });
+  });
+
+  describe('O1RefactorEngine comment and string literal filtering', () => {
+    it('ignores JSON.parse(JSON.stringify(...)) inside comments and strings while preserving real literal args', async () => {
+      const filePath = path.join(tempDir, 'o1-filter.ts');
+      const code = `
+// Forbids JSON.parse(JSON.stringify(x)) in comments
+const msg = 'Use structuredClone instead of JSON.parse(JSON.stringify(x))';
+const doc = \`Avoid JSON.parse(JSON.stringify(x))\`;
+export function cloneObj(input: unknown, val: string): boolean {
+  const cloned = JSON.parse(JSON.stringify(input));
+  return Boolean(cloned) && ALLOWED_TYPES_LIST.includes('foo') && val.length > 0;
+}
+`;
+      await fs.writeFile(filePath, code, 'utf-8');
+
+      const findings = O1RefactorEngine.discoverInFile(filePath);
+      expect(findings).toHaveLength(2);
+      expect(findings[0]?.ruleId).toBe('o1-json-clone');
+      expect(findings[1]?.ruleId).toBe('o1-linear-membership');
+      expect(findings[1]?.originalSnippet).toBe("ALLOWED_TYPES_LIST.includes('foo')");
+      expect(findings[1]?.suggestedReplacement).toBe("ALLOWED_TYPES_LIST_SET.has('foo')");
     });
   });
 });

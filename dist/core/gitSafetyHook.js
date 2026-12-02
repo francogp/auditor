@@ -166,6 +166,7 @@ const CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT = `/**
 import fs from 'node:fs';
 
 const GOVERNED_SATELLITE_FILES = ${JSON.stringify(GOVERNED_SATELLITE_FILES, null, 2)};
+const GOVERNED_SATELLITE_FILES_SET = new Set(GOVERNED_SATELLITE_FILES);
 
 function checkSatelliteRedirect(cmd) {
   if (!/>+|>>|\\|\\s*tee\\b/i.test(cmd)) return false;
@@ -263,7 +264,7 @@ function main() {
       const targetPath = String(args.Path ?? args.path ?? '').trim();
       const fileName = targetPath.split(/[\\/\\\\]/).pop() || '';
 
-      if (GOVERNED_SATELLITE_FILES.includes(fileName)) {
+      if (GOVERNED_SATELLITE_FILES_SET.has(fileName)) {
         let specificGuidance = '';
         if (fileName.startsWith('vite.config.')) {
           specificGuidance =

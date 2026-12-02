@@ -1,9 +1,13 @@
+import { Brand } from "../../core/auditContract.js";
 import { FileScanAuditor, FileScanRootsOptions } from "../../core/auditorBase.js";
 export declare const MERMAID_SYNTAX_RULES: readonly ["mermaid-syntax-error", "mermaid-unquoted-special-chars"];
 export type MermaidSyntaxRuleId = (typeof MERMAID_SYNTAX_RULES)[number];
+export declare const MERMAID_KNOWN_DIAGRAM_TYPES: readonly ["flowchart", "flowchart-v2", "graph", "sequence", "classDiagram", "class", "stateDiagram", "state", "er", "gantt", "pie", "gitGraph", "mindmap", "timeline", "quadrantChart", "xychart", "sankey", "block", "packet", "kanban", "architecture", "unknown"];
+export type MermaidKnownDiagramType = (typeof MERMAID_KNOWN_DIAGRAM_TYPES)[number];
+export type MermaidDiagramType = MermaidKnownDiagramType | Brand<string, 'MermaidDiagramType'>;
 export interface MermaidValidationResult {
   valid: boolean;
-  diagramType?: string;
+  diagramType?: MermaidDiagramType;
   error?: {
     line: number;
     message: string;

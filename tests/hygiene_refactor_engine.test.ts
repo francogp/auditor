@@ -113,12 +113,14 @@ export function reload(): void {
   });
 
   describe('no-void operator', () => {
-    it('discovers and refactors void expressions in arrow functions and statements', () => {
+    it('allows void statements for no-floating-promises while refactoring concise arrows and value expressions', () => {
       const filePath = path.join(tempDir, 'Actions.ts');
       const code = `
 export const logout = () => void auth.signOut();
 export function init(): void {
   void trackAnalytics();
+  const result = void computeValue();
+  console.log(result);
 }
 `;
       fs.writeFileSync(filePath, code, 'utf-8');
@@ -134,8 +136,9 @@ export function init(): void {
       const updated = fs.readFileSync(filePath, 'utf-8');
       expect(updated).toContain('auth.signOut();');
       expect(updated).not.toContain('void auth.signOut()');
-      expect(updated).toContain('trackAnalytics();');
-      expect(updated).not.toContain('void trackAnalytics()');
+      expect(updated).toContain('void trackAnalytics();');
+      expect(updated).toContain('const result = computeValue();');
+      expect(updated).not.toContain('void computeValue()');
     });
   });
 });

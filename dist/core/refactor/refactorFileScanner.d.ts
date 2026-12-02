@@ -9,6 +9,18 @@
  */
 export declare function isSameFilePath(fileA: string, fileB: string, baseDir?: string): boolean;
 /**
+ * Checks whether a trimmed source line is a single-line or block-comment continuation line.
+ */
+export declare function isCommentLine(line: string): boolean;
+/**
+ * Collects [start, end) character index ranges of inline string/template literals on a single line.
+ */
+export declare function collectStringLiteralRanges(line: string): readonly (readonly [number, number])[];
+/**
+ * Checks whether a character index falls inside any collected string literal range.
+ */
+export declare function isInsideStringRange(index: number, ranges: readonly (readonly [number, number])[]): boolean;
+/**
  * Scans project code roots dynamically driven by audit.config.ts,
  * respecting codeRoots, ignoreGlobs, test exclusions, and file exemptions.
  */

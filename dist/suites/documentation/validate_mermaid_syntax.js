@@ -22,6 +22,34 @@ mermaid.initialize({
 	suppressErrorRendering: true
 });
 const MERMAID_SYNTAX_RULES = ["mermaid-syntax-error", "mermaid-unquoted-special-chars"];
+const MERMAID_KNOWN_DIAGRAM_TYPES = [
+	"flowchart",
+	"flowchart-v2",
+	"graph",
+	"sequence",
+	"classDiagram",
+	"class",
+	"stateDiagram",
+	"state",
+	"er",
+	"gantt",
+	"pie",
+	"gitGraph",
+	"mindmap",
+	"timeline",
+	"quadrantChart",
+	"xychart",
+	"sankey",
+	"block",
+	"packet",
+	"kanban",
+	"architecture",
+	"unknown"
+];
+function toMermaidDiagramType(raw) {
+	if (typeof raw !== "string" || raw.length === 0) return "unknown";
+	return raw;
+}
 /**
 * Validates syntax of a Mermaid diagram block using the official Mermaid parser.
 */
@@ -37,7 +65,7 @@ async function validateMermaid(diagramCode) {
 		const parseResult = await mermaid.parse(diagramCode);
 		return {
 			valid: true,
-			diagramType: typeof parseResult === "object" && parseResult !== null && "diagramType" in parseResult ? String(parseResult.diagramType) : "unknown"
+			diagramType: toMermaidDiagramType(typeof parseResult === "object" && parseResult !== null && "diagramType" in parseResult ? Reflect.get(parseResult, "diagramType") : void 0)
 		};
 	} catch (err) {
 		const rawMessage = err instanceof Error ? err.message : String(err);
@@ -219,4 +247,4 @@ var ValidateMermaidSyntaxAuditor = class extends FileScanAuditor {
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateMermaidSyntaxAuditor());
-export { MERMAID_SYNTAX_RULES, ValidateMermaidSyntaxAuditor, validateMermaid };
+export { MERMAID_KNOWN_DIAGRAM_TYPES, MERMAID_SYNTAX_RULES, ValidateMermaidSyntaxAuditor, validateMermaid };

@@ -15,8 +15,11 @@ import {
 } from './baseRefactorEngine.ts';
 import type { O1FindingItem, O1RefactorPlan } from './refactorContracts.ts';
 import {
+  collectStringLiteralRanges,
   executePlanFileReplacements,
   forEachSourceScriptLine,
+  isCommentLine,
+  isInsideStringRange,
   isSameFilePath
 } from './refactorFileScanner.ts';
 
@@ -71,10 +74,16 @@ export class O1RefactorEngine extends BaseRefactorEngine<
     const findings: O1FindingItem[] = [];
 
     forEachSourceScriptLine(filePath, (line, actualLine) => {
+      if (isCommentLine(line)) {
+        return;
+      }
+      const stringRanges = collectStringLiteralRanges(line);
+
       // 1. JSON.parse(JSON.stringify(x)) -> structuredClone(x)
       JSON_CLONE_REGEX.lastIndex = 0;
       let jsonMatch: RegExpExecArray | null;
       while ((jsonMatch = JSON_CLONE_REGEX.exec(line)) !== null) {
+        if (isInsideStringRange(jsonMatch.index, stringRanges)) continue;
         const fullMatch = jsonMatch[0];
         const expr = jsonMatch[1];
         if (!fullMatch || !expr) continue;
@@ -94,6 +103,7 @@ export class O1RefactorEngine extends BaseRefactorEngine<
       REDUNDANT_SPREAD_RETURN_REGEX.lastIndex = 0;
       let spreadMatch: RegExpExecArray | null;
       while ((spreadMatch = REDUNDANT_SPREAD_RETURN_REGEX.exec(line)) !== null) {
+        if (isInsideStringRange(spreadMatch.index, stringRanges)) continue;
         const fullMatch = spreadMatch[0];
         const expr = spreadMatch[1];
         if (!fullMatch || !expr) continue;
@@ -113,6 +123,7 @@ export class O1RefactorEngine extends BaseRefactorEngine<
       STATIC_ARRAY_INCLUDES_REGEX.lastIndex = 0;
       let incMatch: RegExpExecArray | null;
       while ((incMatch = STATIC_ARRAY_INCLUDES_REGEX.exec(line)) !== null) {
+        if (isInsideStringRange(incMatch.index, stringRanges)) continue;
         const fullMatch = incMatch[0];
         const arrayIdent = incMatch[1];
         const method = incMatch[2];

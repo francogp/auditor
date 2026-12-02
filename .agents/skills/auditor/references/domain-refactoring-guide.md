@@ -37,14 +37,14 @@ The `auditor-domain` CLI and `DomainRefactorEngine` provide automated discovery,
    ```
 
 3. **Elimination of Naked String Parameters**:
-   Functions receiving parameters named `*Id`, `*Type`, `*Status`, `*Category`, `*Mode`, or `*Kind` typed as open `string` invite invalid inputs at call sites:
+   Functions or interfaces receiving compound domain parameters named `*Id`, `*Type`, `*Status`, `*Category`, `*Mode`, or `*Kind` (e.g. `heroId`, `heroStatus`) typed as open `string` invite invalid inputs at call sites (generic single-word names like `id` or `status` are skipped, and SSoT `lint.overrides` per rule are respected):
 
    ```ts
    // Anti-pattern: Open primitive parameter
-   export function fetchHeroDetails(heroId: string, status: string): Promise<Hero> { ... }
+   export function fetchHeroDetails(heroId: string, heroStatus: string): Promise<Hero> { ... }
 
    // Canonical: Domain-typed parameters
-   export function fetchHeroDetails(heroId: HeroId, status: HeroStatus): Promise<Hero> { ... }
+   export function fetchHeroDetails(heroId: HeroId, heroStatus: HeroStatus): Promise<Hero> { ... }
    ```
 
 4. **Zero Escape Hatches & Canonical Semantic Types**:

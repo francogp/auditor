@@ -41,4 +41,4 @@ Inspect `package.json#name` at the active workspace root first:
      - Supabase Docker regeneration (`auditor-supabase clone` / `generate`) when `SUPABASE_DOCKER_SCHEMA_VERSION` or upstream Compose changed.
      - Skill additions/updates and post-update verification (`npm run auditor:fix`, `npm run test:coverage`, `npm run build` / `npm run auditor`).
 4. **Approval Gate (Phase 4)**:
-   - Do not modify `package.json`, `package-lock.json`, or `.agents/skills/` until the user confirms which updates to apply.
+   - Do not modify `package.json`, `package-lock.json`, or `.agents/skills/` until the user confirms which updates to apply; follow the Clean Chat Presentation rule in [`SKILL.md`](../SKILL.md).

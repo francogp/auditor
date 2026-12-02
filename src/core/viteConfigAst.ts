@@ -21,11 +21,6 @@ function isValidViteConfigContract(candidate: unknown): candidate is InferredVit
 
 import { getAuditConfig, type AuditConfig } from './auditConfig.ts';
 import {
-  CANONICAL_DYNAMIC_DEMO_OVERRIDE_RULES,
-  CANONICAL_DYNAMIC_GSAP_DOM_OFF_RULES,
-  CANONICAL_DYNAMIC_SCRIPT_OVERRIDE_RULES,
-  CANONICAL_DYNAMIC_TEST_OVERRIDE_RULES,
-  CANONICAL_DYNAMIC_TOOLING_OVERRIDE_RULES,
   CANONICAL_GSAP_DOM_RULES,
   DEFAULT_AUDIT_CONFIG,
   DEFAULT_CANONICAL_LINT_RULES,
@@ -34,6 +29,11 @@ import {
 import type { AuditVitePlusTestProjects } from './auditConfigTypes.ts';
 import { getEffectiveIgnoreGlobs, getLockedSkillsIgnoreGlobs } from './canonicalIgnoreRegistry.ts';
 import { isPatternContainedInGlobs } from './globContainment.ts';
+import {
+  resolveDynamicTestExemptGlobs,
+  resolveEffectiveLintOverrides,
+  toCanonicalLintRuleName
+} from './lintOverridesResolver.ts';
 import { hasPackageDependency } from './packageJson.ts';
 import { isPathContained, normalizePosixPath, stripGlobSuffix } from './safePath.ts';
 import { getAllowedSatellitePathExcludes } from './satelliteGlobMatcher.ts';
@@ -829,76 +829,7 @@ function buildLintOverridesArrayAst(
   return ts.factory.createArrayLiteralExpression(ovElements, true);
 }
 
-function candidateRootsToExemptGlobs(roots: readonly string[]): readonly string[] {
-  const globs: string[] = [];
-  for (const root of roots) {
-    const cleanRoot = stripGlobSuffix(normalizePosixPath(root));
-    if (cleanRoot && cleanRoot !== '.') {
-      globs.push(`**/${cleanRoot}/**`);
-    }
-  }
-  return Array.from(new Set(globs));
-}
-
-export function resolveDynamicTestExemptGlobs(auditConfig: AuditConfig): readonly string[] {
-  const paths = auditConfig.paths;
-  if (!paths) return [];
-
-  return candidateRootsToExemptGlobs([
-    ...(paths.testRoots ?? []),
-    ...(paths.e2eRoots ?? []),
-    ...(paths.integrationRoots ?? [])
-  ]);
-}
-
-function resolveDynamicScriptExemptGlobs(auditConfig: AuditConfig): readonly string[] {
-  const paths = auditConfig.paths;
-  if (!paths) return [];
-
-  return candidateRootsToExemptGlobs([...(paths.scriptsRoots ?? []), ...(paths.cliRoots ?? [])]);
-}
-
-export function resolveDynamicDemoExemptGlobs(auditConfig: AuditConfig): readonly string[] {
-  const paths = auditConfig.paths;
-  if (!paths) return [];
-
-  return candidateRootsToExemptGlobs([...(paths.demoRoots ?? [])]);
-}
-
-function mergeDynamicOverride(
-  effective: { files: readonly string[]; rules?: Readonly<Record<string, unknown>> }[],
-  globs: readonly string[],
-  canonicalRules: Readonly<Record<string, unknown>>,
-  discriminatorRule: string
-): void {
-  if (globs.length === 0) return;
-
-  const existingIndex = effective.findIndex((ov) =>
-    Boolean(
-      ov.rules &&
-      discriminatorRule in ov.rules &&
-      (discriminatorRule === 'vitest/prefer-to-be-truthy' ||
-        ov.files.some((f) => globs.includes(f)))
-    )
-  );
-
-  const existing = existingIndex >= 0 ? effective[existingIndex] : undefined;
-  if (existing) {
-    effective[existingIndex] = {
-      ...existing,
-      files: Array.from(new Set([...existing.files, ...globs])),
-      rules: {
-        ...canonicalRules,
-        ...existing.rules
-      }
-    };
-  } else {
-    effective.push({
-      files: globs,
-      rules: { ...canonicalRules }
-    });
-  }
-}
+export { resolveDynamicTestExemptGlobs, resolveEffectiveLintOverrides, toCanonicalLintRuleName };
 
 export function resolveCanonicalLintRules(
   hasGsap: boolean
@@ -906,98 +837,6 @@ export function resolveCanonicalLintRules(
   return hasGsap
     ? { ...DEFAULT_CANONICAL_LINT_RULES, ...CANONICAL_GSAP_DOM_RULES }
     : DEFAULT_CANONICAL_LINT_RULES;
-}
-
-export function resolveEffectiveLintOverrides(
-  auditConfig: AuditConfig,
-  hasGsap: boolean = false
-): readonly {
-  readonly files: readonly string[];
-  readonly rules?: Readonly<Record<string, unknown>>;
-}[] {
-  const rawOverrides = auditConfig.vitePlusConfig?.lint?.overrides ?? [];
-  const effective: { files: readonly string[]; rules?: Readonly<Record<string, unknown>> }[] =
-    rawOverrides.map((ov) => {
-      if (!ov.rules) return { files: ov.files };
-      const canonicalRules: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(ov.rules)) {
-        canonicalRules[toCanonicalLintRuleName(k)] = v;
-      }
-      return { files: ov.files, rules: canonicalRules };
-    });
-
-  const testOverrideRules = hasGsap
-    ? { ...CANONICAL_DYNAMIC_TEST_OVERRIDE_RULES, ...CANONICAL_DYNAMIC_GSAP_DOM_OFF_RULES }
-    : CANONICAL_DYNAMIC_TEST_OVERRIDE_RULES;
-
-  mergeDynamicOverride(
-    effective,
-    resolveDynamicTestExemptGlobs(auditConfig),
-    testOverrideRules,
-    'vitest/prefer-to-be-truthy'
-  );
-
-  mergeDynamicOverride(
-    effective,
-    resolveDynamicScriptExemptGlobs(auditConfig),
-    CANONICAL_DYNAMIC_SCRIPT_OVERRIDE_RULES,
-    'no-console'
-  );
-
-  const demoOverrideRules = hasGsap
-    ? { ...CANONICAL_DYNAMIC_DEMO_OVERRIDE_RULES, ...CANONICAL_DYNAMIC_GSAP_DOM_OFF_RULES }
-    : CANONICAL_DYNAMIC_DEMO_OVERRIDE_RULES;
-
-  mergeDynamicOverride(
-    effective,
-    resolveDynamicDemoExemptGlobs(auditConfig),
-    demoOverrideRules,
-    'no-console'
-  );
-
-  const toolingFiles = auditConfig.paths?.toolingFiles ?? [];
-  if (toolingFiles.length > 0) {
-    mergeDynamicOverride(
-      effective,
-      toolingFiles,
-      CANONICAL_DYNAMIC_TOOLING_OVERRIDE_RULES,
-      'typescript/no-floating-promises'
-    );
-  }
-
-  const loggerFiles = auditConfig.paths?.loggerFiles ?? [];
-  if (loggerFiles.length > 0) {
-    mergeDynamicOverride(effective, loggerFiles, { 'no-console': 'off' }, 'no-console');
-  }
-
-  const integrationGlobs = candidateRootsToExemptGlobs(auditConfig.paths?.integrationRoots ?? []);
-  if (integrationGlobs.length > 0) {
-    const existingIntegrationIdx = effective.findIndex(
-      (ov) =>
-        ov.rules &&
-        ov.rules['@francogp/domain-type/no-tautological-integration-mocks'] === 'error' &&
-        ov.files.some((f) => integrationGlobs.includes(f))
-    );
-    const existingIntegration =
-      existingIntegrationIdx >= 0 ? effective[existingIntegrationIdx] : undefined;
-    if (existingIntegration) {
-      effective[existingIntegrationIdx] = {
-        ...existingIntegration,
-        files: Array.from(new Set([...existingIntegration.files, ...integrationGlobs])),
-        rules: {
-          ...existingIntegration.rules,
-          '@francogp/domain-type/no-tautological-integration-mocks': 'error'
-        }
-      };
-    } else {
-      effective.push({
-        files: integrationGlobs,
-        rules: { '@francogp/domain-type/no-tautological-integration-mocks': 'error' }
-      });
-    }
-  }
-
-  return effective;
 }
 
 export function buildIgnorePatternsAst(
@@ -1376,16 +1215,6 @@ export function parseLegacyTestPropertyNode(legacyTestBlock: string): ts.Propert
   const testProp = findPropertyAssignment(rootObj, 'test', sf);
   if (!testProp) return null;
   return detachNodeFromSourceFile(testProp);
-}
-
-export function toCanonicalLintRuleName(ruleName: string): string {
-  if (ruleName === '@typescript-eslint/no-unused-vars') {
-    return 'no-unused-vars';
-  }
-  if (ruleName.startsWith('@typescript-eslint/')) {
-    return `typescript/${ruleName.slice('@typescript-eslint/'.length)}`;
-  }
-  return ruleName;
 }
 
 const TUPLE_REQUIRED_RULE_LIST = [

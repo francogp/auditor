@@ -5,9 +5,11 @@ import path from 'node:path';
 import { describe, it, expect } from 'vite-plus/test';
 
 import {
+  buildDisplayTextImportStatement,
   discoverRecordKeyFindings,
   injectImportStatement,
-  remediateRecordKeysInFile
+  remediateRecordKeysInFile,
+  resolveDisplayTextImportSpecifier
 } from '../src/core/refactor/domainRecordKeyRemediator.ts';
 import { DomainRefactorEngine } from '../src/core/refactor/domainRefactorEngine.ts';
 
@@ -133,6 +135,121 @@ const map = ref<Record<string, { id: number; name: string }>>({});
         false
       );
       expect(injectedShebang.startsWith('#!/usr/bin/env node\nimport x;')).toBe(true);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('skips whitelisted infra IDs and comments while detecting naked domain parameters', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-domain-whitelist-'));
+    const filePath = path.join(tempDir, 'sample.ts');
+    const code = `
+// heroId: string should be ignored inside comments
+export function runSuite(suiteId: string, ruleId: string, heroId: string, orderStatus: string): void {
+  console.log(suiteId, ruleId, heroId, orderStatus);
+}
+`;
+    fs.writeFileSync(filePath, code, 'utf-8');
+
+    try {
+      const findings = DomainRefactorEngine.discoverInFile(filePath, {
+        infraIdWhitelist: new Set(['suiteId', 'ruleId'])
+      });
+
+      const identifiers = findings.map((f) => f.identifier);
+      expect(identifiers).not.toContain('suiteId');
+      expect(identifiers).not.toContain('ruleId');
+      expect(identifiers).toEqual(['heroId', 'orderStatus']);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores single-word generic names, partial matches, and multiline template literals while preserving optionality', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-domain-ast-'));
+    const filePath = path.join(tempDir, 'sample.ts');
+    const code = `
+const doc = \`
+  heroId: string
+  orderStatus: string
+\`;
+export interface Entity {
+  readonly id: string;
+  readonly heroStatus?: string;
+  status: string;
+  valid: string;
+  guid: string;
+  heroId?: string;
+}
+export function updateOrder(orderStatus: string = 'pending'): void {
+  console.log(doc, orderStatus);
+}
+`;
+    fs.writeFileSync(filePath, code, 'utf-8');
+
+    try {
+      const findings = DomainRefactorEngine.discoverInFile(filePath);
+      const naked = findings.filter((f) => f.kind === 'naked-string-parameter');
+      expect(naked.map((f) => f.identifier)).toEqual(['heroStatus', 'heroId', 'orderStatus']);
+
+      const plan = DomainRefactorEngine.buildDomainHygienePlan('ast-plan', [filePath], findings);
+      DomainRefactorEngine.applyPlan(tempDir, plan);
+      const updated = fs.readFileSync(filePath, 'utf-8');
+      expect(updated).toContain('readonly heroStatus?: HeroStatus;');
+      expect(updated).toContain('heroId?: HeroId;');
+      expect(updated).toContain("orderStatus: OrderStatus = 'pending'");
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('respects disabledDomainRules selectively and resolves relative DisplayText imports inside @francogp/auditor', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-domain-self-'));
+    const coreFile = path.join(tempDir, 'src', 'core', 'helper.ts');
+    const suiteFile = path.join(tempDir, 'src', 'suites', 'check.ts');
+    const contractFile = path.join(tempDir, 'src', 'core', 'auditContract.ts');
+    fs.mkdirSync(path.dirname(coreFile), { recursive: true });
+    fs.mkdirSync(path.dirname(suiteFile), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempDir, 'package.json'),
+      JSON.stringify({ name: '@francogp/auditor' }),
+      'utf-8'
+    );
+    fs.writeFileSync(
+      coreFile,
+      'export interface MapHolder { items: Record<string, number>; }\nexport function fn(heroId: string): void { console.log(heroId); }\n',
+      'utf-8'
+    );
+
+    try {
+      expect(resolveDisplayTextImportSpecifier(coreFile, tempDir)).toBe('./auditContract.ts');
+      expect(resolveDisplayTextImportSpecifier(suiteFile, tempDir)).toBe(
+        '../core/auditContract.ts'
+      );
+      expect(resolveDisplayTextImportSpecifier(contractFile, tempDir)).toBeNull();
+      expect(buildDisplayTextImportStatement(coreFile, tempDir)).toBe(
+        "import type { DisplayText } from './auditContract.ts';"
+      );
+
+      const filtered = DomainRefactorEngine.discoverInFile(coreFile, {
+        disabledDomainRules: new Set(['record-string-key'])
+      });
+      expect(filtered.some((f) => f.kind === 'record-string-key')).toBe(false);
+      expect(filtered.some((f) => f.kind === 'naked-string-parameter')).toBe(true);
+
+      const dupGuard = injectImportStatement(
+        "import type { DisplayText } from './auditContract.ts';\nexport const x = 1;",
+        "import type { DisplayText } from '@francogp/auditor';",
+        false
+      );
+      expect(dupGuard.match(/DisplayText/g)).toHaveLength(1);
+
+      const multilineDupGuard = injectImportStatement(
+        "import type {\n  DisplayText\n} from './auditContract.ts';\nexport const x = 1;",
+        "import type { DisplayText } from '@francogp/auditor';",
+        false
+      );
+      expect(multilineDupGuard.match(/DisplayText/g)).toHaveLength(1);
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }

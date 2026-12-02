@@ -1,8 +1,9 @@
+import { isPathContained } from "../safePath.js";
 import { safeRmSync, tryOrNull } from "../safeUtils.js";
 import path from "node:path";
 import fs from "node:fs";
 import { styleText } from "node:util";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 // src/core/refactor/worktreeSandbox.ts
 /**
 * src/core/refactor/worktreeSandbox.ts
@@ -11,6 +12,23 @@ import { execSync } from "node:child_process";
 * Provides fast, isolated worktrees for previewing and verifying code refactorings
 * without mutating the working tree or risking git regressions.
 */
+const CWE_PATH_TRAVERSAL_ID = "22";
+const GIT_EXEC_OPTIONS = {
+	encoding: "utf8",
+	stdio: [
+		"pipe",
+		"pipe",
+		"pipe"
+	]
+};
+function runGit(args) {
+	execFileSync("git", args, GIT_EXEC_OPTIONS);
+}
+function assertWorktreeInsideSandbox(worktreeDir, sandboxBase) {
+	const resolvedWorktree = path.resolve(worktreeDir);
+	const resolvedBase = path.resolve(sandboxBase);
+	if (resolvedWorktree === resolvedBase || !isPathContained(resolvedBase, resolvedWorktree)) throw new Error(`Security Violation CWE-${CWE_PATH_TRAVERSAL_ID}: Worktree directory '${resolvedWorktree}' escapes sandbox '${resolvedBase}'`);
+}
 var WorktreeSandboxManager = class {
 	/**
 	* Creates an isolated detached worktree from target repository HEAD.
@@ -20,16 +38,18 @@ var WorktreeSandboxManager = class {
 		const absRepo = path.resolve(repoRoot);
 		const sandboxBase = path.resolve(process.cwd(), "scratch", "refactor-sandbox");
 		fs.mkdirSync(sandboxBase, { recursive: true });
-		const worktreeDir = path.join(sandboxBase, sessionName);
-		if (fs.existsSync(worktreeDir)) this.forceClean(absRepo, worktreeDir);
-		execSync(`git -C "${absRepo}" worktree add --detach "${worktreeDir}" HEAD`, {
-			encoding: "utf8",
-			stdio: [
-				"pipe",
-				"pipe",
-				"pipe"
-			]
-		});
+		const worktreeDir = path.resolve(sandboxBase, sessionName);
+		assertWorktreeInsideSandbox(worktreeDir, sandboxBase);
+		if (fs.existsSync(worktreeDir)) this.forceClean(absRepo, worktreeDir, sandboxBase);
+		runGit([
+			"-C",
+			absRepo,
+			"worktree",
+			"add",
+			"--detach",
+			worktreeDir,
+			"HEAD"
+		]);
 		const originalNodeModules = path.join(absRepo, "node_modules");
 		const targetNodeModules = path.join(worktreeDir, "node_modules");
 		if (fs.existsSync(originalNodeModules) && !fs.existsSync(targetNodeModules)) try {
@@ -40,28 +60,27 @@ var WorktreeSandboxManager = class {
 		}
 		const reset = () => {
 			try {
-				execSync(`git -C "${worktreeDir}" checkout -- .`, {
-					encoding: "utf8",
-					stdio: [
-						"pipe",
-						"pipe",
-						"pipe"
-					]
-				});
-				execSync(`git -C "${worktreeDir}" clean -fd -e node_modules`, {
-					encoding: "utf8",
-					stdio: [
-						"pipe",
-						"pipe",
-						"pipe"
-					]
-				});
+				runGit([
+					"-C",
+					worktreeDir,
+					"checkout",
+					"--",
+					"."
+				]);
+				runGit([
+					"-C",
+					worktreeDir,
+					"clean",
+					"-fd",
+					"-e",
+					"node_modules"
+				]);
 			} catch (e) {
 				console.warn(`[WorktreeSandbox] Warning resetting worktree: ${e.message}`);
 			}
 		};
 		const cleanup = () => {
-			this.forceClean(absRepo, worktreeDir);
+			this.forceClean(absRepo, worktreeDir, sandboxBase);
 		};
 		return {
 			repoRoot: absRepo,
@@ -70,7 +89,8 @@ var WorktreeSandboxManager = class {
 			reset
 		};
 	}
-	static forceClean(absRepo, worktreeDir) {
+	static forceClean(absRepo, worktreeDir, sandboxBase) {
+		assertWorktreeInsideSandbox(worktreeDir, sandboxBase);
 		const targetNodeModules = path.join(worktreeDir, "node_modules");
 		tryOrNull(() => {
 			if (fs.lstatSync(targetNodeModules).isSymbolicLink()) fs.unlinkSync(targetNodeModules);
@@ -79,26 +99,24 @@ var WorktreeSandboxManager = class {
 				force: true
 			});
 		});
-		tryOrNull(() => execSync(`git -C "${absRepo}" worktree remove --force "${worktreeDir}"`, {
-			encoding: "utf8",
-			stdio: [
-				"pipe",
-				"pipe",
-				"pipe"
-			]
-		}));
+		tryOrNull(() => runGit([
+			"-C",
+			absRepo,
+			"worktree",
+			"remove",
+			"--force",
+			worktreeDir
+		]));
 		if (fs.existsSync(worktreeDir)) safeRmSync(worktreeDir, {
 			recursive: true,
 			force: true
 		});
-		tryOrNull(() => execSync(`git -C "${absRepo}" worktree prune`, {
-			encoding: "utf8",
-			stdio: [
-				"pipe",
-				"pipe",
-				"pipe"
-			]
-		}));
+		tryOrNull(() => runGit([
+			"-C",
+			absRepo,
+			"worktree",
+			"prune"
+		]));
 	}
 };
 /**

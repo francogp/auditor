@@ -15,9 +15,6 @@ import ts from "typescript";
 *   2. Double assertions (`as unknown as Target`)
 *   3. Missing explicit function return types (`@typescript-eslint/explicit-function-return-type`, TS7050)
 */
-const AS_ANY_REGEX = /\bas\s+any\b/g;
-const ANGLE_ANY_REGEX = /<any>\s*([a-zA-Z0-9_$.()]+)/g;
-const DOUBLE_ASSERTION_REGEX = /\bas\s+(?:unknown|any)\s+as\s+([A-Za-z0-9_$.<>[\]|& ]+)/g;
 const VOID_ACTION_CALL_NAMES = /* @__PURE__ */ new Set([
 	"notify",
 	"emit",
@@ -32,8 +29,15 @@ const VOID_ACTION_CALL_NAMES = /* @__PURE__ */ new Set([
 	"error",
 	"info"
 ]);
+function isNamedOrAssignedFunction(node) {
+	const parent = node.parent;
+	return ts.isVariableDeclaration(parent) && !parent.type && parent.initializer === node || ts.isExportAssignment(parent);
+}
 function isUntypedFunctionDeclaration(node) {
-	return (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isMethodDeclaration(node)) && !node.type;
+	if (ts.isFunctionDeclaration(node)) return !node.type;
+	if (ts.isMethodDeclaration(node)) return !node.type && !ts.isObjectLiteralExpression(node.parent);
+	if ((ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && !node.type) return isNamedOrAssignedFunction(node);
+	return false;
 }
 function resolveFunctionReturnTypeInsertRange(node, sourceFile, sourceText) {
 	if (ts.isArrowFunction(node)) {
@@ -78,56 +82,50 @@ var TypesRefactorEngine = class TypesRefactorEngine extends BaseRefactorEngine {
 	static discoverInFile(filePath) {
 		if (!fs.existsSync(filePath)) return [];
 		const sourceText = fs.readFileSync(filePath, "utf-8");
-		const { sourceFile, textToParse } = createUnifiedAstSourceFile(filePath, sourceText);
+		const { sourceFile } = createUnifiedAstSourceFile(filePath, sourceText);
 		const findings = [];
-		const lines = textToParse.split("\n");
-		for (let i = 0; i < lines.length; i++) {
-			const line = lines[i];
-			const actualLine = i + 1;
-			DOUBLE_ASSERTION_REGEX.lastIndex = 0;
-			let doubleMatch;
-			if ((doubleMatch = DOUBLE_ASSERTION_REGEX.exec(line)) !== null) {
-				const fullMatch = doubleMatch[0];
-				const targetType = doubleMatch[1]?.trim() || "TargetType";
+		const skippedInnerAsNodes = /* @__PURE__ */ new Set();
+		function visit(node) {
+			if (ts.isAsExpression(node)) {
+				let innerExpr = node.expression;
+				while (ts.isParenthesizedExpression(innerExpr)) innerExpr = innerExpr.expression;
+				if (ts.isAsExpression(innerExpr) && (innerExpr.type.kind === ts.SyntaxKind.UnknownKeyword || innerExpr.type.kind === ts.SyntaxKind.AnyKeyword)) {
+					skippedInnerAsNodes.add(innerExpr);
+					const fullMatch = sourceFile.text.slice(innerExpr.expression.getEnd(), node.getEnd()).trim();
+					const targetType = node.type.getText(sourceFile);
+					const line = ts.getLineAndCharacterOfPosition(sourceFile, node.getStart(sourceFile)).line + 1;
+					findings.push({
+						file: filePath,
+						line,
+						kind: "double-assertion",
+						originalSnippet: fullMatch,
+						suggestedReplacement: `as ${targetType} /* verify narrowing */`,
+						explanation: `Avoid double-casting (${fullMatch}). Use explicit type narrowing or domain-specific guards.`
+					});
+				} else if (node.type.kind === ts.SyntaxKind.AnyKeyword && !skippedInnerAsNodes.has(node)) {
+					const line = ts.getLineAndCharacterOfPosition(sourceFile, node.type.getStart(sourceFile)).line + 1;
+					findings.push({
+						file: filePath,
+						line,
+						kind: "as-any",
+						originalSnippet: "as any",
+						suggestedReplacement: "as unknown",
+						explanation: "Avoid loose \"as any\" assertions. Prefer \"as unknown\" or domain types to maintain compile-time safety."
+					});
+				}
+			} else if (ts.isTypeAssertionExpression(node) && node.type.kind === ts.SyntaxKind.AnyKeyword) {
+				const fullMatch = node.getText(sourceFile);
+				const expr = node.expression.getText(sourceFile);
+				const line = ts.getLineAndCharacterOfPosition(sourceFile, node.getStart(sourceFile)).line + 1;
 				findings.push({
 					file: filePath,
-					line: actualLine,
-					kind: "double-assertion",
-					originalSnippet: fullMatch,
-					suggestedReplacement: `as ${targetType} /* verify narrowing */`,
-					explanation: `Avoid double-casting (${fullMatch}). Use explicit type narrowing or domain-specific guards.`
-				});
-				continue;
-			}
-			AS_ANY_REGEX.lastIndex = 0;
-			if (AS_ANY_REGEX.test(line)) {
-				findings.push({
-					file: filePath,
-					line: actualLine,
-					kind: "as-any",
-					originalSnippet: "as any",
-					suggestedReplacement: "as unknown",
-					explanation: "Avoid loose \"as any\" assertions. Prefer \"as unknown\" or domain types to maintain compile-time safety."
-				});
-				continue;
-			}
-			ANGLE_ANY_REGEX.lastIndex = 0;
-			let angleMatch;
-			if ((angleMatch = ANGLE_ANY_REGEX.exec(line)) !== null) {
-				const fullMatch = angleMatch[0];
-				const expr = angleMatch[1] || "expr";
-				findings.push({
-					file: filePath,
-					line: actualLine,
+					line,
 					kind: "as-any",
 					originalSnippet: fullMatch,
 					suggestedReplacement: `(${expr} as unknown)`,
 					explanation: `Avoid legacy angle-bracket syntax "${fullMatch}". Use "as unknown" or specific interfaces.`
 				});
-				continue;
 			}
-		}
-		function visit(node) {
 			if (isUntypedFunctionDeclaration(node)) {
 				const fnName = TypesRefactorEngine.resolveFunctionName(node, sourceFile);
 				const inferredType = TypesRefactorEngine.inferFunctionReturnType(node, sourceFile);

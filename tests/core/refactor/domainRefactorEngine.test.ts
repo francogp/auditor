@@ -70,7 +70,7 @@ export const STATUSES = { active: 'ACTIVE', pending: 'PENDING' };
       fs.writeFileSync(
         tsFile,
         `
-export function getHero(heroId: string, category: string): void {
+export function getHero(heroId: string, heroCategory: string): void {
   // logic
 }
         `.trim()
@@ -81,8 +81,8 @@ export function getHero(heroId: string, category: string): void {
       expect(naked).toHaveLength(2);
       expect(naked[0]?.identifier).toBe('heroId');
       expect(naked[0]?.suggestedReplacement).toBe('heroId: HeroId');
-      expect(naked[1]?.identifier).toBe('category');
-      expect(naked[1]?.suggestedReplacement).toBe('category: Category');
+      expect(naked[1]?.identifier).toBe('heroCategory');
+      expect(naked[1]?.suggestedReplacement).toBe('heroCategory: HeroCategory');
     });
 
     it('detects domain finding even when // domain-ok: is present (Zero-Ignore Mandate)', () => {
@@ -121,5 +121,24 @@ export const MODES = ['easy', 'hard'];
       const updated = fs.readFileSync(tsFile, 'utf8');
       expect(updated).toBe("export const MODES = ['easy', 'hard'] as const;");
     });
+  });
+
+  it('skips parameters whose PascalCase suggestion collides with TypeScript built-in utility types', () => {
+    const tsFile = path.join(tmpDir, 'utilityCollision.ts');
+    fs.writeFileSync(
+      tsFile,
+      `
+export interface AstContract {
+  returnType?: string;
+  instanceType?: string;
+  heroType?: string;
+}
+      `.trim()
+    );
+
+    const findings = DomainRefactorEngine.discoverInFile(tsFile);
+    const paramFindings = findings.filter((f) => f.kind === 'naked-string-parameter');
+
+    expect(paramFindings.map((f) => f.identifier)).toEqual(['heroType']);
   });
 });

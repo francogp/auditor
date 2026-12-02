@@ -1,11 +1,18 @@
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
 import { BaseRefactorEngine, RefactorEngineOptions } from "./baseRefactorEngine.js";
-import { DomainFindingItem, DomainRefactorPlan } from "./refactorContracts.js";
+import { DomainFindingItem, DomainFindingKind, DomainRefactorPlan } from "./refactorContracts.js";
 export type DomainRefactorEngineOptions = RefactorEngineOptions<OxlintAuditor>;
+export interface DomainDiscoverOptions {
+  readonly infraIdWhitelist?: ReadonlySet<string>;
+  readonly disabledDomainRules?: ReadonlySet<DomainFindingKind>;
+}
 export declare class DomainRefactorEngine extends BaseRefactorEngine<DomainFindingItem, DomainRefactorPlan, OxlintAuditor> {
   readonly toolId = "auditor-domain";
   readonly configSectionKey: "domain";
+  private cachedInfraIdWhitelist;
+  private cachedEffectiveOverrides;
   constructor(options?: DomainRefactorEngineOptions);
+  private resolveDisabledDomainRules;
   discoverInFile(filePath: string): readonly DomainFindingItem[];
   createPlan(domainPlanId: string, domainFindings: readonly DomainFindingItem[]): DomainRefactorPlan;
   applyPlan(projectRoot: string, plan: DomainRefactorPlan): {
@@ -14,11 +21,11 @@ export declare class DomainRefactorEngine extends BaseRefactorEngine<DomainFindi
   /**
    * Scans a file to discover domain type hygiene and branded ID opportunities.
    */
-  static discoverInFile(filePath: string): readonly DomainFindingItem[];
-  static buildDomainHygienePlan(planId: string, targetFiles: readonly string[], findings: readonly DomainFindingItem[]): DomainRefactorPlan;
+  static discoverInFile(filePath: string, options?: DomainDiscoverOptions): readonly DomainFindingItem[];
+  static buildDomainHygienePlan(planId: string, targetFiles: readonly string[], findings: readonly DomainFindingItem[], projectRoot?: string): DomainRefactorPlan;
   static createPlan(planId: string, findings: readonly DomainFindingItem[]): DomainRefactorPlan;
+  private static replaceOnce;
   private static applySnippetReplacements;
-  private static applyRecordKeyPlanReplacements;
   /**
    * Deterministically applies a DomainRefactorPlan across target source files.
    */

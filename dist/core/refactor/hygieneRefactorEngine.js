@@ -119,6 +119,7 @@ function inspectGlobalIdentifier(node, sourceFile, filePath) {
 	};
 }
 function inspectVoidNode(node, sourceFile, filePath) {
+	if (ts.isExpressionStatement(node.parent)) return null;
 	const startPos = node.getStart(sourceFile);
 	const line = ts.getLineAndCharacterOfPosition(sourceFile, startPos).line + 1;
 	const exprText = node.expression.getText(sourceFile);

@@ -1,12 +1,5 @@
 // src/modals/modalZLayers.ts
 /**
-* src/modals/modalZLayers.ts
-*
-* Default customizable browser-safe Z-Layers scale, CSS custom property bridge,
-* and W3C ARIA deterministic DOM identifier generator for modal stacks.
-* Zero Node.js or framework runtime dependencies.
-*/
-/**
 * Canonical default Z-Layers scale. Acts strictly as the overridable default;
 * consumers may supply custom scales via `resolveModalZLayers(customZLayers)`
 * or `createModalStack({ zLayers, baseZIndex, stepZIndex, ceilingZIndex })`.

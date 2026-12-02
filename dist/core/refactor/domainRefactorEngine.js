@@ -1,9 +1,13 @@
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
+import { createUnifiedAstSourceFile } from "../astScriptExtractor.js";
+import { isLintRuleDisabledForFile, resolveEffectiveLintOverrides } from "../lintOverridesResolver.js";
+import { toPosixRelative } from "../safePath.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
-import { discoverRecordKeyFindings, injectImportStatement } from "./domainRecordKeyRemediator.js";
-import { forEachSourceScriptLine, isSameFilePath } from "./refactorFileScanner.js";
+import { buildDisplayTextImportStatement, discoverRecordKeyFindings, injectImportStatement } from "./domainRecordKeyRemediator.js";
+import { isCommentLine, isSameFilePath } from "./refactorFileScanner.js";
 import path from "node:path";
 import fs from "node:fs";
+import ts from "typescript";
 // src/core/refactor/domainRefactorEngine.ts
 /**
 * src/core/refactor/domainRefactorEngine.ts
@@ -14,22 +18,64 @@ import fs from "node:fs";
 */
 const UNFROZEN_ARRAY_REGEX = /^(\s*export\s+const\s+([A-Z0-9_]+)\s*=\s*\[[^\]]+\])\s*;/m;
 const UNFROZEN_OBJECT_REGEX = /^(\s*export\s+const\s+([A-Z0-9_]+)\s*=\s*\{[^}]+\})\s*;/m;
-const NAKED_PARAM_REGEX = /\b([a-zA-Z0-9_$]*(?:id|type|status|category|mode|kind))\s*:\s*string\b/gi;
+const COMPOUND_DOMAIN_PARAM_REGEX = /^[a-z0-9_$]+(?:Id|Type|Status|Category|Mode|Kind)$/;
 const UNBRANDED_ID_REGEX = /^\s*export\s+type\s+([A-Za-z0-9_$]+Id)\s*=\s*string\s*;/m;
+const TS_BUILTIN_UTILITY_TYPES = /* @__PURE__ */ new Set([
+	"ReturnType",
+	"InstanceType",
+	"ThisParameterType",
+	"OmitThisParameter",
+	"ConstructorParameters",
+	"Parameters",
+	"Partial",
+	"Required",
+	"Readonly",
+	"Record",
+	"Pick",
+	"Omit",
+	"Exclude",
+	"Extract",
+	"NonNullable",
+	"Awaited",
+	"NoInfer",
+	"Uppercase",
+	"Lowercase",
+	"Capitalize",
+	"Uncapitalize"
+]);
 var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine {
 	toolId = "auditor-domain";
 	configSectionKey = "domain";
+	cachedInfraIdWhitelist = null;
+	cachedEffectiveOverrides = null;
 	constructor(options = {}) {
 		const opts = assertValidRefactorEngineOptions(options);
 		const auditor = opts.auditor ?? new OxlintAuditor({ projectRoot: opts.projectRoot });
 		super(auditor);
 	}
+	resolveDisabledDomainRules(filePath) {
+		this.cachedEffectiveOverrides ??= resolveEffectiveLintOverrides(this.config);
+		const relPath = toPosixRelative(this.projectRoot, filePath);
+		const disabled = /* @__PURE__ */ new Set();
+		const recordOff = isLintRuleDisabledForFile(relPath, "@francogp/domain-type/no-record-string-key", this.cachedEffectiveOverrides);
+		const arrayOff = isLintRuleDisabledForFile(relPath, "@francogp/domain-type/no-broad-string-array", this.cachedEffectiveOverrides);
+		const unbrandedOff = isLintRuleDisabledForFile(relPath, "@francogp/domain-type/no-unbranded-id", this.cachedEffectiveOverrides);
+		if (recordOff) disabled.add("record-string-key");
+		if (arrayOff) disabled.add("unfrozen-catalog");
+		if (unbrandedOff) disabled.add("unbranded-id");
+		if (recordOff && arrayOff && unbrandedOff) disabled.add("naked-string-parameter");
+		return disabled;
+	}
 	discoverInFile(filePath) {
-		return DomainRefactorEngine.discoverInFile(filePath);
+		this.cachedInfraIdWhitelist ??= new Set(this.config.domain?.infraIdWhitelist ?? []);
+		return DomainRefactorEngine.discoverInFile(filePath, {
+			infraIdWhitelist: this.cachedInfraIdWhitelist,
+			disabledDomainRules: this.resolveDisabledDomainRules(filePath)
+		});
 	}
 	createPlan(domainPlanId, domainFindings) {
 		const targetFiles = Array.from(new Set(domainFindings.map((f) => f.file)));
-		return DomainRefactorEngine.buildDomainHygienePlan(domainPlanId, targetFiles, domainFindings);
+		return DomainRefactorEngine.buildDomainHygienePlan(domainPlanId, targetFiles, domainFindings, this.projectRoot);
 	}
 	applyPlan(projectRoot, plan) {
 		DomainRefactorEngine.applyPlan(projectRoot, plan);
@@ -38,27 +84,38 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 	/**
 	* Scans a file to discover domain type hygiene and branded ID opportunities.
 	*/
-	static discoverInFile(filePath) {
+	static discoverInFile(filePath, options = {}) {
+		if (!fs.existsSync(filePath)) return [];
 		const findings = [];
-		forEachSourceScriptLine(filePath, (line, actualLine) => {
-			const unbrandedMatch = UNBRANDED_ID_REGEX.exec(line);
-			if (unbrandedMatch) {
-				const typeName = unbrandedMatch[1];
-				if (typeName && !line.includes("Brand<")) {
-					const originalSnippet = unbrandedMatch[0].trim();
-					findings.push({
-						file: filePath,
-						line: actualLine,
-						kind: "unbranded-id",
-						identifier: typeName,
-						originalSnippet,
-						suggestedReplacement: `export type ${typeName} = Brand<string, '${typeName}'>;`,
-						explanation: `Type alias "${typeName}" is a raw string alias. Use nominal branding (Brand<string, '${typeName}'>) to prevent accidental duck-typing.`
-					});
-					return;
+		const infraIdWhitelist = options.infraIdWhitelist;
+		const disabledRules = options.disabledDomainRules;
+		const sourceText = fs.readFileSync(filePath, "utf-8");
+		const { sourceFile, textToParse } = createUnifiedAstSourceFile(filePath, sourceText);
+		const lines = textToParse.split("\n");
+		for (let i = 0; i < lines.length; i++) {
+			const line = lines[i];
+			if (isCommentLine(line)) continue;
+			const actualLine = i + 1;
+			if (!disabledRules?.has("unbranded-id")) {
+				const unbrandedMatch = UNBRANDED_ID_REGEX.exec(line);
+				if (unbrandedMatch) {
+					const typeName = unbrandedMatch[1];
+					if (typeName && !line.includes("Brand<")) {
+						const originalSnippet = unbrandedMatch[0].trim();
+						findings.push({
+							file: filePath,
+							line: actualLine,
+							kind: "unbranded-id",
+							identifier: typeName,
+							originalSnippet,
+							suggestedReplacement: `export type ${typeName} = Brand<string, '${typeName}'>;`,
+							explanation: `Type alias "${typeName}" is a raw string alias. Use nominal branding (Brand<string, '${typeName}'>) to prevent accidental duck-typing.`
+						});
+						continue;
+					}
 				}
 			}
-			if (line.includes("export const ") && !line.includes("as const") && !line.includes("satisfies")) {
+			if (!disabledRules?.has("unfrozen-catalog") && line.includes("export const ") && !line.includes("as const") && !line.includes("satisfies")) {
 				const arrayMatch = UNFROZEN_ARRAY_REGEX.exec(line);
 				if (arrayMatch && arrayMatch[1] && arrayMatch[2]) {
 					const originalSnippet = arrayMatch[0].trim();
@@ -72,7 +129,7 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 						suggestedReplacement: `${arrayMatch[1]} as const;`,
 						explanation: `Catalog array "${identifier}" is mutable. Append "as const" to freeze literal tuples and derive union types.`
 					});
-					return;
+					continue;
 				}
 				const objectMatch = UNFROZEN_OBJECT_REGEX.exec(line);
 				if (objectMatch && objectMatch[1] && objectMatch[2]) {
@@ -87,31 +144,38 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 						suggestedReplacement: `${objectMatch[1]} as const;`,
 						explanation: `Catalog dictionary "${identifier}" is mutable. Append "as const" to derive strict key-value domain records.`
 					});
-					return;
+					continue;
 				}
 			}
-			NAKED_PARAM_REGEX.lastIndex = 0;
-			let paramMatch;
-			while ((paramMatch = NAKED_PARAM_REGEX.exec(line)) !== null) {
-				const fullSnippet = paramMatch[0];
-				const paramName = paramMatch[1];
-				if (paramName) {
-					const suggestedType = paramName.charAt(0).toUpperCase() + paramName.slice(1);
-					findings.push({
-						file: filePath,
-						line: actualLine,
-						kind: "naked-string-parameter",
-						identifier: paramName,
-						originalSnippet: fullSnippet,
-						suggestedReplacement: `${paramName}: ${suggestedType}`,
-						explanation: `Parameter "${paramName}" is typed as open "string". Use a canonical domain union or Branded ID instead.`
-					});
-				}
-			}
-		});
-		if (fs.existsSync(filePath)) {
-			const sourceText = fs.readFileSync(filePath, "utf-8");
-			const recordFindings = discoverRecordKeyFindings(filePath, sourceText);
+		}
+		if (!disabledRules?.has("naked-string-parameter")) {
+			const visitDomainParam = (node) => {
+				ts.forEachChild(node, visitDomainParam);
+				if (!ts.isParameter(node) && !ts.isPropertySignature(node)) return;
+				if (!ts.isIdentifier(node.name) || node.type?.kind !== ts.SyntaxKind.StringKeyword) return;
+				const paramName = node.name.text;
+				if (!COMPOUND_DOMAIN_PARAM_REGEX.test(paramName) || infraIdWhitelist?.has(paramName)) return;
+				const suggestedType = paramName.charAt(0).toUpperCase() + paramName.slice(1);
+				if (TS_BUILTIN_UTILITY_TYPES.has(suggestedType)) return;
+				const snippetStart = node.name.getStart(sourceFile);
+				const typeEnd = node.type.getEnd();
+				const originalSnippet = sourceFile.text.slice(snippetStart, typeEnd);
+				const colonPrefix = sourceFile.text.slice(snippetStart, node.type.getStart(sourceFile));
+				const line = ts.getLineAndCharacterOfPosition(sourceFile, snippetStart).line + 1;
+				findings.push({
+					file: filePath,
+					line,
+					kind: "naked-string-parameter",
+					identifier: paramName,
+					originalSnippet,
+					suggestedReplacement: `${colonPrefix}${suggestedType}`,
+					explanation: `Parameter "${paramName}" is typed as open "string". Use a canonical domain union or Branded ID instead.`
+				});
+			};
+			visitDomainParam(sourceFile);
+		}
+		if (!disabledRules?.has("record-string-key")) {
+			const recordFindings = discoverRecordKeyFindings(filePath, sourceText, sourceFile);
 			for (const r of recordFindings) findings.push({
 				file: filePath,
 				line: r.line,
@@ -124,7 +188,7 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 		}
 		return findings;
 	}
-	static buildDomainHygienePlan(planId, targetFiles, findings) {
+	static buildDomainHygienePlan(planId, targetFiles, findings, projectRoot) {
 		const constAssertions = [];
 		const brandWrappers = [];
 		const parameterReplacements = [];
@@ -147,13 +211,16 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 			originalParameter: f.originalSnippet,
 			replacementParameter: f.suggestedReplacement
 		});
-		else if (f.kind === "record-string-key") recordKeyReplacements.push({
-			file: f.file,
-			line: f.line,
-			originalTypeRef: f.originalSnippet,
-			replacementTypeRef: f.suggestedReplacement,
-			importToAdd: "import type { DisplayText } from '@francogp/auditor';"
-		});
+		else if (f.kind === "record-string-key") {
+			const importToAdd = buildDisplayTextImportStatement(f.file, projectRoot);
+			recordKeyReplacements.push({
+				file: f.file,
+				line: f.line,
+				originalTypeRef: f.originalSnippet,
+				replacementTypeRef: f.suggestedReplacement,
+				...importToAdd ? { importToAdd } : {}
+			});
+		}
 		return {
 			version: 1,
 			planId,
@@ -168,26 +235,44 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 		const targetFiles = Array.from(new Set(findings.map((f) => f.file)));
 		return DomainRefactorEngine.buildDomainHygienePlan(planId, targetFiles, findings);
 	}
-	static applySnippetReplacements(content, items, relFile, targetDir) {
-		let current = content;
-		let count = 0;
-		for (const item of items) if (isSameFilePath(item.file, relFile, targetDir) && current.includes(item.original)) {
-			current = current.replace(item.original, item.replacement);
-			count++;
+	static replaceOnce(opts) {
+		const { content, original, replacement, line } = opts;
+		if (line !== void 0 && line >= 1) {
+			const lines = content.split("\n");
+			const idx = line - 1;
+			const targetLine = lines[idx];
+			if (targetLine !== void 0 && targetLine.includes(original)) {
+				lines[idx] = targetLine.replace(original, replacement);
+				return {
+					content: lines.join("\n"),
+					replaced: true
+				};
+			}
 		}
+		if (content.includes(original)) return {
+			content: content.replace(original, replacement),
+			replaced: true
+		};
 		return {
-			content: current,
-			count
+			content,
+			replaced: false
 		};
 	}
-	static applyRecordKeyPlanReplacements(content, items, relFile, targetDir) {
-		let current = content;
+	static applySnippetReplacements(opts) {
+		let current = opts.content;
 		let count = 0;
-		for (const item of items) {
-			if (!isSameFilePath(item.file, relFile, targetDir) || !current.includes(item.originalTypeRef)) continue;
-			current = current.replace(item.originalTypeRef, item.replacementTypeRef);
+		for (const item of opts.items) {
+			if (!isSameFilePath(item.file, opts.relFile, opts.targetDir)) continue;
+			const res = DomainRefactorEngine.replaceOnce({
+				content: current,
+				original: item.original,
+				replacement: item.replacement,
+				line: item.line
+			});
+			if (!res.replaced) continue;
+			current = res.content;
 			count++;
-			if (item.importToAdd && !relFile.endsWith(".d.ts") && !relFile.startsWith("src/")) current = injectImportStatement(current, item.importToAdd, relFile.endsWith(".vue"));
+			if (item.importToAdd && !opts.relFile.endsWith(".d.ts")) current = injectImportStatement(current, item.importToAdd, opts.relFile.endsWith(".vue"));
 		}
 		return {
 			content: current,
@@ -210,7 +295,12 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 				original: i.originalDeclaration,
 				replacement: i.replacementDeclaration
 			}));
-			const constRes = DomainRefactorEngine.applySnippetReplacements(currentContent, constItems, relFile, targetDir);
+			const constRes = DomainRefactorEngine.applySnippetReplacements({
+				content: currentContent,
+				items: constItems,
+				relFile,
+				targetDir
+			});
 			currentContent = constRes.content;
 			changesApplied += constRes.count;
 			const brandItems = (plan.brandWrappers ?? []).map((i) => ({
@@ -218,18 +308,41 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 				original: i.originalTypeDef,
 				replacement: i.replacementTypeDef
 			}));
-			const brandRes = DomainRefactorEngine.applySnippetReplacements(currentContent, brandItems, relFile, targetDir);
+			const brandRes = DomainRefactorEngine.applySnippetReplacements({
+				content: currentContent,
+				items: brandItems,
+				relFile,
+				targetDir
+			});
 			currentContent = brandRes.content;
 			changesApplied += brandRes.count;
 			const paramItems = (plan.parameterReplacements ?? []).map((i) => ({
 				file: i.file,
+				line: i.line,
 				original: i.originalParameter,
 				replacement: i.replacementParameter
 			}));
-			const paramRes = DomainRefactorEngine.applySnippetReplacements(currentContent, paramItems, relFile, targetDir);
+			const paramRes = DomainRefactorEngine.applySnippetReplacements({
+				content: currentContent,
+				items: paramItems,
+				relFile,
+				targetDir
+			});
 			currentContent = paramRes.content;
 			changesApplied += paramRes.count;
-			const recordRes = DomainRefactorEngine.applyRecordKeyPlanReplacements(currentContent, plan.recordKeyReplacements ?? [], relFile, targetDir);
+			const recordItems = (plan.recordKeyReplacements ?? []).map((i) => ({
+				file: i.file,
+				line: i.line,
+				original: i.originalTypeRef,
+				replacement: i.replacementTypeRef,
+				...i.importToAdd ? { importToAdd: i.importToAdd } : {}
+			}));
+			const recordRes = DomainRefactorEngine.applySnippetReplacements({
+				content: currentContent,
+				items: recordItems,
+				relFile,
+				targetDir
+			});
 			currentContent = recordRes.content;
 			changesApplied += recordRes.count;
 			if (currentContent !== initialContent) {

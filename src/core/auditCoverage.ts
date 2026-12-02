@@ -18,7 +18,10 @@ import {
   type CoverageSource
 } from './auditContract.ts';
 import { CANONICAL_BINARY_EXTENSIONS } from './canonicalIgnoreRegistry.ts';
+import { createDomainSet } from './domainCollections.ts';
 import { safeJsonParse, safeReadFileAsync, tryOrDefaultAsync } from './safeUtils.ts';
+
+const COVERAGE_SOURCES_SET = createDomainSet(COVERAGE_SOURCES);
 
 export type { CoverageLedger };
 
@@ -168,7 +171,7 @@ export function validateCoverageDeclaration(
       );
     }
   }
-  if (declaration.source !== undefined && !COVERAGE_SOURCES.includes(declaration.source)) {
+  if (declaration.source !== undefined && !COVERAGE_SOURCES_SET.has(declaration.source)) {
     throw new Error(
       `Auditor [${suiteId}] declared unknown coverage source '${String(declaration.source)}'.`
     );

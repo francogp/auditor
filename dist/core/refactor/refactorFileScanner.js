@@ -28,6 +28,30 @@ function isSameFilePath(fileA, fileB, baseDir = process.cwd()) {
 	return path.relative(absA, absB) === "" || absA.toLowerCase() === absB.toLowerCase();
 }
 /**
+* Checks whether a trimmed source line is a single-line or block-comment continuation line.
+*/
+function isCommentLine(line) {
+	const trimmed = line.trim();
+	return trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*/") || trimmed === "*" || /^\*\s/.test(trimmed);
+}
+const INLINE_STRING_LITERAL_REGEX = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g;
+/**
+* Collects [start, end) character index ranges of inline string/template literals on a single line.
+*/
+function collectStringLiteralRanges(line) {
+	const ranges = [];
+	INLINE_STRING_LITERAL_REGEX.lastIndex = 0;
+	let match;
+	while ((match = INLINE_STRING_LITERAL_REGEX.exec(line)) !== null) ranges.push([match.index, match.index + match[0].length]);
+	return ranges;
+}
+/**
+* Checks whether a character index falls inside any collected string literal range.
+*/
+function isInsideStringRange(index, ranges) {
+	return ranges.some(([start, end]) => index >= start && index < end);
+}
+/**
 * Scans project code roots dynamically driven by audit.config.ts,
 * respecting codeRoots, ignoreGlobs, test exclusions, and file exemptions.
 */
@@ -148,4 +172,4 @@ function executePlanFileReplacements(baseDir, targetFiles, replacementGroups, cu
 		changesApplied
 	};
 }
-export { applyFileTextReplacements, executePlanFileReplacements, extractFileScriptContent, forEachSourceScriptLine, isSameFilePath, scanProjectSourceFiles };
+export { applyFileTextReplacements, collectStringLiteralRanges, executePlanFileReplacements, extractFileScriptContent, forEachSourceScriptLine, isCommentLine, isInsideStringRange, isSameFilePath, scanProjectSourceFiles };

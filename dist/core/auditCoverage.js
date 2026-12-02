@@ -1,5 +1,6 @@
 import { COVERAGE_SOURCES } from "./auditContract.js";
 import { CANONICAL_BINARY_EXTENSIONS } from "./canonicalIgnoreRegistry.js";
+import { createDomainSet } from "./domainCollections.js";
 import { safeJsonParse, safeReadFileAsync, tryOrDefaultAsync } from "./safeUtils.js";
 import { toPosixRelative } from "./safePath.js";
 import path from "node:path";
@@ -14,6 +15,7 @@ import fs$1 from "node:fs/promises";
 * was evaluated. Ledgers are consumed by `validate_audit_coverage` to detect blind spots:
 * uncovered files, declaration/observation drift and dormant rules (false-clean results).
 */
+const COVERAGE_SOURCES_SET = createDomainSet(COVERAGE_SOURCES);
 const COVERAGE_LEDGER_DIR = "scratch/audits/coverage";
 const COVERAGE_RUN_ID_ENV = "AUDIT_COVERAGE_RUN_ID";
 /** 'full' only when audit_full runs every discovered suite (coverage is meaningless on partial runs). */
@@ -102,7 +104,7 @@ function validateCoverageDeclaration(suiteId, declaration, options) {
 	if (!Array.isArray(declaration.include) || !canBeEmpty && declaration.include.length === 0) throw new Error(`Auditor [${suiteId}] 'coverage.include' must be a non-empty array of POSIX globs.`);
 	const allGlobs = [...declaration.include, ...declaration.exclude ?? []];
 	for (const glob of allGlobs) if (typeof glob !== "string" || glob.trim().length === 0 || glob.includes("\\") || path.posix.isAbsolute(glob)) throw new Error(`Auditor [${suiteId}] declared an invalid coverage glob '${String(glob)}' (must be a relative POSIX glob).`);
-	if (declaration.source !== void 0 && !COVERAGE_SOURCES.includes(declaration.source)) throw new Error(`Auditor [${suiteId}] declared unknown coverage source '${String(declaration.source)}'.`);
+	if (declaration.source !== void 0 && !COVERAGE_SOURCES_SET.has(declaration.source)) throw new Error(`Auditor [${suiteId}] declared unknown coverage source '${String(declaration.source)}'.`);
 }
 /**
 * Mutable per-instance recorder owned by every BaseAuditor.

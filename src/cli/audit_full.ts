@@ -2184,7 +2184,7 @@ async function setupMasterAuditDirectories(
 }
 
 async function setupCoverageRunEnvironment(
-  runMode: string,
+  runMode: AuditRunMode,
   workerTasks: readonly AuditTaskDefinition[]
 ): Promise<void> {
   const runId = `run_${Temporal.Now.instant().epochMilliseconds}_${crypto.randomUUID().slice(0, 8)}`;

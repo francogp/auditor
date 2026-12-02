@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import { JSDOM } from 'jsdom';
 
+import type { Brand } from '../../core/auditContract.ts';
 import {
   FileScanAuditor,
   BaseAuditor,
@@ -43,9 +44,45 @@ export const MERMAID_SYNTAX_RULES = [
 
 export type MermaidSyntaxRuleId = (typeof MERMAID_SYNTAX_RULES)[number];
 
+export const MERMAID_KNOWN_DIAGRAM_TYPES = [
+  'flowchart',
+  'flowchart-v2',
+  'graph',
+  'sequence',
+  'classDiagram',
+  'class',
+  'stateDiagram',
+  'state',
+  'er',
+  'gantt',
+  'pie',
+  'gitGraph',
+  'mindmap',
+  'timeline',
+  'quadrantChart',
+  'xychart',
+  'sankey',
+  'block',
+  'packet',
+  'kanban',
+  'architecture',
+  'unknown'
+] as const;
+
+export type MermaidKnownDiagramType = (typeof MERMAID_KNOWN_DIAGRAM_TYPES)[number];
+export type MermaidDiagramType = MermaidKnownDiagramType | Brand<string, 'MermaidDiagramType'>;
+
+function toMermaidDiagramType(raw: unknown): MermaidDiagramType {
+  if (typeof raw !== 'string' || raw.length === 0) {
+    return 'unknown';
+  }
+  const branded: Brand<string, 'MermaidDiagramType'> = raw;
+  return branded;
+}
+
 export interface MermaidValidationResult {
   valid: boolean;
-  diagramType?: string;
+  diagramType?: MermaidDiagramType;
   error?: {
     line: number;
     message: string;
@@ -65,11 +102,11 @@ export async function validateMermaid(diagramCode: string): Promise<MermaidValid
 
   try {
     const parseResult = await mermaid.parse(diagramCode);
-    const diagramType =
+    const rawDiagramType =
       typeof parseResult === 'object' && parseResult !== null && 'diagramType' in parseResult
-        ? String((parseResult as { diagramType: unknown }).diagramType)
-        : 'unknown';
-    return { valid: true, diagramType };
+        ? Reflect.get(parseResult, 'diagramType')
+        : undefined;
+    return { valid: true, diagramType: toMermaidDiagramType(rawDiagramType) };
   } catch (err) {
     const rawMessage = err instanceof Error ? err.message : String(err);
     const lineMatch = rawMessage.match(/line\s+(\d+)/i);

@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import {
   type AuditorCapabilities,
   type AuditExecutionSpeed,
+  type Brand,
   type GitIgnoreRequirement,
   type AuditorPackageScriptRequirement,
   type AuditorManifestDTO,
@@ -119,9 +120,11 @@ export function extractStaticMetadataFromFile(fullPath: string): ExtractedAudito
   }, result);
 }
 
+type AuditorOwnerId = Brand<string, 'AuditorOwnerId'>;
+
 function buildCacheGitIgnoreEntries(
   cachePaths: readonly string[],
-  ownerId: string,
+  ownerId: AuditorOwnerId,
   reason: string
 ): GitIgnoreRequirement[] {
   return cachePaths.map((cp: string) => {

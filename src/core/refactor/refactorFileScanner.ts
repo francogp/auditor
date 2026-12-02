@@ -30,6 +30,45 @@ export function isSameFilePath(
 }
 
 /**
+ * Checks whether a trimmed source line is a single-line or block-comment continuation line.
+ */
+export function isCommentLine(line: string): boolean {
+  const trimmed = line.trim();
+  return (
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/*') ||
+    trimmed.startsWith('*/') ||
+    trimmed === '*' ||
+    /^\*\s/.test(trimmed)
+  );
+}
+
+const INLINE_STRING_LITERAL_REGEX = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g;
+
+/**
+ * Collects [start, end) character index ranges of inline string/template literals on a single line.
+ */
+export function collectStringLiteralRanges(line: string): readonly (readonly [number, number])[] {
+  const ranges: (readonly [number, number])[] = [];
+  INLINE_STRING_LITERAL_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = INLINE_STRING_LITERAL_REGEX.exec(line)) !== null) {
+    ranges.push([match.index, match.index + match[0].length]);
+  }
+  return ranges;
+}
+
+/**
+ * Checks whether a character index falls inside any collected string literal range.
+ */
+export function isInsideStringRange(
+  index: number,
+  ranges: readonly (readonly [number, number])[]
+): boolean {
+  return ranges.some(([start, end]) => index >= start && index < end);
+}
+
+/**
  * Scans project code roots dynamically driven by audit.config.ts,
  * respecting codeRoots, ignoreGlobs, test exclusions, and file exemptions.
  */

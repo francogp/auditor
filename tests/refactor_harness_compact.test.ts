@@ -112,4 +112,25 @@ describe('refactorCliHarness Compact vs Verbose Mode', () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('delegates discover and inspect to engine.discoverInFile when provided', async () => {
+    const engineDiscoverSpy = vi.fn(() => [{ file: 'src/test.ts', line: 5, val: 'from-engine' }]);
+    const staticDiscoverSpy = vi.fn(() => []);
+    const customDef: RefactorCliDefinition<DummyFinding, DummyPlan> = {
+      ...dummyDef,
+      discoverInFile: staticDiscoverSpy,
+      engineFactory: () =>
+        ({
+          getScannableFiles: () => ['src/test.ts'],
+          isToolEnabled: () => true,
+          discoverInFile: engineDiscoverSpy
+        }) as any
+    };
+
+    await runRefactorCliHarness(customDef, ['discover']);
+    await runRefactorCliHarness(customDef, ['inspect', 'src/core/refactor/refactorCliHarness.ts']);
+
+    expect(engineDiscoverSpy).toHaveBeenCalledTimes(2);
+    expect(staticDiscoverSpy).not.toHaveBeenCalled();
+  });
 });
