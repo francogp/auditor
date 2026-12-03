@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import "./auditTaskFactory.js";
 import { DEFAULT_PERMISSIONS } from "../core/permissionGuard.js";

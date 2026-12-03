@@ -805,6 +805,9 @@ export class MarkdownCodeReferencesAuditor extends BaseAuditor<MarkdownCodeRefer
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Documentation disabled in config')) {
+      return;
+    }
     const configAbstractPaths = getKnownValidAbstractPaths(this.rootDir);
     const knownValidAbstractPaths = this.customAbstractPaths
       ? new Set([...configAbstractPaths, ...this.customAbstractPaths])

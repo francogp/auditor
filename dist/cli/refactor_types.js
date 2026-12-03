@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import { formatCliRelativeFilePath, runRefactorCliHarness } from "../core/refactor/refactorCliHarness.js";
 import { TypesRefactorEngine } from "../core/refactor/typesRefactorEngine.js";
 import { isMainModule } from "./cliUtils.js";

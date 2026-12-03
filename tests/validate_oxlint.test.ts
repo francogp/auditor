@@ -7,8 +7,13 @@
  * - Verifies clean execution
  */
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
+import { detectWindowsSmartAppControlBlock } from '../src/core/auditorEnvironment.ts';
 import {
   OxlintAuditor,
   OXLINT_RULES,
@@ -16,6 +21,7 @@ import {
   isOxlintRuleFixable,
   parseOxlintResults
 } from '../src/suites/architecture/validate_oxlint.ts';
+import { runRealVpLintJson } from './helpers/vpLintTestHelper.ts';
 
 describe('OxlintAuditor & parseOxlintResults', () => {
   beforeEach(() => {
@@ -227,6 +233,114 @@ describe('OxlintAuditor & parseOxlintResults', () => {
       const args = auditor.buildOxlintArgs(false);
       expect(args).not.toContain('--cache');
       expect(args).not.toContain('--cache-location');
+
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oxlint-untyped-return-'));
+      try {
+        const badFile = path.join(tmpDir, 'untyped.ts');
+        fs.writeFileSync(
+          badFile,
+          'export function missingReturnType(x: number) { return x + 1; }\n',
+          'utf-8'
+        );
+        const contexts = runRealVpLintJson([badFile]);
+        expect(contexts.has('typescript(explicit-function-return-type)')).toBe(true);
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('detects Windows Smart App Control native addon blocks and emits accurate SAC diagnosis', () => {
+      const rawSacStderr = [
+        'Error: Cannot find native binding. npm has a bug related to optional dependencies.',
+        'cause: Error: An Application Control policy has blocked this file.',
+        '\\\\?\\C:\\repo\\node_modules\\@voidzero-dev\\vite-plus-win32-x64-msvc\\vite-plus.win32-x64-msvc.node'
+      ].join('\n');
+
+      const sac = detectWindowsSmartAppControlBlock(rawSacStderr);
+      expect(sac.blocked).toBe(true);
+      expect(sac.blockedBinary).toBe('vite-plus.win32-x64-msvc.node');
+
+      const findings = parseOxlintResults(rawSacStderr, process.cwd());
+      expect(findings).toHaveLength(1);
+      expect(findings[0]?.context).toBe('windows-smart-app-control-block');
+      expect(findings[0]?.message).toContain('Windows Smart App Control');
+      expect(findings[0]?.message).toContain('vite-plus.win32-x64-msvc.node');
+      expect(findings[0]?.message).toContain('oxc-project/oxc/issues/27486');
+    });
+
+    it('CANARY: real vp lint enforces all 6 Node.js 26.14+ AST rules and no-restricted-imports on disk', () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-node26-oxlint-canary-'));
+      const badFile = path.join(tmpDir, 'bad.ts');
+      const cleanFile = path.join(tmpDir, 'clean.ts');
+
+      try {
+        fs.writeFileSync(
+          badFile,
+          [
+            "import ffi from 'node:ffi';",
+            "import domain from 'node:domain';",
+            "import { TextEncoder } from 'node:util';",
+            "import { DatabaseSync } from 'node:sqlite';",
+            "import fs from 'node:fs';",
+            "import os from 'node:os';",
+            "import module from 'node:module';",
+            '',
+            'export function runBad(): unknown {',
+            '  module.register("./hook.js");',
+            '  const db = new DatabaseSync(":memory:");',
+            '  fs.writeFileSync(`${os.tmpdir()}/tmp-${Date.now()}.txt`, "x");',
+            '  const st = fs.statSync("/tmp");',
+            '  const m = st.mtime;',
+            '  let mime: unknown = null;',
+            '  try { mime = new MIMEType("text/plain"); } catch { mime = null; }',
+            '  return { ffi, domain, enc: new TextEncoder(), db, m, mime };',
+            '}',
+            ''
+          ].join('\n'),
+          'utf-8'
+        );
+
+        fs.writeFileSync(
+          cleanFile,
+          [
+            "import { Database } from 'node:sqlite';",
+            "import fs from 'node:fs';",
+            "import os from 'node:os';",
+            '',
+            'export function runClean(): unknown {',
+            '  const db = new Database(":memory:");',
+            '  const tmp = fs.mkstempSync(`${os.tmpdir()}/audit-XXXXXX`);',
+            '  fs.writeFileSync(tmp, "x");',
+            '  const st = fs.statSync("/tmp");',
+            '  const m = st.mtimeInstant;',
+            '  const mime = MIMEType.parse("text/plain");',
+            '  return { db, enc: new TextEncoder(), m, mime };',
+            '}',
+            ''
+          ].join('\n'),
+          'utf-8'
+        );
+
+        const badContexts = runRealVpLintJson([badFile]);
+
+        const expectedRules = [
+          '@francogp/domain-type(no-unrestricted-ffi)',
+          '@francogp/domain-type(no-insecure-temp-file)',
+          '@francogp/domain-type(no-deprecated-sqlite-sync-names)',
+          '@francogp/domain-type(no-deprecated-node-apis)',
+          '@francogp/domain-type(prefer-temporal-fs-stats)',
+          '@francogp/domain-type(prefer-native-http-mime-validation)',
+          'eslint(no-restricted-imports)'
+        ];
+        expect([...badContexts]).toEqual(expect.arrayContaining(expectedRules));
+
+        const cleanContexts = runRealVpLintJson([cleanFile]);
+        for (const rule of expectedRules) {
+          expect(cleanContexts.has(rule)).toBe(false);
+        }
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
     });
   });
 });

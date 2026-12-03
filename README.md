@@ -1,6 +1,6 @@
 # @francogp/auditor
 
-> **Autonomous static analysis, architectural governance, AI agent skills packaging, and zero-tolerance code quality engine for native Node.js 26+ (`--permission`, `--experimental-strip-types`).**
+> **Autonomous static analysis, architectural governance, AI agent skills packaging, and zero-tolerance code quality engine for native Node.js 26+ (`--permission`, native TypeScript execution).**
 
 Provides the `BaseAuditor` and `FileScanAuditor` object-oriented frameworks, streaming concurrent runner, standardized Box-Drawing terminal reporting (80 fixed columns, visual width emoji alignment, and mandatory `TOTAL CONSOLIDADO` footer row), built-in generic suites across all architectural families, **browser-safe runtime libraries (`@francogp/auditor/modals` for stackable modals, customizable Z-index scales, customizable motion presets & priority queues; `@francogp/auditor/domain` for Domain-Type-First collections)**, **Vite+ static precompression & Oxlint AST plugins**, **native distribution of Antigravity AI agent skills**, **centralized single source of truth (SSoT) dependencies**, and a **cross-platform environment governance system (Linux/Windows) with zero hardcoded paths**.
 
@@ -93,10 +93,10 @@ Install `@francogp/auditor` in any consumer project (Vue/React applications, bac
 
 ### Direct Installation from GitHub via npm
 
-Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.17.0`):
+Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.18.0`):
 
 ```bash
-npm install -D github:francogp/auditor#v10.17.0 --allow-git=all
+npm install -D github:francogp/auditor#v10.18.0 --allow-git=all
 ```
 
 The `--allow-git=all` flag is needed only on the first install (npm 12+ blocks git dependencies by default and fails with `EALLOWGIT`). Afterwards the pre-flight bootstrap writes `allow-git=all` to `.npmrc`, so subsequent installations work without flags.
@@ -106,7 +106,7 @@ Or declare it directly in `package.json` using a **pinned release tag** (floatin
 ```json
 {
   "devDependencies": {
-    "@francogp/auditor": "github:francogp/auditor#v10.17.0"
+    "@francogp/auditor": "github:francogp/auditor#v10.18.0"
   }
 }
 ```
@@ -160,9 +160,9 @@ auditor-update
 You can also target a specific release version (including major version upgrades):
 
 ```bash
-npm run auditor:update v10.17.0
+npm run auditor:update v10.18.0
 # or directly:
-auditor-update v10.17.0
+auditor-update v10.18.0
 ```
 
 `auditor-update` snapshots `package.json`, `package-lock.json`, and `.npmrc` (rolling them back cleanly on failure), pre-elevates declared dependency ranges to SSoT minimums while pruning stale `vite-plus`/`vitest`/`@vitest/*` lockfile clusters to prevent `ERESOLVE` peer conflicts, installs the pinned `@francogp/auditor` tag, synchronizes agent skills registration and environment scripts (`setup-windows.ps1`, `setup-linux.sh`), runs `auditor fix`, and automatically upgrades any declared production or development dependencies below the newly installed auditor's `peerDependencies` floors.
@@ -249,7 +249,7 @@ import { defineAuditConfig } from '@francogp/auditor';
 export default defineAuditConfig({
   name: 'MyProject',
   // Automatically synchronized by the auditor pre-flight bootstrap (SemVer + Build ID):
-  auditorVersion: '10.17.0-build.20261202-121343',
+  auditorVersion: '10.18.0-build.20261203-061942',
   paths: {
     enabled: true,
     srcRoots: ['src'],
@@ -312,7 +312,7 @@ When an AI coding agent (Antigravity, Claude, Cursor, Copilot, etc.) integrates,
 
 #### Step 1: Declare the Dependency
 
-Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.17.0"`), or install via `npm install -D github:francogp/auditor#v10.17.0 --allow-git=all`.
+Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.18.0"`), or install via `npm install -D github:francogp/auditor#v10.18.0 --allow-git=all`.
 
 #### Step 2: Bootstrap the Environment
 

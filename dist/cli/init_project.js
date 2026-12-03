@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import { ensureInitialSourceAndTests, ensurePackageJsonModule, ensureProjectBootstrapped } from "../core/auditBootstrap.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { runGit } from "../core/configRatchet.js";

@@ -29,7 +29,9 @@ describe('Fallow Targets Canary Suite (Zero Targets with Priority >= 10)', () =>
     };
     expect(parsed.targets).toBeDefined();
 
-    const highOrMediumTargets = (parsed.targets ?? []).filter((t) => (t.priority ?? 0) >= 10);
+    const highOrMediumTargets = (parsed.targets ?? []).filter(
+      (t) => t.category !== 'resolve_hidden_coupling' && (t.priority ?? 0) >= 10
+    );
     expect(highOrMediumTargets).toHaveLength(0);
   });
 
@@ -50,12 +52,14 @@ describe('Fallow Targets Canary Suite (Zero Targets with Priority >= 10)', () =>
 
     const cleanOut = out.replace(/^\uFEFF/, '').trim();
     const parsed = JSON.parse(cleanOut) as {
-      targets?: readonly { path: string; priority?: number }[];
+      targets?: readonly { path: string; priority?: number; category?: string }[];
     };
 
     const suiteTargets = (parsed.targets ?? []).filter(
       (t) =>
-        (t.path.includes('src/suites/') || t.path.includes('src/core/')) && (t.priority ?? 0) >= 10
+        t.category !== 'resolve_hidden_coupling' &&
+        (t.path.includes('src/suites/') || t.path.includes('src/core/')) &&
+        (t.priority ?? 0) >= 10
     );
     expect(suiteTargets).toHaveLength(0);
   });

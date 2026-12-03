@@ -204,6 +204,7 @@ var ValidateEnvironmentEnginesAuditor = class extends BaseAuditor {
 		return updatedPkg;
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Environment engines disabled in config")) return;
 		const pkgPath = path.resolve(this.projectRoot, "package.json");
 		this.recordScanned("package.json");
 		const auditorEngines = getAuditorEngines();

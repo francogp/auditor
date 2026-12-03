@@ -251,7 +251,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
       const result = await auditor.audit();
 
       expect(result.summary.errors).toBe(0);
-      expect(result.status).toBe('passed');
+      expect(result.status).toBe('skipped');
     });
 
     it('auto-registers missing agent plugin and skills when executed with fix: true', async () => {

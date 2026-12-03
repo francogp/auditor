@@ -142,5 +142,65 @@ describe('ValidateTypeCoverageAuditor & parseTypeCoverageReport', () => {
       expect(result.summary.errors).toBe(1);
       expect(result.findings[0]!.ruleId).toBe('type-coverage-below-threshold');
     });
+
+    it('CANARY: executes real type-coverage binary on temp project (bad any vs clean typed)', async () => {
+      const { vi } = await import('vite-plus/test');
+      vi.restoreAllMocks();
+      fs.writeFileSync(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: 'typecov-canary', version: '1.0.0', type: 'module' }),
+        'utf-8'
+      );
+      fs.writeFileSync(
+        path.join(tempDir, 'tsconfig.json'),
+        JSON.stringify({
+          compilerOptions: {
+            target: 'ES2022',
+            module: 'NodeNext',
+            moduleResolution: 'NodeNext',
+            strict: true
+          },
+          include: ['src/**/*']
+        }),
+        'utf-8'
+      );
+      fs.mkdirSync(path.join(tempDir, 'src'), { recursive: true });
+      const srcFile = path.join(tempDir, 'src/sample.ts');
+      fs.writeFileSync(
+        srcFile,
+        'export function looseIdentity(value: any): any {\n  return value;\n}\n',
+        'utf-8'
+      );
+
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'Type Coverage Real Canary',
+          typeCoverage: { enabled: true, atLeast: 99 },
+          persistence: { engine: 'none' },
+          bundle: { enabled: false },
+          packageDistribution: { enabled: false },
+          styles: { zLayersEnabled: false },
+          templates: { requireInputIds: false },
+          agentPlugin: { enabled: false }
+        })
+      );
+
+      const badAuditor = new ValidateTypeCoverageAuditor({ projectRoot: tempDir });
+      const badResult = await badAuditor.audit();
+      expect(badResult.status).toBe('failed');
+      expect(badResult.findings.some((f) => f.ruleId === 'type-coverage-below-threshold')).toBe(
+        true
+      );
+
+      fs.writeFileSync(
+        srcFile,
+        'export function strictIdentity(value: number): number {\n  return value;\n}\n',
+        'utf-8'
+      );
+      const cleanAuditor = new ValidateTypeCoverageAuditor({ projectRoot: tempDir });
+      const cleanResult = await cleanAuditor.audit();
+      expect(cleanResult.status).toBe('passed');
+      expect(cleanResult.summary.errors).toBe(0);
+    });
   });
 });

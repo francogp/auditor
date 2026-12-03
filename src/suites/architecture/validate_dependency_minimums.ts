@@ -15,9 +15,9 @@ import path from 'node:path';
 
 import semver from 'semver';
 
+import { loadAuditConfig } from '../../core/auditConfig.ts';
 import {
   BaseAuditor,
-  createUniformRemediationPhases,
   type AuditorOptions,
   createRuleCapabilities
 } from '../../core/auditorBase.ts';
@@ -31,6 +31,7 @@ import {
   repairPackageJsonMinimumRanges,
   evaluateConflictingOverrides,
   evaluateLockfileSync,
+  evaluateSupersededDependencies,
   defaultLockfileInstaller,
   type LockfileShape,
   type LockfileSyncCheckResult
@@ -46,7 +47,8 @@ export const DEPENDENCY_MINIMUMS_RULES = [
   'dependency-exceeds-maximum-range',
   'dependency-exceeds-maximum-installed',
   'dependency-conflicting-override',
-  'dependency-lockfile-out-of-sync'
+  'dependency-lockfile-out-of-sync',
+  'dependency-superseded-by-node-builtin'
 ] as const;
 
 export type DependencyMinimumsRuleId = (typeof DEPENDENCY_MINIMUMS_RULES)[number];
@@ -88,20 +90,39 @@ export class ValidateDependencyMinimumsAuditor extends BaseAuditor<DependencyMin
       ],
       usesThirdPartyTool: false,
       requiredPermissions: ['--allow-child-process'],
-      ruleCapabilities: createRuleCapabilities(DEPENDENCY_MINIMUMS_RULES, {
-        speed: 'light',
-        phase: 'setup',
-        md: false,
-        ast: false,
-        changedOnly: false,
-        critical: false
-      }),
+      ruleCapabilities: {
+        ...createRuleCapabilities(DEPENDENCY_MINIMUMS_RULES, {
+          speed: 'light',
+          phase: 'setup',
+          md: false,
+          ast: false,
+          changedOnly: false,
+          critical: false
+        }),
+        'dependency-superseded-by-node-builtin': {
+          speed: 'light',
+          phase: 'normal',
+          md: false,
+          ast: false,
+          changedOnly: false,
+          critical: false
+        }
+      },
       id: 'validate_dependency_minimums',
       name: 'Dependency Minimum Versions Validator',
       description: 'Minimum and maximum versions of installed packages',
       family: 'architecture',
       ruleIds: DEPENDENCY_MINIMUMS_RULES,
-      ruleRemediationPhases: createUniformRemediationPhases(DEPENDENCY_MINIMUMS_RULES, 'setup'),
+      ruleRemediationPhases: {
+        'dependency-below-minimum-range': 'setup',
+        'dependency-below-minimum-installed': 'setup',
+        'dependency-exact-version-pinned': 'setup',
+        'dependency-exceeds-maximum-range': 'setup',
+        'dependency-exceeds-maximum-installed': 'setup',
+        'dependency-conflicting-override': 'setup',
+        'dependency-lockfile-out-of-sync': 'setup',
+        'dependency-superseded-by-node-builtin': 'hygiene'
+      },
       packageName: 'Dependencies',
       configKey: 'environment.enabled',
       defaultConfig: { enabled: true },
@@ -114,7 +135,8 @@ export class ValidateDependencyMinimumsAuditor extends BaseAuditor<DependencyMin
         'dependency-exceeds-maximum-range': 'Declared range exceeds maximum',
         'dependency-exceeds-maximum-installed': 'Installed version exceeds maximum',
         'dependency-conflicting-override': 'Conflicting package.json override',
-        'dependency-lockfile-out-of-sync': 'Lockfile out of sync'
+        'dependency-lockfile-out-of-sync': 'Lockfile out of sync',
+        'dependency-superseded-by-node-builtin': 'Superseded by Node built-in'
       },
       ruleRemediations: {
         'dependency-below-minimum-range':
@@ -187,7 +209,17 @@ export class ValidateDependencyMinimumsAuditor extends BaseAuditor<DependencyMin
           '3. Canonical Solution:\n' +
           'Run "npm run auditor:fix" or "npm install" to resynchronize package-lock.json and node_modules with package.json.\n\n' +
           '4. Example / Auto-fix command:\n' +
-          'npm run auditor:fix'
+          'npm run auditor:fix',
+        'dependency-superseded-by-node-builtin':
+          '1. Root Cause:\n' +
+          'package.json declares an external npm package whose functionality is natively built into Node.js 26.14+ LTS.\n\n' +
+          '2. Diagnosis:\n' +
+          'The violation message identifies the external package and its native Node.js built-in module and API replacement.\n\n' +
+          '3. Canonical Solution:\n' +
+          '1. Migrate application imports to the native Node.js built-in API and uninstall the external dependency.\n' +
+          '2. If a third-party library requires the external package for an edge case, add it to environment.exemptSupersededPackages in .auditor/audit.config.ts.\n\n' +
+          '4. Example / Auto-fix command:\n' +
+          'npm uninstall <package>'
       },
       coverage: { include: ['package.json', 'package-lock.json'] },
       ...baseOptions
@@ -339,6 +371,10 @@ export class ValidateDependencyMinimumsAuditor extends BaseAuditor<DependencyMin
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Dependency minimums disabled in config')) {
+      return;
+    }
+
     this.recordScanned('package.json');
     const minimums = getAuditorMinimumVersions();
     const maximums = getAuditorMaximumVersions();
@@ -454,6 +490,22 @@ export class ValidateDependencyMinimumsAuditor extends BaseAuditor<DependencyMin
           line: 1,
           fixable: true,
           message: `${syncResult.reason}. Run "npm run auditor:fix" or "npm install" to synchronize package-lock.json.`
+        });
+      }
+    });
+
+    const config = await loadAuditConfig(this.projectRoot);
+    const exemptSuperseded = config.environment?.exemptSupersededPackages ?? [];
+    this.runSubAuditorSync('dependency-superseded-by-node-builtin', () => {
+      const superseded = evaluateSupersededDependencies(currentPkg, exemptSuperseded);
+      for (const item of superseded) {
+        this.addViolation({
+          ruleId: 'dependency-superseded-by-node-builtin',
+          severity: 'error',
+          file: 'package.json',
+          line: 1,
+          context: `${item.section}:${item.name}@${item.declaredRange}`,
+          message: `External package "${item.name}" is superseded by ${item.builtinModule} (${item.builtinApi}, Node.js ${item.sinceNode}+). ${item.reason}`
         });
       }
     });

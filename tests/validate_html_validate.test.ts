@@ -161,5 +161,101 @@ describe('HtmlValidateAuditor & parseHtmlValidateResults', () => {
         fs.rmSync(tempDir, { recursive: true, force: true });
       }
     });
+
+    it('CANARY: executes real html-validate binary on bad.html vs clean.html', async () => {
+      const { setAuditConfig, defineAuditConfig, resetAuditConfig } =
+        await import('../src/core/auditConfig.ts');
+      const prevHome = process.env.AUDITOR_HOME_DIR;
+      process.env.AUDITOR_HOME_DIR = process.cwd();
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-html-real-'));
+      try {
+        fs.symlinkSync(
+          path.join(process.cwd(), 'node_modules'),
+          path.join(tempDir, 'node_modules'),
+          'dir'
+        );
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'html-real-canary',
+            paths: { srcRoots: ['src'], codeRoots: ['src'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false }
+          })
+        );
+        fs.writeFileSync(
+          path.join(tempDir, '.htmlvalidate.json'),
+          JSON.stringify(
+            {
+              elements: ['html5'],
+              extends: ['html-validate:recommended'],
+              rules: {
+                deprecated: 'error',
+                'element-permitted-content': 'error',
+                'doctype-style': ['error', { style: 'lowercase' }]
+              }
+            },
+            null,
+            2
+          ),
+          'utf-8'
+        );
+        fs.mkdirSync(path.join(tempDir, 'src'), { recursive: true });
+        const htmlPath = path.join(tempDir, 'src/page.html');
+        fs.writeFileSync(
+          htmlPath,
+          '<!doctype html>\n<html lang="en"><head><title>Bad</title></head><body><center><p><div>bad</div></p></center></body></html>\n',
+          'utf-8'
+        );
+
+        const badAuditor = new HtmlValidateAuditor({ projectRoot: tempDir });
+        const badResult = await badAuditor.audit();
+        expect(badResult.status).toBe('failed');
+        expect(badResult.findings.some((f) => f.ruleId === 'html-validate-issue')).toBe(true);
+
+        const fixAuditor = new HtmlValidateAuditor({ projectRoot: tempDir });
+        const fixResult = await fixAuditor.fix();
+        expect(fixResult.id).toBe('validate_html_validate');
+
+        fs.writeFileSync(
+          htmlPath,
+          '<!doctype html>\n<html lang="en"><head><title>Clean</title></head><body><h1>Hello</h1></body></html>\n',
+          'utf-8'
+        );
+        const cleanAuditor = new HtmlValidateAuditor({ projectRoot: tempDir });
+        const cleanResult = await cleanAuditor.audit();
+        expect(cleanResult.status).toBe('passed');
+        expect(cleanResult.summary.errors).toBe(0);
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'html-real-canary-gated',
+            paths: { srcRoots: ['src'], codeRoots: ['src'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false },
+            htmlValidate: { enabled: false }
+          })
+        );
+        const gatedAuditor = new HtmlValidateAuditor({ projectRoot: tempDir });
+        const gatedResult = await gatedAuditor.audit();
+        expect(gatedResult.summary.errors).toBe(0);
+        expect(['passed', 'skipped']).toContain(gatedResult.status);
+      } finally {
+        if (prevHome !== undefined) {
+          process.env.AUDITOR_HOME_DIR = prevHome;
+        } else {
+          delete process.env.AUDITOR_HOME_DIR;
+        }
+        resetAuditConfig();
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
   });
 });

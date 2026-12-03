@@ -6,6 +6,7 @@ const LOCKED_SKILLS_IGNORE_PATTERNS = [
   '.agents/skills/codebase-design/**',
   '.agents/skills/context-engineering/**',
   '.agents/skills/create-adaptable-composable/**',
+  '.agents/skills/deep-research/**',
   '.agents/skills/design-motion-principles/**',
   '.agents/skills/design-taste-frontend/**',
   '.agents/skills/docker-patterns/**',
@@ -331,7 +332,45 @@ export default defineConfig({
           allowDirectConstAssertionInArrowFunctions: true
         }
       ],
-      'no-unused-vars': 'error'
+      'no-unused-vars': 'error',
+      '@francogp/domain-type/no-unrestricted-ffi': 'error',
+      '@francogp/domain-type/no-insecure-temp-file': 'error',
+      '@francogp/domain-type/no-deprecated-sqlite-sync-names': 'error',
+      '@francogp/domain-type/no-deprecated-node-apis': 'error',
+      '@francogp/domain-type/prefer-temporal-fs-stats': 'error',
+      '@francogp/domain-type/prefer-native-http-mime-validation': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'node:domain',
+              message:
+                'node:domain is obsolete in Node.js 26+ (runtime-deprecated in Node 27). Use AsyncLocalStorage from node:async_hooks.'
+            },
+            {
+              name: 'domain',
+              message:
+                'domain is obsolete in Node.js 26+ (runtime-deprecated in Node 27). Use AsyncLocalStorage from node:async_hooks.'
+            },
+            {
+              name: 'node:util',
+              importNames: ['TextEncoder', 'TextDecoder'],
+              message:
+                'util.TextEncoder and util.TextDecoder are superseded by global TextEncoder and TextDecoder.'
+            },
+            {
+              name: 'util',
+              importNames: ['TextEncoder', 'TextDecoder'],
+              message:
+                'util.TextEncoder and util.TextDecoder are superseded by global TextEncoder and TextDecoder.'
+            }
+          ]
+        }
+      ],
+      '@francogp/domain-type/no-json-clone': 'error',
+      '@francogp/domain-type/no-redundant-spread-return': 'error',
+      '@francogp/domain-type/no-async-in-computed': 'error'
     },
     plugins: ['vitest', 'node', 'promise', 'unicorn', 'typescript', 'vue', 'import', 'jsx-a11y'],
     overrides: [
@@ -388,11 +427,18 @@ export default defineConfig({
           '@francogp/domain-type/no-literal-suffix-constant': 'off',
           '@francogp/domain-type/no-raw-html-injection': 'off',
           '@francogp/domain-type/no-tautological-integration-mocks': 'off',
+          '@francogp/domain-type/no-insecure-temp-file': 'off',
           'unicorn/no-thenable': 'off'
         }
       },
       {
-        files: ['**/src/cli/**', '**/src/core/**', '**/src/suites/**', '**/src/analyzers/**'],
+        files: [
+          '**/src/cli/**',
+          '**/scripts/**',
+          '**/src/core/**',
+          '**/src/suites/**',
+          '**/src/analyzers/**'
+        ],
         rules: {
           'no-console': 'off',
           'unicorn/prefer-global-this': 'off',

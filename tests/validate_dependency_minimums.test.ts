@@ -13,9 +13,12 @@ import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
 import {
+  evaluateProjectDependencies,
   findDeclaredDependency,
   getAuditorManagedDependencyFloors,
-  getAuditorMinimumVersions
+  getAuditorMinimumVersions,
+  NODE_BUILTIN_SUPERSEDED_PACKAGES,
+  type SupersededPackageSpec
 } from '../src/core/auditorMinimums.ts';
 import {
   ValidateDependencyMinimumsAuditor,
@@ -63,6 +66,8 @@ describe('validate_dependency_minimums', () => {
   });
 
   it('declares canonical rules and metadata', () => {
+    const specs: readonly SupersededPackageSpec[] = NODE_BUILTIN_SUPERSEDED_PACKAGES;
+    expect(specs.length).toBeGreaterThanOrEqual(10);
     expect(DEPENDENCY_MINIMUMS_RULES).toEqual([
       'dependency-below-minimum-range',
       'dependency-below-minimum-installed',
@@ -70,7 +75,8 @@ describe('validate_dependency_minimums', () => {
       'dependency-exceeds-maximum-range',
       'dependency-exceeds-maximum-installed',
       'dependency-conflicting-override',
-      'dependency-lockfile-out-of-sync'
+      'dependency-lockfile-out-of-sync',
+      'dependency-superseded-by-node-builtin'
     ]);
     const auditor = new ValidateDependencyMinimumsAuditor({ projectRoot: tempDir });
     expect(auditor.id).toBe('validate_dependency_minimums');
@@ -367,5 +373,40 @@ describe('validate_dependency_minimums', () => {
     expect(installedCalled).toBe(1);
     expect(fixResult.status).toBe('passed');
     expect(fixResult.summary.errors).toBe(0);
+  });
+
+  it('flags packages superseded by Node.js 26.14 built-ins unless exempted in audit.config.ts', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'auditor-superseded-'));
+    try {
+      await fs.writeFile(
+        path.join(tmpDir, 'package.json'),
+        JSON.stringify({
+          name: 'test-host',
+          version: '1.0.0',
+          dependencies: {
+            'lodash.debounce': '^4.0.8',
+            uuidv7: '^1.0.0'
+          }
+        })
+      );
+      await fs.mkdir(path.join(tmpDir, '.auditor'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, '.auditor', 'audit.config.ts'),
+        `export default { environment: { enabled: true, exemptSupersededPackages: ['uuidv7'] } };\n`
+      );
+
+      const report = evaluateProjectDependencies(tmpDir, undefined, ['uuidv7']);
+      expect(report.superseded.map((s) => s.name)).toEqual(['lodash.debounce']);
+
+      const auditor = new ValidateDependencyMinimumsAuditor({ projectRoot: tmpDir });
+      const res = await auditor.audit();
+      const supFindings = res.findings.filter(
+        (f) => f.ruleId === 'dependency-superseded-by-node-builtin'
+      );
+      expect(supFindings).toHaveLength(1);
+      expect(supFindings[0]?.message).toContain('lodash.debounce');
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });

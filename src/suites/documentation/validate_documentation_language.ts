@@ -727,6 +727,10 @@ export class DocumentationLanguageAuditor extends BaseAuditor<DocumentationLangu
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Documentation disabled in config')) {
+      return;
+    }
+
     const config = getAuditConfig(this.rootDir);
     const targetLanguage: DocumentationLanguage =
       this.options?.language ?? config.documentation?.language ?? 'en';

@@ -24,6 +24,10 @@ import {
   createUniformRemediationPhases,
   createRuleCapabilities
 } from '../../core/auditorBase.ts';
+import {
+  buildSmartAppControlViolationFields,
+  detectWindowsSmartAppControlBlock
+} from '../../core/auditorEnvironment.ts';
 import { normalizePosixPath } from '../../core/reportUtils.ts';
 import { getVitePlusDefaultExcludeGlobs } from '../../core/vitePlusConfigSync.ts';
 
@@ -46,6 +50,93 @@ export interface OxfmtAuditOptions {
   readonly projectRoot?: string;
 }
 
+interface ParseOxfmtOptions {
+  readonly isFixMode?: boolean;
+  readonly isExcluded?: (cleanFile: string) => boolean;
+}
+
+interface OxfmtParsedViolation {
+  readonly ruleId: OxfmtRuleId;
+  readonly severity: 'error';
+  readonly file: string;
+  readonly line: number;
+  readonly col: number;
+  readonly context: string;
+  readonly message: string;
+  readonly fixable: boolean;
+}
+
+export function parseOxfmtResults(
+  checkOutput: string,
+  projectRoot: string,
+  options: ParseOxfmtOptions = {}
+): OxfmtParsedViolation[] {
+  const sacBlock = detectWindowsSmartAppControlBlock(checkOutput);
+  if (sacBlock.blocked && sacBlock.diagnosticMessage) {
+    return [
+      {
+        ruleId: 'oxfmt-violation',
+        ...buildSmartAppControlViolationFields(sacBlock.diagnosticMessage)
+      }
+    ];
+  }
+
+  const findings: OxfmtParsedViolation[] = [];
+  const rawLines = checkOutput.split(/\r?\n/);
+  for (const rawLine of rawLines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const plainLine = stripAnsiEscapes(line).trim();
+    if (
+      !plainLine ||
+      plainLine.startsWith('(node:') ||
+      plainLine.startsWith('[WARN]') ||
+      plainLine.startsWith('ExperimentalWarning') ||
+      plainLine.includes('permission') ||
+      plainLine.startsWith('error:') ||
+      plainLine.startsWith('warn:') ||
+      plainLine.includes('Package not found') ||
+      plainLine.includes('Finished in')
+    ) {
+      continue;
+    }
+
+    let fullCandidate = path.isAbsolute(plainLine)
+      ? plainLine
+      : path.resolve(projectRoot, plainLine);
+    if (!fs.existsSync(fullCandidate)) {
+      const fromCwd = path.resolve(process.cwd(), plainLine);
+      if (fs.existsSync(fromCwd)) {
+        fullCandidate = fromCwd;
+      }
+    }
+
+    let exists: boolean;
+    try {
+      exists = fs.existsSync(fullCandidate) && fs.statSync(fullCandidate).isFile();
+    } catch {
+      exists = false;
+    }
+    if (!exists) continue;
+
+    const cleanFile = normalizePosixPath(fullCandidate, projectRoot);
+    if (options.isExcluded?.(cleanFile)) {
+      continue;
+    }
+    findings.push({
+      ruleId: 'oxfmt-violation',
+      severity: 'error',
+      file: cleanFile,
+      line: 1,
+      col: 1,
+      context: 'oxfmt',
+      message: `File ${cleanFile} does not match canonical Oxfmt formatting. Run 'npm run fmt' or 'auditor fix'.`,
+      fixable: !options.isFixMode
+    });
+  }
+  return findings;
+}
+
 export class OxfmtAuditor extends BaseAuditor<OxfmtRuleId> {
   public constructor(options: OxfmtAuditOptions = {}) {
     const effectiveRoot = options.projectRoot || process.cwd();
@@ -53,7 +144,7 @@ export class OxfmtAuditor extends BaseAuditor<OxfmtRuleId> {
       ruleFixers: {},
       fixableRuleIds: OXFMT_RULES,
       usesThirdPartyTool: true,
-      requiredPermissions: ['--allow-child-process'],
+      requiredPermissions: ['--allow-child-process', '--allow-fs-write=*'],
       thirdPartyToolPolicy: {
         toolName: 'Vite+ Oxfmt',
         fallbackBehavior: 'violation',
@@ -105,6 +196,10 @@ export class OxfmtAuditor extends BaseAuditor<OxfmtRuleId> {
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Oxfmt disabled in config')) {
+      return;
+    }
+
     const excludeGlobs = getVitePlusDefaultExcludeGlobs(this.projectRoot);
     this.redeclareCoverage({
       include: ['**/*.{js,ts,mjs,cjs,vue,json,md,css,scss}'],
@@ -136,60 +231,14 @@ export class OxfmtAuditor extends BaseAuditor<OxfmtRuleId> {
 
     this.recordExternalScanCount(1);
 
-    const rawLines = checkOutput.split(/\r?\n/);
-    let violationsCount = 0;
+    const parsedFindings = parseOxfmtResults(checkOutput, this.projectRoot, {
+      isFixMode,
+      isExcluded: (cleanFile) => this.isPathIgnored(cleanFile) || this.isPathExempt(cleanFile)
+    });
+    const violationsCount = parsedFindings.length;
     await this.runSubAuditor('oxfmt-violation', async () => {
-      for (const rawLine of rawLines) {
-        const line = rawLine.trim();
-        if (!line) continue;
-        const plainLine = stripAnsiEscapes(line).trim();
-        if (
-          !plainLine ||
-          plainLine.startsWith('(node:') ||
-          plainLine.startsWith('[WARN]') ||
-          plainLine.startsWith('ExperimentalWarning') ||
-          plainLine.includes('permission') ||
-          plainLine.startsWith('error:') ||
-          plainLine.startsWith('warn:') ||
-          plainLine.includes('Package not found') ||
-          plainLine.includes('Finished in')
-        ) {
-          continue;
-        }
-
-        let fullCandidate = path.isAbsolute(plainLine)
-          ? plainLine
-          : path.resolve(this.projectRoot, plainLine);
-        if (!fs.existsSync(fullCandidate)) {
-          const fromCwd = path.resolve(process.cwd(), plainLine);
-          if (fs.existsSync(fromCwd)) {
-            fullCandidate = fromCwd;
-          }
-        }
-
-        let exists: boolean;
-        try {
-          exists = fs.existsSync(fullCandidate) && fs.statSync(fullCandidate).isFile();
-        } catch {
-          exists = false;
-        }
-        if (!exists) continue;
-
-        const cleanFile = normalizePosixPath(fullCandidate, this.projectRoot);
-        if (this.isPathIgnored(cleanFile) || this.isPathExempt(cleanFile)) {
-          continue;
-        }
-        violationsCount++;
-        this.addViolation({
-          ruleId: 'oxfmt-violation',
-          severity: 'error',
-          file: cleanFile,
-          line: 1,
-          col: 1,
-          context: 'oxfmt',
-          message: `File ${cleanFile} does not match canonical Oxfmt formatting. Run 'npm run fmt' or 'auditor fix'.`,
-          fixable: !isFixMode
-        });
+      for (const finding of parsedFindings) {
+        this.addViolation(finding);
       }
     });
 

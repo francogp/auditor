@@ -477,6 +477,12 @@ function buildOxlintConfig(raw) {
 function buildOxfmtConfig(raw) {
 	return buildBaseSubsystemConfig(raw, DEFAULT_AUDIT_CONFIG.oxfmt?.enabled ?? true);
 }
+function buildDoxConfig(raw) {
+	return {
+		enabled: raw?.enabled ?? DEFAULT_AUDIT_CONFIG.dox?.enabled ?? true,
+		ignoreGlobs: raw?.ignoreGlobs !== void 0 ? [...raw.ignoreGlobs] : [...DEFAULT_AUDIT_CONFIG.dox?.ignoreGlobs ?? [".agents/**"]]
+	};
+}
 function buildHtmlValidateConfig(raw) {
 	return {
 		...buildBaseSubsystemConfig(raw, DEFAULT_AUDIT_CONFIG.htmlValidate?.enabled ?? true),
@@ -891,6 +897,7 @@ function defineAuditConfig(config) {
 		supabaseDocker: buildSupabaseDockerConfig(config.supabaseDocker),
 		types: buildTypesConfig(config.types),
 		encoding: buildEncodingConfig(config.encoding),
+		dox: buildDoxConfig(config.dox),
 		...agentAndSecurity,
 		...constantsAndDoc,
 		customFamilies: config.customFamilies ?? [],
@@ -902,4 +909,4 @@ function defineAuditConfig(config) {
 		_rawConfig: rawConfig
 	};
 }
-export { buildAccessibilityConfig, buildAgentAndSecurityConfig, buildAuditorHygieneConfig, buildBaseSubsystemConfig, buildBundleConfig, buildCodeSimplificationConfig, buildConstantsAndDocConfig, buildCoverageConfig, buildDependencyVulnerabilitiesConfig, buildDomainConfig, buildEnvironmentConfig, buildFallowConfig, buildFallowSimilarCodeConfig, buildGitIgnoreConfig, buildHtmlValidateConfig, buildOxfmtConfig, buildOxlintConfig, buildPackageDistributionConfig, buildPackageHygieneConfig, buildPackageScriptsConfig, buildPathsConfig, buildPersistenceConfig, buildQueryPerformanceConfig, buildRatchetConfig, buildScriptCommandsConfig, buildScriptExtensionsConfig, buildScssArchitectureConfig, buildSecretLeaksConfig, buildSecurityHardeningConfig, buildStylesConfig, buildTemplatesConfig, buildTestCoverageConfig, buildTypeCoverageConfig, buildValibotConfig, buildVersionConfig, buildVitePlusConfig, buildWebPerformanceConfig, defineAuditConfig };
+export { buildAccessibilityConfig, buildAgentAndSecurityConfig, buildAuditorHygieneConfig, buildBaseSubsystemConfig, buildBundleConfig, buildCodeSimplificationConfig, buildConstantsAndDocConfig, buildCoverageConfig, buildDependencyVulnerabilitiesConfig, buildDomainConfig, buildDoxConfig, buildEnvironmentConfig, buildFallowConfig, buildFallowSimilarCodeConfig, buildGitIgnoreConfig, buildHtmlValidateConfig, buildOxfmtConfig, buildOxlintConfig, buildPackageDistributionConfig, buildPackageHygieneConfig, buildPackageScriptsConfig, buildPathsConfig, buildPersistenceConfig, buildQueryPerformanceConfig, buildRatchetConfig, buildScriptCommandsConfig, buildScriptExtensionsConfig, buildScssArchitectureConfig, buildSecretLeaksConfig, buildSecurityHardeningConfig, buildStylesConfig, buildTemplatesConfig, buildTestCoverageConfig, buildTypeCoverageConfig, buildValibotConfig, buildVersionConfig, buildVitePlusConfig, buildWebPerformanceConfig, defineAuditConfig };

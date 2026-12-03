@@ -431,5 +431,95 @@ describe('ValidateMermaidSyntaxAuditor', () => {
       );
       expect(unquotedViolations).toHaveLength(0);
     });
+
+    it('CANARY: executes real on-disk audit() and fix() on tempDir', async () => {
+      const fs = await import('node:fs/promises');
+      const os = await import('node:os');
+      const { setAuditConfig, defineAuditConfig, resetAuditConfig } =
+        await import('../src/core/auditConfig.ts');
+      const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mermaid-canary-'));
+      try {
+        await fs.mkdir(path.join(tempDir, 'docs'), { recursive: true });
+        const mdFile = path.join(tempDir, 'docs/diagram.md');
+        await fs.writeFile(
+          mdFile,
+          [
+            '# Diagram',
+            '',
+            '```mermaid',
+            'graph TD',
+            '    A -->|100% Pass| B[Step (1)]',
+            '```',
+            ''
+          ].join('\n'),
+          'utf-8'
+        );
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'mermaid-canary',
+            paths: { docRoots: ['docs'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false },
+            documentation: { enabled: true }
+          }),
+          tempDir
+        );
+
+        const badAuditor = new ValidateMermaidSyntaxAuditor({
+          projectRoot: tempDir,
+          roots: ['docs']
+        });
+        const badResult = await badAuditor.audit();
+        expect(badResult.status).toBe('failed');
+        expect(badResult.findings.some((f) => f.ruleId === 'mermaid-unquoted-special-chars')).toBe(
+          true
+        );
+
+        const fixAuditor = new ValidateMermaidSyntaxAuditor({
+          projectRoot: tempDir,
+          roots: ['docs']
+        });
+        await fixAuditor.fix();
+
+        const recheckAuditor = new ValidateMermaidSyntaxAuditor({
+          projectRoot: tempDir,
+          roots: ['docs']
+        });
+        const cleanResult = await recheckAuditor.audit();
+        expect(cleanResult.status).toBe('passed');
+        expect(cleanResult.summary.errors).toBe(0);
+
+        resetAuditConfig();
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'mermaid-canary-gated',
+            paths: { docRoots: ['docs'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false },
+            documentation: { enabled: false }
+          }),
+          tempDir
+        );
+        const gatedAuditor = new ValidateMermaidSyntaxAuditor({
+          projectRoot: tempDir,
+          roots: ['docs']
+        });
+        const gatedResult = await gatedAuditor.audit();
+        expect(gatedResult.status).toBe('skipped');
+        expect(gatedResult.summary.errors).toBe(0);
+      } finally {
+        resetAuditConfig();
+        await fs.rm(tempDir, { recursive: true, force: true });
+      }
+    });
   });
 });

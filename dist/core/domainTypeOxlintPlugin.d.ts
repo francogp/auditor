@@ -15,7 +15,7 @@
  * 8. no-json-clone: Forbids `JSON.parse(JSON.stringify(...))` in favor of structuredClone.
  * 9. no-redundant-spread-return: Forbids `return [...arr]` in favor of direct return or readonly arrays.
  * 10. no-boolean-literal-annotation: Forbids `: true` or `: false` type annotations.
- * 11. no-async-in-computed: Forbids async callbacks in computed().
+ * 11. no-async-in-computed: Forbids async callbacks in computed() in non-.vue files (composables/stores; .vue is covered natively by vue/no-async-in-computed-properties).
  * 12. watch-reactive-property-getter: Forbids naked prop references in watch().
  * 13. no-destructured-reactive: Forbids destructuring reactive() without toRefs().
  * 14. no-store-destructuring-without-storetorefs: Forbids destructuring Pinia stores without storeToRefs().
@@ -96,6 +96,7 @@ export interface OxlintAstNode {
   readonly expressions?: readonly OxlintAstNode[];
   readonly operator?: string;
   readonly source?: {
+    readonly type?: string;
     readonly value?: string;
   };
   readonly superClass?: {
@@ -104,6 +105,11 @@ export interface OxlintAstNode {
   readonly properties?: readonly OxlintAstNode[];
   readonly cases?: readonly OxlintAstNode[];
   readonly declaration?: OxlintAstNode;
+  readonly specifiers?: readonly OxlintAstNode[];
+  readonly imported?: OxlintAstNode;
+  readonly local?: OxlintAstNode;
+  readonly block?: OxlintAstNode;
+  readonly handler?: OxlintAstNode;
 }
 export type OxlintRuleListener = Record<string, (node: OxlintAstNode) => void>;
 export type OxlintCommentNode = string | {
@@ -764,6 +770,60 @@ export declare const domainTypeOxlintPlugin: {
       create(context: OxlintRuleContext): OxlintRuleListener;
     };
     'no-smooth-scroll-into-view': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-unrestricted-ffi': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-insecure-temp-file': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-deprecated-sqlite-sync-names': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-deprecated-node-apis': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'prefer-temporal-fs-stats': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'prefer-native-http-mime-validation': {
       meta: {
         type: string;
         docs: {

@@ -1,6 +1,7 @@
 import { executeNodeCli, resolvePackageBin } from "../../cli/cliUtils.js";
 import { SATELLITE_CONFIG_EXPLANATIONS } from "../../core/auditContract.js";
 import { BaseAuditor, collectRepositoryFiles, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
+import { buildSmartAppControlViolationFields, detectWindowsSmartAppControlBlock } from "../../core/auditorEnvironment.js";
 import { normalizePosixPath, parseJsonObjectOutput, parseLintResultsToFindings } from "../../core/reportUtils.js";
 import { findForbiddenSuppressions } from "../../core/suppressionDirectives.js";
 import { getVitePlusDefaultExcludeGlobs } from "../../core/vitePlusConfigSync.js";
@@ -472,6 +473,16 @@ function parseOxlintResults(input, cwd = process.cwd()) {
 			return findings;
 		}
 		const trimmed = input.trim();
+		if (trimmed) {
+			const sacBlock = detectWindowsSmartAppControlBlock(trimmed);
+			if (sacBlock.blocked && sacBlock.diagnosticMessage) return [{
+				suiteId: "validate_oxlint",
+				suiteName: "Oxlint & Vite+ Code Hygiene Validator",
+				ruleId: "oxlint-violation",
+				ruleDescription: "Syntax error or linter rule violation",
+				...buildSmartAppControlViolationFields(sacBlock.diagnosticMessage)
+			}];
+		}
 		if (trimmed && (trimmed.includes("Error:") || trimmed.includes("error:") || trimmed.includes("not expected") || trimmed.includes("Command failed"))) return [{
 			suiteId: "validate_oxlint",
 			suiteName: "Oxlint & Vite+ Code Hygiene Validator",
@@ -502,7 +513,7 @@ var OxlintAuditor = class extends BaseAuditor {
 			ruleFixers: {},
 			fixableRuleIds: ["oxlint-violation"],
 			usesThirdPartyTool: true,
-			requiredPermissions: ["--allow-child-process"],
+			requiredPermissions: ["--allow-child-process", "--allow-fs-write=*"],
 			thirdPartyToolPolicy: {
 				toolName: "Vite+ Oxlint",
 				fallbackBehavior: "violation",
@@ -592,6 +603,7 @@ var OxlintAuditor = class extends BaseAuditor {
 		}
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Oxlint disabled in config")) return;
 		const excludeGlobs = getVitePlusDefaultExcludeGlobs(this.projectRoot);
 		this.redeclareCoverage({
 			include: ["**/*.{js,ts,mjs,cjs,vue}"],

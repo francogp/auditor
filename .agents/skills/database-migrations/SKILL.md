@@ -86,7 +86,7 @@ In dual-persistence environments (e.g. offline SQLite WASM vs online PostgreSQL 
 
 Every migration pipeline MUST be verified against an ancient production snapshot:
 
-- Rehydrate historical JSON backups or baseline schemas into Node.js 26+ `DatabaseSync(':memory:')`.
+- Rehydrate historical JSON backups or baseline schemas into Node.js 26+ `Database(':memory:')` (from `node:sqlite`, using `Statement` with `using` disposal and automatic `undefined` → `NULL` binding).
 - Apply all pending migrations step-by-step in isolated transactions.
 - Assert 100% data integrity post-migration: zero `[object Object]` strings, strict domain schema parsing, and structural schema parity (`db_schema_parity.test.ts`).
 
@@ -105,7 +105,7 @@ Choose the appropriate testing harness based on the execution context:
 
 | Context                                | Recommended Harness                                                        | Engine                         | Execution Time | Scope                                                            |
 | :------------------------------------- | :------------------------------------------------------------------------- | :----------------------------- | :------------- | :--------------------------------------------------------------- |
-| **Unit Tests & Fast In-Dev Checks**    | In-Memory Step-by-Step (`examples/in-memory-step-test.ts`)                 | `node:sqlite` (`DatabaseSync`) | ~2–10ms        | Hermetic fixture data migration, schema parity, data validation  |
+| **Unit Tests & Fast In-Dev Checks**    | In-Memory Step-by-Step (`examples/in-memory-step-test.ts`)                 | `node:sqlite` (`Database`)     | ~2–10ms        | Hermetic fixture data migration, schema parity, data validation  |
 | **Pre-Commit Migration Certification** | Static AST Auditor (`examples/static-migration-auditor.ts`)                | Pure Node.js Regex/AST         | ~5ms           | Monotonicity, syntax guardrails, return types, `db_version` sync |
 | **Pre-Deployment Dry-Run**             | Pre-Flight Transactional (`examples/preflight-dryrun-runner.ts`)           | Live DB Connection             | ~50–200ms      | Tests `BEGIN ... ROLLBACK` on active DB with zero state mutation |
 | **Full Regression / CI Testing**       | Live Ephemeral Container (`references/preflight-and-ephemeral-testing.md`) | Docker PostgreSQL 16+          | ~1–5s          | Full sequential execution from `baseline_schema.sql` to latest   |

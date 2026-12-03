@@ -503,4 +503,107 @@ describe('Refactor CLI Handlers', () => {
     errSpy.mockRestore();
     exitSpy.mockRestore();
   });
+
+  it('CANARY: runs HygieneRefactorEngine discovery, plan building, real on-disk applyPlan, and runHygieneCli --help', async () => {
+    const { HygieneRefactorEngine } =
+      await import('../../../src/core/refactor/hygieneRefactorEngine.ts');
+    const { runHygieneCli } = await import('../../../src/cli/refactor_hygiene.ts');
+
+    const badFile = path.join(tmpDir, 'hygiene_apply.ts');
+    fs.writeFileSync(
+      badFile,
+      [
+        'export class SampleService {',
+        '  execute(): void {',
+        '    window.setTimeout(() => {}, 10);',
+        '  }',
+        '}',
+        ''
+      ].join('\n'),
+      'utf-8'
+    );
+
+    const findings = HygieneRefactorEngine.discoverInFile(badFile);
+    expect(findings.length).toBeGreaterThanOrEqual(2);
+    const plan = HygieneRefactorEngine.buildHygienePlan('canary-hygiene-plan', findings);
+    await HygieneRefactorEngine.applyPlan(tmpDir, plan);
+
+    const updated = fs.readFileSync(badFile, 'utf-8');
+    expect(updated).toContain('public execute(): void');
+    expect(updated).toContain('globalThis.setTimeout');
+
+    const oldArgv = process.argv;
+    process.argv = ['node', 'refactor_hygiene.ts', '--help'];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await expect(runHygieneCli()).resolves.not.toThrow();
+      expect(logSpy).toHaveBeenCalled();
+    } finally {
+      logSpy.mockRestore();
+      process.argv = oldArgv;
+    }
+  });
+
+  it('CANARY: mutates real files on disk via DomainRefactorEngine, TypesRefactorEngine, and DupesRefactorEngine applyPlan', async () => {
+    const { DomainRefactorEngine } =
+      await import('../../../src/core/refactor/domainRefactorEngine.ts');
+    const { TypesRefactorEngine } =
+      await import('../../../src/core/refactor/typesRefactorEngine.ts');
+    const { DupesRefactorEngine } =
+      await import('../../../src/core/refactor/dupesRefactorEngine.ts');
+
+    const domainFile = path.join(tmpDir, 'domain_apply.ts');
+    fs.writeFileSync(domainFile, "export const STATUS_LIST = ['open', 'closed'];\n", 'utf-8');
+    await DomainRefactorEngine.applyPlan(tmpDir, {
+      version: 1,
+      planId: 'domain-disk-canary',
+      targetFiles: ['domain_apply.ts'],
+      constAssertions: [
+        {
+          file: 'domain_apply.ts',
+          line: 1,
+          originalDeclaration: "export const STATUS_LIST = ['open', 'closed'];",
+          replacementDeclaration: "export const STATUS_LIST = ['open', 'closed'] as const;"
+        }
+      ]
+    });
+    expect(fs.readFileSync(domainFile, 'utf-8')).toContain('as const');
+
+    const typesFile = path.join(tmpDir, 'types_apply.ts');
+    fs.writeFileSync(typesFile, 'export const val = (x as unknown) as number;\n', 'utf-8');
+    await TypesRefactorEngine.applyPlan(tmpDir, {
+      version: 1,
+      planId: 'types-disk-canary',
+      targetFiles: ['types_apply.ts'],
+      assertionReplacements: [
+        {
+          file: 'types_apply.ts',
+          line: 1,
+          originalSnippet: '(x as unknown) as number',
+          replacementSnippet: 'Number(x)'
+        }
+      ]
+    });
+    expect(fs.readFileSync(typesFile, 'utf-8')).toContain('Number(x)');
+
+    const dupesFile = path.join(tmpDir, 'dupes_apply.ts');
+    fs.writeFileSync(dupesFile, 'export function a(): number { return 1 + 2; }\n', 'utf-8');
+    const dupesEngine = new DupesRefactorEngine({ projectRoot: tmpDir });
+    await dupesEngine.applyPlan(tmpDir, {
+      version: 1,
+      planId: 'dupes-disk-canary',
+      fingerprint: 'fp-dupes-canary',
+      action: 'extract-shared-function',
+      sharedModulePath: 'dupes_helper.ts',
+      functionName: 'sumPair',
+      parameters: [],
+      returnType: 'number',
+      sharedFunctionCode: 'export function sumPair(): number { return 1 + 2; }\n',
+      targetFiles: ['dupes_apply.ts'],
+      astPattern: '1 + 2',
+      astRewrite: 'sumPair()'
+    });
+    expect(fs.readFileSync(path.join(tmpDir, 'dupes_helper.ts'), 'utf-8')).toContain('sumPair');
+    expect(fs.readFileSync(dupesFile, 'utf-8')).toContain('sumPair()');
+  });
 });

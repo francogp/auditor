@@ -2040,6 +2040,7 @@ var FileScanAuditor = class extends BaseAuditor {
 		if (catalog.reduce((acc, r) => acc + this.getEvaluations(r), 0) === prevTotalEvals) for (const ruleId of catalog) this.markRuleEvaluated(ruleId);
 	}
 	async runAudit(astContext) {
+		if (this.isSuiteGatingDisabled()) return;
 		const files = this.context.collectFiles(this.roots, this.allowedExtensions);
 		const effectiveAst = await this.resolveEffectiveAst(astContext);
 		const catalog = this.getRuleCatalog();

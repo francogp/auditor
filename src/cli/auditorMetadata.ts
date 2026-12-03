@@ -39,6 +39,7 @@ export interface ExtractedAuditorMetadata {
   readonly defaultConfig?: Readonly<Record<string, unknown>>;
   readonly criticalConfig?: AuditorCriticalConfig;
   readonly usesThirdPartyTool?: boolean;
+  readonly requiredPermissions?: readonly string[];
 }
 type MutableExtractedAuditorMetadata = {
   -readonly [K in keyof ExtractedAuditorMetadata]: ExtractedAuditorMetadata[K];
@@ -195,6 +196,9 @@ function extractMetadataFromAuditorInstance(
     }
     if (instance?.criticalConfig) {
       result.criticalConfig = instance.criticalConfig;
+    }
+    if (Array.isArray(instance?.requiredPermissions)) {
+      result.requiredPermissions = instance.requiredPermissions;
     }
   });
 }

@@ -179,7 +179,7 @@ var ValidateSimilarCodeAuditor = class extends BaseAuditor {
 		super({
 			ruleFixers: {},
 			usesThirdPartyTool: true,
-			requiredPermissions: ["--allow-child-process"],
+			requiredPermissions: ["--allow-child-process", "--allow-fs-write=*"],
 			thirdPartyToolPolicy: {
 				toolName: "Fallow",
 				fallbackBehavior: "violation",

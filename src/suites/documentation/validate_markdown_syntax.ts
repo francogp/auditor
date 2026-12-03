@@ -206,6 +206,9 @@ export class MarkdownSyntaxAuditor extends FileScanAuditor<MarkdownSyntaxRuleId>
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Documentation disabled in config')) {
+      return;
+    }
     await super.runAudit();
     if (this.getEvaluations('npm-script-exclusivity-in-docs') === 0) {
       this.markRuleNotApplicable(

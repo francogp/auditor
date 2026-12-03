@@ -21,10 +21,12 @@ import { GitIgnoreRegistry } from '../core/gitIgnoreRegistry.ts';
 import { PackageScriptRegistry } from '../core/packageScriptRegistry.ts';
 import { DEFAULT_PERMISSIONS } from '../core/permissionGuard.ts';
 import { toPosixRelative, normalizePosixPath } from '../core/safePath.ts';
+import { SIGKILL_ESCALATION_DELAY_MS } from '../core/streamingRunner.ts';
 import { extractAuditorMetadataFromFile } from './auditorMetadata.ts';
 export { DEFAULT_PERMISSIONS };
 
 const DEFAULT_TIMEOUT_MS = 0; // 0 = disabled: zero arbitrary timeouts by default
+const MS_PER_SECOND = 1000;
 
 export interface DiscoveryOptions {
   baseDir?: string;
@@ -53,14 +55,25 @@ export function getTimeoutForTask(_filename: string, configRunnerTimeout?: numbe
   return configRunnerTimeout ?? DEFAULT_TIMEOUT_MS;
 }
 
-export function getPermissionsForTask(filename: string, fullPath?: string): string[] {
-  const perms: string[] = [...DEFAULT_PERMISSIONS]; // no-domain: Non-domain utility collection or data structure
-  if (fullPath && fullPath.endsWith('.js')) {
-    const stripIdx = perms.indexOf('--experimental-strip-types');
-    if (stripIdx !== -1) {
-      perms.splice(stripIdx, 1);
-    }
-  }
+interface GetPermissionsForTaskOptions {
+  readonly isFixMode?: boolean;
+  readonly requiredPermissions?: readonly string[];
+}
+
+export function getPermissionsForTask(
+  filename: string,
+  options?: GetPermissionsForTaskOptions
+): string[] {
+  const needsWrite =
+    options === undefined ||
+    options.isFixMode !== false ||
+    !options.requiredPermissions ||
+    options.requiredPermissions.includes('--allow-fs-write=*');
+  const perms: string[] = needsWrite
+    ? [...DEFAULT_PERMISSIONS]
+    : DEFAULT_PERMISSIONS.map((flag) =>
+        flag === '--allow-fs-write=*' ? '--allow-fs-write=scratch' : flag
+      ); // no-domain: Non-domain utility collection or data structure
   if (filename.includes('audit_project') || filename.includes('convert_assets')) {
     perms.push('--allow-worker');
   }
@@ -178,20 +191,41 @@ export function shouldSkipTaskByCapabilities(
   return false;
 }
 
-export function buildTaskCliArguments(
-  filename: string,
-  fullPath: string,
-  id: string,
-  isBuiltin: boolean,
-  options: DiscoveryOptions
-): string[] {
+export interface BuildTaskCliArgsOptions {
+  readonly filename: string;
+  readonly fullPath: string;
+  readonly id: string;
+  readonly isBuiltin: boolean;
+  readonly options: DiscoveryOptions;
+  readonly timeoutMs?: number;
+  readonly requiredPermissions?: readonly string[];
+}
+
+export function buildTaskCliArguments({
+  filename,
+  fullPath,
+  id,
+  isBuiltin,
+  options,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  requiredPermissions
+}: BuildTaskCliArgsOptions): string[] {
   const relScriptPath = toPosixRelative(process.cwd(), fullPath);
   const scriptArg =
     relScriptPath.startsWith('..') || path.isAbsolute(relScriptPath)
       ? normalizePosixPath(fullPath)
       : relScriptPath;
-  const taskPermissions = getPermissionsForTask(filename, fullPath);
-  const taskArgs = [...taskPermissions, scriptArg, '--json'];
+  const taskPermissions = getPermissionsForTask(filename, {
+    isFixMode: Boolean(options.fixOnly),
+    requiredPermissions
+  });
+  const processTimeoutArgs =
+    timeoutMs > 0
+      ? [
+          `--process-timeout=${Math.ceil((timeoutMs + SIGKILL_ESCALATION_DELAY_MS) / MS_PER_SECOND) + 1}`
+        ]
+      : [];
+  const taskArgs = [...taskPermissions, ...processTimeoutArgs, scriptArg, '--json'];
 
   if (isBuiltin && id === 'audit_project') {
     if (options.preset === 'lint' || options.lintOnly) {
@@ -277,7 +311,16 @@ export async function createAuditTaskDefinition(
     return null;
   }
 
-  const taskArgs = buildTaskCliArguments(filename, fullPath, id, isBuiltin, options);
+  const timeoutMs = getTimeoutForTask(filename, config.runner?.timeoutMs);
+  const taskArgs = buildTaskCliArguments({
+    filename,
+    fullPath,
+    id,
+    isBuiltin,
+    options,
+    timeoutMs,
+    requiredPermissions: metadata.requiredPermissions
+  });
   const relScriptPath = toPosixRelative(process.cwd(), fullPath);
   const effectiveScriptPath =
     relScriptPath.startsWith('..') || path.isAbsolute(relScriptPath)
@@ -296,7 +339,7 @@ export async function createAuditTaskDefinition(
     args: taskArgs,
     cwd: options.projectRoot ?? process.env.AUDIT_PROJECT_ROOT ?? process.cwd(),
     fast: isFast,
-    timeoutMs: getTimeoutForTask(filename, config.runner?.timeoutMs),
+    timeoutMs,
     order: familyMeta.order,
     requiresAst: Boolean(capabilities?.ast),
     usesThirdPartyTool: Boolean(metadata.usesThirdPartyTool),

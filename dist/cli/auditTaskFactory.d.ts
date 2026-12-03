@@ -25,11 +25,24 @@ export interface DiscoveryOptions {
   includeHeavy?: boolean;
 }
 export declare function getTimeoutForTask(_filename: string, configRunnerTimeout?: number): number;
-export declare function getPermissionsForTask(filename: string, fullPath?: string): string[];
+interface GetPermissionsForTaskOptions {
+  readonly isFixMode?: boolean;
+  readonly requiredPermissions?: readonly string[];
+}
+export declare function getPermissionsForTask(filename: string, options?: GetPermissionsForTaskOptions): string[];
 /** Convert snake_case or kebab-case filename to Title Case */
 export declare function formatTaskTitle(filename: string): string;
 export declare function shouldSkipTaskByFilters(id: string, filename: string, family: AuditFamily, isFast: boolean, options: DiscoveryOptions, targetSuiteIds: Set<string> | null): boolean;
 export declare function shouldSkipTaskByCapabilities(capabilities: Partial<AuditorCapabilities> | undefined, options: DiscoveryOptions): boolean;
-export declare function buildTaskCliArguments(filename: string, fullPath: string, id: string, isBuiltin: boolean, options: DiscoveryOptions): string[];
+export interface BuildTaskCliArgsOptions {
+  readonly filename: string;
+  readonly fullPath: string;
+  readonly id: string;
+  readonly isBuiltin: boolean;
+  readonly options: DiscoveryOptions;
+  readonly timeoutMs?: number;
+  readonly requiredPermissions?: readonly string[];
+}
+export declare function buildTaskCliArguments({ filename, fullPath, id, isBuiltin, options, timeoutMs, requiredPermissions }: BuildTaskCliArgsOptions): string[];
 export declare function createAuditTaskDefinition(fullPath: string, filename: string, family: AuditFamily, config: Awaited<ReturnType<typeof loadAuditConfig>>, options: DiscoveryOptions, isBuiltin: boolean, targetSuiteIds: Set<string> | null): Promise<AuditTaskDefinition | null>;
 export { DEFAULT_PERMISSIONS };

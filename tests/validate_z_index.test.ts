@@ -336,4 +336,88 @@ describe('ZIndexAuditor', () => {
       await fs.rm(emptyAppDir, { recursive: true, force: true });
     }
   });
+
+  it('CANARY: detects hardcoded z-index on disk, auto-fixes with fix(), and gates when zLayersEnabled is false', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'zindex-real-canary-'));
+    try {
+      await fs.mkdir(path.join(appDir, 'src'), { recursive: true });
+      const targetScss = path.join(appDir, 'src/_zlayers.scss');
+      const scssEntries = Object.entries(Z_LAYERS)
+        .map(([key, val]) => `  --z-${key.toLowerCase().replace(/_/g, '-')}: ${val};`)
+        .join('\n');
+      await fs.writeFile(targetScss, `:root {\n${scssEntries}\n}\n`, 'utf-8');
+      const compVue = path.join(appDir, 'src/Modal.vue');
+      await fs.writeFile(
+        compVue,
+        '<template><div class="modal">M</div></template>\n<style>\n.modal {\n  z-index: 1000;\n}\n</style>\n',
+        'utf-8'
+      );
+
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'zindex-canary',
+          paths: { srcRoots: ['src'] },
+          persistence: { engine: 'none' },
+          bundle: { enabled: false },
+          packageDistribution: { enabled: false },
+          styles: { zLayersEnabled: true },
+          templates: { requireInputIds: false },
+          agentPlugin: { enabled: false }
+        }),
+        appDir
+      );
+
+      const badAuditor = new ZIndexAuditor({
+        scssPath: targetScss,
+        projectRoot: appDir,
+        roots: ['src']
+      });
+      const badResult = await badAuditor.audit();
+      expect(badResult.status).toBe('failed');
+      expect(badResult.findings.some((f) => f.ruleId === 'z-index-hardcoded-literal')).toBe(true);
+
+      const fixAuditor = new ZIndexAuditor({
+        scssPath: targetScss,
+        projectRoot: appDir,
+        roots: ['src']
+      });
+      await fixAuditor.fix();
+
+      const fixedVue = await fs.readFile(compVue, 'utf-8');
+      expect(fixedVue).toContain('var(--z-');
+
+      const recheckAuditor = new ZIndexAuditor({
+        scssPath: targetScss,
+        projectRoot: appDir,
+        roots: ['src']
+      });
+      const cleanResult = await recheckAuditor.audit();
+      expect(cleanResult.status).toBe('passed');
+      expect(cleanResult.summary.errors).toBe(0);
+
+      resetAuditConfig();
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'zindex-canary-gated',
+          paths: { srcRoots: ['src'] },
+          persistence: { engine: 'none' },
+          bundle: { enabled: false },
+          packageDistribution: { enabled: false },
+          styles: { zLayersEnabled: false },
+          templates: { requireInputIds: false },
+          agentPlugin: { enabled: false }
+        }),
+        appDir
+      );
+      const gatedAuditor = new ZIndexAuditor({
+        projectRoot: appDir,
+        roots: ['src']
+      });
+      const gatedResult = await gatedAuditor.audit();
+      expect(gatedResult.summary.errors).toBe(0);
+      expect(['passed', 'skipped']).toContain(gatedResult.status);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
 });

@@ -149,5 +149,66 @@ describe('TestFragmentationAuditor', () => {
         process.argv.pop();
       }
     });
+
+    it('CANARY: executes real on-disk audit() on tempDir (fragmented vs cohesive test file)', async () => {
+      const fs = await import('node:fs/promises');
+      const os = await import('node:os');
+      const path = await import('node:path');
+      const { setAuditConfig, defineAuditConfig, resetAuditConfig } =
+        await import('../src/core/auditConfig.ts');
+      const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'test-frag-canary-'));
+      try {
+        await fs.mkdir(path.join(tempDir, 'tests'), { recursive: true });
+        const testFile = path.join(tempDir, 'tests/small.test.ts');
+        await fs.writeFile(
+          testFile,
+          "// @vitest-environment jsdom\nimport { describe, it, expect } from 'vite-plus/test';\ndescribe('s', () => { it('a', () => { expect(1).toBe(1); }); });\n",
+          'utf-8'
+        );
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'test-frag-canary',
+            paths: { testRoots: ['tests'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false }
+          }),
+          tempDir
+        );
+
+        const badAuditor = new TestFragmentationAuditor({
+          projectRoot: tempDir,
+          roots: ['tests']
+        });
+        const badResult = await badAuditor.audit();
+        expect(badResult.status).toBe('failed');
+        expect(
+          badResult.findings.some(
+            (f) => f.ruleId === 'unnecessary-jsdom' || f.ruleId === 'no-fragmented-tests'
+          )
+        ).toBe(true);
+
+        const filler = new Array(65).fill('// cohesive line').join('\n');
+        await fs.writeFile(
+          testFile,
+          `import { describe, it, expect } from 'vite-plus/test';\n${filler}\ndescribe('s', () => { it('a', () => { expect(1).toBe(1); }); });\n`,
+          'utf-8'
+        );
+        const cleanAuditor = new TestFragmentationAuditor({
+          projectRoot: tempDir,
+          roots: ['tests']
+        });
+        const cleanResult = await cleanAuditor.audit();
+        expect(cleanResult.status).toBe('passed');
+        expect(cleanResult.summary.errors).toBe(0);
+      } finally {
+        resetAuditConfig();
+        await fs.rm(tempDir, { recursive: true, force: true });
+      }
+    });
   });
 });

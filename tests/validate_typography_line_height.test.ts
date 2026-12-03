@@ -124,4 +124,71 @@ describe('TypographyLineHeightAuditor', () => {
     expect(result.summary.errors).toBe(0);
     expect(result.status).toBe('passed');
   });
+
+  it('CANARY: executes real on-disk audit() on tempDir (bad.scss vs clean.scss)', async () => {
+    const fs = await import('node:fs/promises');
+    const os = await import('node:os');
+    const { setAuditConfig, defineAuditConfig, resetAuditConfig } =
+      await import('../src/core/auditConfig.ts');
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'typo-lh-canary-'));
+    try {
+      await fs.mkdir(path.join(tempDir, 'src'), { recursive: true });
+      const scssFile = path.join(tempDir, 'src/styles.scss');
+      await fs.writeFile(scssFile, '.card { font-size: 12px; line-height: 1; }\n', 'utf-8');
+
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'typo-lh-canary',
+          paths: { srcRoots: ['src'] },
+          persistence: { engine: 'none' },
+          bundle: { enabled: false },
+          packageDistribution: { enabled: false },
+          styles: { zLayersEnabled: false },
+          templates: { requireInputIds: false },
+          agentPlugin: { enabled: false }
+        }),
+        tempDir
+      );
+
+      const badAuditor = new TypographyLineHeightAuditor({ projectRoot: tempDir, roots: ['src'] });
+      const badResult = await badAuditor.audit();
+      expect(badResult.status).toBe('failed');
+      expect(badResult.findings.some((f) => f.ruleId === 'line-height-overlap')).toBe(true);
+
+      await fs.writeFile(scssFile, '.card { font-size: 14px; line-height: 1.5; }\n', 'utf-8');
+      const cleanAuditor = new TypographyLineHeightAuditor({
+        projectRoot: tempDir,
+        roots: ['src']
+      });
+      const cleanResult = await cleanAuditor.audit();
+      expect(cleanResult.status).toBe('passed');
+      expect(cleanResult.summary.errors).toBe(0);
+
+      await fs.writeFile(scssFile, '.card { font-size: 12px; line-height: 1; }\n', 'utf-8');
+      resetAuditConfig();
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'typo-lh-canary-gated',
+          paths: { srcRoots: ['src'] },
+          persistence: { engine: 'none' },
+          bundle: { enabled: false },
+          packageDistribution: { enabled: false },
+          styles: { enabled: false, zLayersEnabled: false },
+          templates: { requireInputIds: false },
+          agentPlugin: { enabled: false }
+        }),
+        tempDir
+      );
+      const gatedAuditor = new TypographyLineHeightAuditor({
+        projectRoot: tempDir,
+        roots: ['src']
+      });
+      const gatedResult = await gatedAuditor.audit();
+      expect(gatedResult.summary.errors).toBe(0);
+      expect(['passed', 'skipped']).toContain(gatedResult.status);
+    } finally {
+      resetAuditConfig();
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
 });

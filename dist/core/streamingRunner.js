@@ -44,15 +44,18 @@ function emitStreamLines(lines, predicate, callback) {
 		if (predicate(trimmed)) callback?.(trimmed);
 	}
 }
+function isChildProcessTimedOut(child) {
+	return Reflect.get(child, "timedOut") === true;
+}
 function executeAuditorStreaming(task, args, onSubProgress) {
 	return new Promise((resolve) => {
 		const taskStart = performance.now();
-		let timedOut = false;
 		let stdoutBuffer = "";
 		let stderrBuffer = "";
 		let stderrLineBuffer = "";
 		let stdoutLineBuffer = "";
 		const workingDir = task.cwd ?? process.env.AUDIT_PROJECT_ROOT ?? process.cwd();
+		const timeoutLimit = task.timeoutMs !== void 0 ? task.timeoutMs : DEFAULT_RUNNER_TIMEOUT_MS;
 		const child = spawn(task.command, args, {
 			cwd: workingDir,
 			stdio: [
@@ -61,22 +64,18 @@ function executeAuditorStreaming(task, args, onSubProgress) {
 				"pipe"
 			],
 			shell: task.shell ?? false,
+			timeout: timeoutLimit > 0 ? timeoutLimit : void 0,
+			killSignal: "SIGTERM",
 			env: {
 				...process.env,
 				AUDIT_SUBPROCESS: "true",
 				AUDIT_PROJECT_ROOT: workingDir
 			}
 		});
-		const timeoutLimit = task.timeoutMs !== void 0 ? task.timeoutMs : DEFAULT_RUNNER_TIMEOUT_MS;
-		let timer;
-		if (timeoutLimit > 0) timer = setTimeout(() => {
-			timedOut = true;
-			onSubProgress?.(`Execution timeout exceeded (${timeoutLimit}ms) running auditor '${task.name}' (${task.id}).`);
-			tryOrNull(() => child.kill("SIGTERM"));
-			setTimeout(() => {
-				tryOrNull(() => child.kill("SIGKILL"));
-			}, SIGKILL_ESCALATION_DELAY_MS);
-		}, timeoutLimit);
+		let sigkillTimer;
+		if (timeoutLimit > 0) sigkillTimer = setTimeout(() => {
+			if (child.exitCode === null && child.signalCode === null) tryOrNull(() => child.kill("SIGKILL"));
+		}, timeoutLimit + SIGKILL_ESCALATION_DELAY_MS);
 		function processStderrChunk(chunk) {
 			stderrBuffer += chunk;
 			const { lines, remainder } = splitChunkIntoLines(stderrLineBuffer, chunk);
@@ -94,7 +93,9 @@ function executeAuditorStreaming(task, args, onSubProgress) {
 		child.stderr?.setEncoding("utf-8");
 		child.stderr?.on("data", processStderrChunk);
 		child.on("close", (code) => {
-			if (timer) clearTimeout(timer);
+			if (sigkillTimer) clearTimeout(sigkillTimer);
+			const timedOut = isChildProcessTimedOut(child);
+			if (timedOut) onSubProgress?.(`Execution timeout exceeded (${timeoutLimit}ms) running auditor '${task.name}' (${task.id}).`);
 			if (stderrLineBuffer.trim() && !isNodeInternalWarning(stderrLineBuffer.trim())) onSubProgress?.(stderrLineBuffer.trim());
 			if (stdoutLineBuffer.trim() && !isNodeInternalWarning(stdoutLineBuffer.trim()) && PROGRESS_LINE_REGEX.test(stdoutLineBuffer.trim())) onSubProgress?.(stdoutLineBuffer.trim());
 			const durationMs = Math.round(performance.now() - taskStart);
@@ -107,7 +108,8 @@ function executeAuditorStreaming(task, args, onSubProgress) {
 			});
 		});
 		child.on("error", (err) => {
-			clearTimeout(timer);
+			if (sigkillTimer) clearTimeout(sigkillTimer);
+			const timedOut = isChildProcessTimedOut(child);
 			const durationMs = Math.round(performance.now() - taskStart);
 			resolve({
 				status: -1,
@@ -119,4 +121,4 @@ function executeAuditorStreaming(task, args, onSubProgress) {
 		});
 	});
 }
-export { executeAuditorStreaming, isNodeInternalWarning };
+export { SIGKILL_ESCALATION_DELAY_MS, executeAuditorStreaming, isNodeInternalWarning };

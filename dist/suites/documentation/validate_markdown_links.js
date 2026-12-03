@@ -338,6 +338,7 @@ var MarkdownLinkAuditor = class extends BaseAuditor {
 		this.scanRoots = effectiveScanRoots;
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Documentation disabled in config")) return;
 		const mdFiles = this.context.collectFiles(this.scanRoots, /* @__PURE__ */ new Set([".md"]));
 		if (mdFiles.length === 0) {
 			for (const r of MARKDOWN_LINK_RULES) this.markRuleNotApplicable(r, "No markdown files found");

@@ -285,6 +285,7 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
         'config.agentPlugin.enabled = false'
       );
       this.markRuleNotApplicable('skill-exceeds-line-limit', 'config.agentPlugin.enabled = false');
+      this.markSkipped('Disabled in audit.config.ts (agentPlugin.enabled: false)');
       return true;
     }
     return false;

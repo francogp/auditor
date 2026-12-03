@@ -41,6 +41,10 @@ import {
   createRuleCapabilities
 } from '../../core/auditorBase.ts';
 import {
+  buildSmartAppControlViolationFields,
+  detectWindowsSmartAppControlBlock
+} from '../../core/auditorEnvironment.ts';
+import {
   parseLintResultsToFindings,
   normalizePosixPath,
   parseJsonObjectOutput,
@@ -537,6 +541,20 @@ export function parseOxlintResults(
 
     // Fail-Loud Safety: If input contains process error output without valid JSON, emit critical violation
     const trimmed = input.trim();
+    if (trimmed) {
+      const sacBlock = detectWindowsSmartAppControlBlock(trimmed);
+      if (sacBlock.blocked && sacBlock.diagnosticMessage) {
+        return [
+          {
+            suiteId: 'validate_oxlint',
+            suiteName: 'Oxlint & Vite+ Code Hygiene Validator',
+            ruleId: 'oxlint-violation',
+            ruleDescription: 'Syntax error or linter rule violation',
+            ...buildSmartAppControlViolationFields(sacBlock.diagnosticMessage)
+          }
+        ];
+      }
+    }
     if (
       trimmed &&
       (trimmed.includes('Error:') ||
@@ -589,7 +607,7 @@ export class OxlintAuditor extends BaseAuditor<OxlintRuleId> {
       ruleFixers: {},
       fixableRuleIds: ['oxlint-violation'],
       usesThirdPartyTool: true,
-      requiredPermissions: ['--allow-child-process'],
+      requiredPermissions: ['--allow-child-process', '--allow-fs-write=*'],
       thirdPartyToolPolicy: {
         toolName: 'Vite+ Oxlint',
         fallbackBehavior: 'violation',
@@ -719,6 +737,10 @@ export class OxlintAuditor extends BaseAuditor<OxlintRuleId> {
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Oxlint disabled in config')) {
+      return;
+    }
+
     const excludeGlobs = getVitePlusDefaultExcludeGlobs(this.projectRoot);
     this.redeclareCoverage({
       include: ['**/*.{js,ts,mjs,cjs,vue}'],

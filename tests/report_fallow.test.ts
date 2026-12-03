@@ -286,10 +286,12 @@ describe('report_fallow CLI Tool', () => {
     expect(() => runFallowReportCli()).not.toThrow();
   });
 
-  it('runs report for category=flags in json and table mode', () => {
+  it('runs report for category=flags in json mode', () => {
     process.argv = ['node', 'report_fallow.ts', 'category=flags', '--json'];
     expect(() => runFallowReportCli()).not.toThrow();
+  });
 
+  it('runs report for category=flags in table mode', () => {
     process.argv = ['node', 'report_fallow.ts', 'category=flags', 'top=5'];
     expect(() => runFallowReportCli()).not.toThrow();
   });

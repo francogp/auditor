@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import { execSync } from 'node:child_process';
 /**
  * src/cli/report_complexity.ts

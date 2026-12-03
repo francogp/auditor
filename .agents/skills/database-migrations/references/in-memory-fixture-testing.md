@@ -12,7 +12,7 @@ Testing migrations against production data is critical, yet running migrations a
 ├────────────────────────────────────────────────────────────────────────┤
 │ 1. Load Ancient Production Fixture (JSON Backup / Baseline Snapshot)   │
 │    │                                                                   │
-│ 2. Rehydrate Data into Node.js 26+ DatabaseSync(':memory:')           │
+│ 2. Rehydrate Data into Node.js 26+ Database(':memory:')               │
 │    │                                                                   │
 │ 3. Query '_migrations' to Detect Baseline Version (e.g. v20260401)     │
 │    │                                                                   │
@@ -28,13 +28,13 @@ Testing migrations against production data is critical, yet running migrations a
 
 ## 2. Setting Up In-Memory SQLite (`node:sqlite`)
 
-Node.js 26+ includes native SQLite bindings via `node:sqlite`. It requires zero external dependencies, compiles no C++ addons at installation time, and boots an in-memory database in sub-millisecond time.
+Node.js 26+ includes native SQLite bindings via `node:sqlite` (`Database` and `Statement` since `v26.11.0`, with `Statement.prototype[Symbol.dispose]()` for `using` cleanup since `v26.8.0` and automatic `undefined` → `NULL` binding since `v26.10.0`). It requires zero external dependencies, compiles no C++ addons at installation time, and boots an in-memory database in sub-millisecond time.
 
 ```typescript
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
-export function createMemoryTestDb(): DatabaseSync {
-  const db = new DatabaseSync(':memory:');
+export function createMemoryTestDb(): Database {
+  const db = new Database(':memory:');
   db.exec('PRAGMA foreign_keys = OFF;');
   return db;
 }
@@ -50,7 +50,7 @@ A legacy fixture represents an authentic historical snapshot of production data 
 
 ```typescript
 export function rehydrateBackupIntoMemory(
-  db: DatabaseSync,
+  db: Database,
   fixtureData: Record<string, Record<string, unknown>[]>
 ): void {
   db.exec('BEGIN TRANSACTION;');
@@ -67,12 +67,12 @@ export function rehydrateBackupIntoMemory(
 
     const placeholders = cols.map(() => '?').join(', ');
     const colNames = cols.map((c) => `"${c}"`).join(', ');
-    const stmt = db.prepare(`INSERT INTO "${tableName}" (${colNames}) VALUES (${placeholders});`);
+    using stmt = db.prepare(`INSERT INTO "${tableName}" (${colNames}) VALUES (${placeholders});`);
 
     for (const row of rows) {
       const values = cols.map((c) => {
         const val = row[c];
-        if (val === null || val === undefined) return null;
+        if (val === null || val === undefined) return undefined; // Binds as SQL NULL in Node 26.10+
         if (typeof val === 'object') return JSON.stringify(val);
         return String(val);
       });
@@ -93,7 +93,7 @@ Once hydrated, query `_migrations` to see what migrations were already applied i
 
 ```typescript
 export function applyPendingMigrationsSequentially(
-  db: DatabaseSync,
+  db: Database,
   migrations: readonly { id: string; sql: string }[]
 ): { appliedCount: number; durations: Record<string, number> } {
   const appliedRows = db.prepare('SELECT id FROM _migrations;').all() as { id: string }[];

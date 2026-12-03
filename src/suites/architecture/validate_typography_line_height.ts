@@ -230,6 +230,9 @@ export class TypographyLineHeightAuditor extends FileScanAuditor<LineHeightRuleI
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Styles disabled in config')) {
+      return;
+    }
     await super.runAudit();
     this.context.setMetric('Line-height rules analyzed', this.totalRulesChecked);
   }

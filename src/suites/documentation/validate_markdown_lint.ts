@@ -226,6 +226,10 @@ export class MarkdownLintAuditor extends BaseAuditor<MarkdownLintRuleId> {
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Documentation disabled in config')) {
+      return;
+    }
+
     const ignoreGlobs = getMarkdownIgnoreGlobs(this.projectRoot);
     const configPath = path.resolve(this.projectRoot, '.markdownlint.json');
     const hasConfigFile = nodeFs.existsSync(configPath);

@@ -396,9 +396,125 @@ export interface DependencyEvaluation {
   readonly installCommand?: string;
 }
 
+export interface SupersededPackageSpec {
+  readonly package: string;
+  readonly builtinModule: string;
+  readonly builtinApi: string;
+  readonly sinceNode: string;
+  readonly reason: string;
+}
+
+export interface SupersededDependencyEvaluation extends Omit<SupersededPackageSpec, 'package'> {
+  readonly name: string;
+  readonly declaredRange: string;
+  readonly section: DependencyDeclarationSection;
+}
+
+export const NODE_BUILTIN_SUPERSEDED_PACKAGES: readonly SupersededPackageSpec[] = [
+  {
+    package: 'better-sqlite3',
+    builtinModule: 'node:sqlite',
+    builtinApi: 'Database / Statement',
+    sinceNode: '26.11.0',
+    reason:
+      'Native synchronous SQLite driver built into Node.js (DatabaseSync renamed to Database in 26.11).'
+  },
+  {
+    package: 'sqlite3',
+    builtinModule: 'node:sqlite',
+    builtinApi: 'Database / Statement',
+    sinceNode: '26.11.0',
+    reason: 'Superseded by native node:sqlite Database / Statement with built-in resource disposal.'
+  },
+  {
+    package: 'lodash.debounce',
+    builtinModule: 'node:util',
+    builtinApi: 'util.debounce()',
+    sinceNode: '26.10.0',
+    reason: 'Native util.debounce() is built into node:util since Node.js 26.10.0.'
+  },
+  {
+    package: 'lodash.throttle',
+    builtinModule: 'node:util',
+    builtinApi: 'util.throttle()',
+    sinceNode: '26.10.0',
+    reason: 'Native util.throttle() is built into node:util since Node.js 26.10.0.'
+  },
+  {
+    package: 'uuidv7',
+    builtinModule: 'node:crypto',
+    builtinApi: 'crypto.randomUUIDv7()',
+    sinceNode: '26.1.0',
+    reason: 'Native crypto.randomUUIDv7() is built into node:crypto since Node.js 26.1.0.'
+  },
+  {
+    package: 'adm-zip',
+    builtinModule: 'node:zlib',
+    builtinApi: 'ZipFile / ZipEntry / ZipBuffer',
+    sinceNode: '26.8.0',
+    reason:
+      'Native ZIP inspection/extraction classes are built into node:zlib since Node.js 26.8.0.'
+  },
+  {
+    package: 'yauzl',
+    builtinModule: 'node:zlib',
+    builtinApi: 'ZipFile / ZipEntry / ZipBuffer',
+    sinceNode: '26.8.0',
+    reason: 'Native ZIP reading classes are built into node:zlib since Node.js 26.8.0.'
+  },
+  {
+    package: 'fast-crc32c',
+    builtinModule: 'node:zlib',
+    builtinApi: 'zlib.crc32c()',
+    sinceNode: '26.14.0',
+    reason: 'Hardware-accelerated crc32c() is built into node:zlib since Node.js 26.14.0.'
+  },
+  {
+    package: '@node-rs/crc32',
+    builtinModule: 'node:zlib',
+    builtinApi: 'zlib.crc32c()',
+    sinceNode: '26.14.0',
+    reason: 'Hardware-accelerated crc32c() is built into node:zlib since Node.js 26.14.0.'
+  },
+  {
+    package: 'pkcs12',
+    builtinModule: 'node:crypto',
+    builtinApi: 'crypto.parsePKCS12()',
+    sinceNode: '26.10.0',
+    reason: 'Native PKCS#12 parsing is built into node:crypto since Node.js 26.10.0.'
+  }
+];
+
+export function evaluateSupersededDependencies(
+  pkg: PackageJsonDTO | null,
+  exemptPackages: readonly string[] = []
+): SupersededDependencyEvaluation[] {
+  if (!pkg) return [];
+  const exemptSet = new Set(exemptPackages.map((name) => name.trim()).filter(Boolean));
+  const findings: SupersededDependencyEvaluation[] = [];
+
+  for (const spec of NODE_BUILTIN_SUPERSEDED_PACKAGES) {
+    if (exemptSet.has(spec.package)) continue;
+    const declared = findDeclaredDependency(pkg, spec.package);
+    if (!declared) continue;
+    findings.push({
+      name: spec.package,
+      declaredRange: declared.range,
+      section: declared.section,
+      builtinModule: spec.builtinModule,
+      builtinApi: spec.builtinApi,
+      sinceNode: spec.sinceNode,
+      reason: spec.reason
+    });
+  }
+
+  return findings;
+}
+
 export interface ProjectDependenciesReport {
   readonly projectRoot: string;
   readonly evaluated: readonly DependencyEvaluation[];
+  readonly superseded: readonly SupersededDependencyEvaluation[];
   readonly totalGoverned: number;
   readonly declaredCount: number;
   readonly satisfiedCount: number;
@@ -603,7 +719,8 @@ function classifyDependencyStatus(
 
 export function evaluateProjectDependencies(
   projectRoot: string = process.cwd(),
-  minimumsOverride?: AuditorMinimumVersions
+  minimumsOverride?: AuditorMinimumVersions,
+  exemptSupersededPackages: readonly string[] = []
 ): ProjectDependenciesReport {
   const root = path.resolve(projectRoot);
   const minimums = minimumsOverride ?? getAuditorMinimumVersions();
@@ -670,10 +787,12 @@ export function evaluateProjectDependencies(
   const satisfiedCount = declaredItems.filter((e) => e.status === 'satisfied').length;
   const outdatedCount = declaredItems.filter((e) => e.status !== 'satisfied').length;
   const undeclaredCount = evaluated.filter((e) => e.status === 'undeclared').length;
+  const superseded = evaluateSupersededDependencies(pkg, exemptSupersededPackages);
 
   return {
     projectRoot: root,
     evaluated,
+    superseded,
     totalGoverned: Object.keys(minimums).length,
     declaredCount: declaredItems.length,
     satisfiedCount,

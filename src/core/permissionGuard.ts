@@ -41,12 +41,40 @@ polyfillPermissionModelFsync();
 
 export const DEFAULT_PERMISSIONS = [
   '--permission',
-  '--experimental-strip-types',
   '--allow-fs-read=*',
   '--allow-fs-write=*',
   '--allow-child-process',
   '--allow-addons'
 ] as const;
+
+const PERMISSION_DROP_SCOPES = [
+  'fs.read',
+  'fs.write',
+  'child',
+  'worker',
+  'addons',
+  'inspector',
+  'wasi'
+] as const;
+
+export type PermissionDropScope = (typeof PERMISSION_DROP_SCOPES)[number];
+
+/**
+ * Drops unneeded Node.js 26.3+ permission scopes at runtime after initialization.
+ * Safely no-ops when executed without the --permission model.
+ */
+export function dropUnusedPermissions(scopes: readonly PermissionDropScope[]): void {
+  const permission = process.permission as
+    | { has?: (scope: string) => boolean; drop?: (scope: string) => void }
+    | undefined;
+  if (!permission || typeof permission.drop !== 'function') {
+    return;
+  }
+
+  for (const scope of scopes) {
+    permission.drop(scope);
+  }
+}
 
 export interface PermissionRequirements {
   fsRead?: string[];

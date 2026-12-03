@@ -31,12 +31,20 @@ function polyfillPermissionModelFsync() {
 polyfillPermissionModelFsync();
 const DEFAULT_PERMISSIONS = [
 	"--permission",
-	"--experimental-strip-types",
 	"--allow-fs-read=*",
 	"--allow-fs-write=*",
 	"--allow-child-process",
 	"--allow-addons"
 ];
+/**
+* Drops unneeded Node.js 26.3+ permission scopes at runtime after initialization.
+* Safely no-ops when executed without the --permission model.
+*/
+function dropUnusedPermissions(scopes) {
+	const permission = process.permission;
+	if (!permission || typeof permission.drop !== "function") return;
+	for (const scope of scopes) permission.drop(scope);
+}
 /**
 * assertRequiredPermissions
 *
@@ -61,4 +69,4 @@ function assertRequiredPermissions(requirements) {
 		process.exit(1);
 	}
 }
-export { DEFAULT_PERMISSIONS, assertRequiredPermissions, checkRequiredPermissions, polyfillPermissionModelFsync };
+export { DEFAULT_PERMISSIONS, assertRequiredPermissions, checkRequiredPermissions, dropUnusedPermissions, polyfillPermissionModelFsync };

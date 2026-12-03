@@ -1005,6 +1005,7 @@ var ValidateFallowConfigAuditor = class ValidateFallowConfigAuditor extends Base
 		});
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Fallow config validation disabled in config")) return;
 		ensureMandatoryDirectoriesExist(this.projectRoot);
 		const requirement = this.configFiles[0] ?? FALLOW_CONFIG_REQUIREMENT;
 		const ensured = await this.runSubAuditor("fallow-config-missing", async () => {

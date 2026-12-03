@@ -234,6 +234,98 @@ function readLockfileInstalledVersion(projectRoot, name) {
 	if (legacyDepVersion) return legacyDepVersion;
 	return null;
 }
+const NODE_BUILTIN_SUPERSEDED_PACKAGES = [
+	{
+		package: "better-sqlite3",
+		builtinModule: "node:sqlite",
+		builtinApi: "Database / Statement",
+		sinceNode: "26.11.0",
+		reason: "Native synchronous SQLite driver built into Node.js (DatabaseSync renamed to Database in 26.11)."
+	},
+	{
+		package: "sqlite3",
+		builtinModule: "node:sqlite",
+		builtinApi: "Database / Statement",
+		sinceNode: "26.11.0",
+		reason: "Superseded by native node:sqlite Database / Statement with built-in resource disposal."
+	},
+	{
+		package: "lodash.debounce",
+		builtinModule: "node:util",
+		builtinApi: "util.debounce()",
+		sinceNode: "26.10.0",
+		reason: "Native util.debounce() is built into node:util since Node.js 26.10.0."
+	},
+	{
+		package: "lodash.throttle",
+		builtinModule: "node:util",
+		builtinApi: "util.throttle()",
+		sinceNode: "26.10.0",
+		reason: "Native util.throttle() is built into node:util since Node.js 26.10.0."
+	},
+	{
+		package: "uuidv7",
+		builtinModule: "node:crypto",
+		builtinApi: "crypto.randomUUIDv7()",
+		sinceNode: "26.1.0",
+		reason: "Native crypto.randomUUIDv7() is built into node:crypto since Node.js 26.1.0."
+	},
+	{
+		package: "adm-zip",
+		builtinModule: "node:zlib",
+		builtinApi: "ZipFile / ZipEntry / ZipBuffer",
+		sinceNode: "26.8.0",
+		reason: "Native ZIP inspection/extraction classes are built into node:zlib since Node.js 26.8.0."
+	},
+	{
+		package: "yauzl",
+		builtinModule: "node:zlib",
+		builtinApi: "ZipFile / ZipEntry / ZipBuffer",
+		sinceNode: "26.8.0",
+		reason: "Native ZIP reading classes are built into node:zlib since Node.js 26.8.0."
+	},
+	{
+		package: "fast-crc32c",
+		builtinModule: "node:zlib",
+		builtinApi: "zlib.crc32c()",
+		sinceNode: "26.14.0",
+		reason: "Hardware-accelerated crc32c() is built into node:zlib since Node.js 26.14.0."
+	},
+	{
+		package: "@node-rs/crc32",
+		builtinModule: "node:zlib",
+		builtinApi: "zlib.crc32c()",
+		sinceNode: "26.14.0",
+		reason: "Hardware-accelerated crc32c() is built into node:zlib since Node.js 26.14.0."
+	},
+	{
+		package: "pkcs12",
+		builtinModule: "node:crypto",
+		builtinApi: "crypto.parsePKCS12()",
+		sinceNode: "26.10.0",
+		reason: "Native PKCS#12 parsing is built into node:crypto since Node.js 26.10.0."
+	}
+];
+function evaluateSupersededDependencies(pkg, exemptPackages = []) {
+	if (!pkg) return [];
+	const exemptSet = new Set(exemptPackages.map((name) => name.trim()).filter(Boolean));
+	const findings = [];
+	for (const spec of NODE_BUILTIN_SUPERSEDED_PACKAGES) {
+		if (exemptSet.has(spec.package)) continue;
+		const declared = findDeclaredDependency(pkg, spec.package);
+		if (!declared) continue;
+		findings.push({
+			name: spec.package,
+			declaredRange: declared.range,
+			section: declared.section,
+			builtinModule: spec.builtinModule,
+			builtinApi: spec.builtinApi,
+			sinceNode: spec.sinceNode,
+			reason: spec.reason
+		});
+	}
+	return findings;
+}
 function repairPackageJsonMinimumRanges(projectRoot, pkg, minimums = getAuditorMinimumVersions(), maximums = getAuditorMaximumVersions()) {
 	let modified = false;
 	const nextDeps = pkg.dependencies ? { ...pkg.dependencies } : void 0;
@@ -343,7 +435,7 @@ function classifyDependencyStatus(declaredRange, declaredMin, requiredMin, insta
 	if (installedVersion && semver.valid(installedVersion) && requiredMin && semver.lt(installedVersion, requiredMin)) return "outdated_installed";
 	return "satisfied";
 }
-function evaluateProjectDependencies(projectRoot = process.cwd(), minimumsOverride) {
+function evaluateProjectDependencies(projectRoot = process.cwd(), minimumsOverride, exemptSupersededPackages = []) {
 	const root = path.resolve(projectRoot);
 	const minimums = minimumsOverride ?? getAuditorMinimumVersions();
 	const maximums = getAuditorMaximumVersions();
@@ -393,6 +485,7 @@ function evaluateProjectDependencies(projectRoot = process.cwd(), minimumsOverri
 	return {
 		projectRoot: root,
 		evaluated,
+		superseded: evaluateSupersededDependencies(pkg, exemptSupersededPackages),
 		totalGoverned: Object.keys(minimums).length,
 		declaredCount: declaredItems.length,
 		satisfiedCount,
@@ -404,4 +497,4 @@ function evaluateProjectDependencies(projectRoot = process.cwd(), minimumsOverri
 		devInstallCommand: devUpdates.length > 0 ? `npm install -D ${devUpdates.join(" ")}` : void 0
 	};
 }
-export { AUDITOR_MAXIMUM_VERSIONS, defaultLockfileInstaller, evaluateConflictingOverrides, evaluateLockfileSync, evaluateProjectDependencies, extractExactPinnedVersion, findDeclaredDependency, getAuditorManagedDependencyFloors, getAuditorMaximumVersions, getAuditorMinimumVersions, normalizeToCaretRange, pruneStaleVitestClusterFromLockfile, readHostInstalledAuditorMinimums, repairPackageJsonMinimumRanges };
+export { AUDITOR_MAXIMUM_VERSIONS, NODE_BUILTIN_SUPERSEDED_PACKAGES, defaultLockfileInstaller, evaluateConflictingOverrides, evaluateLockfileSync, evaluateProjectDependencies, evaluateSupersededDependencies, extractExactPinnedVersion, findDeclaredDependency, getAuditorManagedDependencyFloors, getAuditorMaximumVersions, getAuditorMinimumVersions, normalizeToCaretRange, pruneStaleVitestClusterFromLockfile, readHostInstalledAuditorMinimums, repairPackageJsonMinimumRanges };

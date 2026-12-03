@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import "../core/auditConfig.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
 import { isSelfProviderProject } from "../core/auditProjectIdentity.js";

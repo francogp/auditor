@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 /**
  * @file report_test_coverage.ts
  * @description AUDITOR TEST COVERAGE CLI (Node.js 26+)

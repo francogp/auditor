@@ -308,6 +308,10 @@ export class ValidateEnvironmentEnginesAuditor extends BaseAuditor<EnvironmentEn
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Environment engines disabled in config')) {
+      return;
+    }
+
     const pkgPath = path.resolve(this.projectRoot, 'package.json');
     this.recordScanned('package.json');
 

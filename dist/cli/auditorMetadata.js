@@ -103,6 +103,7 @@ function extractMetadataFromAuditorInstance(val, result) {
 			result.defaultConfig = instance.defaultConfig;
 		}
 		if (instance?.criticalConfig) result.criticalConfig = instance.criticalConfig;
+		if (Array.isArray(instance?.requiredPermissions)) result.requiredPermissions = instance.requiredPermissions;
 	});
 }
 function extractMetadataFromFunction(val, result) {

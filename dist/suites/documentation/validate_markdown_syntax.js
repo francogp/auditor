@@ -130,6 +130,7 @@ var MarkdownSyntaxAuditor = class extends FileScanAuditor {
 		}
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Documentation disabled in config")) return;
 		await super.runAudit();
 		if (this.getEvaluations("npm-script-exclusivity-in-docs") === 0) this.markRuleNotApplicable("npm-script-exclusivity-in-docs", "No fenced code blocks found in scanned markdown documentation");
 	}

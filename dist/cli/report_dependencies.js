@@ -1,6 +1,9 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
+import { loadAuditConfig } from "../core/auditConfigLoader.js";
+import "../core/auditConfig.js";
 import { evaluateProjectDependencies } from "../core/auditorMinimums.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
+import { dropUnusedPermissions } from "../core/permissionGuard.js";
 import { buildNoticeBox, renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
 import { bootstrapCliProject, isHumanConsoleMode, isMainModule } from "./cliUtils.js";
 import { enableCompileCache } from "node:module";
@@ -50,6 +53,15 @@ function parseCliArgs(rawArgs = getProcessCliArgs()) {
 		human: resolveHumanModeFromArgs(parsed)
 	};
 }
+function printSupersededNotice(superseded) {
+	if (superseded.length === 0) return;
+	const supLines = superseded.map((s) => `  • ${styleText("red", s.name)} (${s.declaredRange}) -> ${styleText("cyan", s.builtinModule)} (${s.builtinApi}, Node ${s.sinceNode}+)`);
+	console.log(buildNoticeBox({
+		title: "PACKAGES SUPERSEDED BY NODE.JS BUILT-INS",
+		lines: supLines,
+		borderColor: "red"
+	}) + "\n");
+}
 function formatStatusCell(item) {
 	switch (item.status) {
 		case "satisfied": return styleText("green", "[OK] Satisfied");
@@ -72,12 +84,13 @@ function formatInstalledCell(item) {
 	return styleText("white", item.installedVersion);
 }
 function renderDependenciesCompact(report, itemsToDisplay, options) {
-	console.log(`[Dependencies] Governed: ${report.totalGoverned} | Declared: ${report.declaredCount} | Satisfied: ${report.satisfiedCount} | Outdated: ${report.outdatedCount}`);
+	console.log(`[Dependencies] Governed: ${report.totalGoverned} | Declared: ${report.declaredCount} | Satisfied: ${report.satisfiedCount} | Outdated: ${report.outdatedCount} | Superseded: ${report.superseded.length}`);
 	if (report.outdatedCount > 0) {
 		for (const item of itemsToDisplay.filter((i) => i.status !== "satisfied" && i.status !== "undeclared")) console.log(`• ${item.name}: declared ${item.declaredRange ?? "none"}, installed ${item.installedVersion ?? "none"}, required >= ${item.requiredFloor} (${item.status})`);
 		if (report.prodInstallCommand) console.log(`[Upgrade] ${report.prodInstallCommand}`);
 		if (report.devInstallCommand) console.log(`[Upgrade] ${report.devInstallCommand}`);
 	} else console.log("[OK] All declared dependencies meet minimum required versions.");
+	if (report.superseded.length > 0) for (const sup of report.superseded) console.log(`• [Superseded] ${sup.name} (${sup.declaredRange}): use ${sup.builtinModule} (${sup.builtinApi}, Node.js ${sup.sinceNode}+)`);
 	if (!options.all && report.undeclaredCount > 0) console.log(`[Notice] ${report.undeclaredCount} governed libraries are not declared by this host (pass "--all" to view).`);
 }
 function runDependenciesReport(projectRoot = process.cwd(), options = {
@@ -86,7 +99,7 @@ function runDependenciesReport(projectRoot = process.cwd(), options = {
 	all: false,
 	noFail: false
 }) {
-	const report = evaluateProjectDependencies(projectRoot);
+	const report = evaluateProjectDependencies(projectRoot, void 0, options.exemptSupersededPackages);
 	if (options.json) {
 		console.log(JSON.stringify(report, null, 2));
 		return report;
@@ -160,12 +173,23 @@ function runDependenciesReport(projectRoot = process.cwd(), options = {
 		});
 		console.log(notice + "\n");
 	} else console.log(`  ${styleText("green", "[OK] All dependencies declared in the project meet the required minimums.")}\n`);
+	printSupersededNotice(report.superseded);
 	if (!options.all && report.undeclaredCount > 0) console.log(styleText("dim", `  [Notice] ${report.undeclaredCount} governed libraries are not declared by this host (pass '--all' to view).\n`));
 	return report;
 }
 if (isMainModule(import.meta.url)) {
 	const bootstrap = bootstrapCliProject();
-	const options = parseCliArgs();
-	if (runDependenciesReport(bootstrap.projectRoot, options).outdatedCount > 0 && !options.noFail && !options.commandsOnly && !options.json) process.exitCode = 1;
+	const config = await loadAuditConfig(bootstrap.projectRoot);
+	dropUnusedPermissions([
+		"fs.write",
+		"child",
+		"worker"
+	]);
+	const options = {
+		...parseCliArgs(),
+		exemptSupersededPackages: config.environment?.exemptSupersededPackages
+	};
+	const report = runDependenciesReport(bootstrap.projectRoot, options);
+	if ((report.outdatedCount > 0 || report.superseded.length > 0) && !options.noFail && !options.commandsOnly && !options.json) process.exitCode = 1;
 }
 export { parseCliArgs, runDependenciesReport };

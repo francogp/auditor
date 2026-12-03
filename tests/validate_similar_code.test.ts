@@ -344,5 +344,66 @@ describe('ValidateSimilarCodeAuditor', () => {
       const hasSimilarCodeInSkipped = skippedTasks.some((t) => t.id === 'validate_similar_code');
       expect(hasSimilarCodeInSkipped).toBe(false);
     });
+
+    it('CANARY: gates cleanly via fallow.enabled = false and runs real fallow similar-code if Candle model is cached', async () => {
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'Similar Code Gated Project',
+          persistence: { engine: 'none' },
+          bundle: { enabled: false },
+          styles: { zLayersEnabled: false },
+          templates: { requireInputIds: false },
+          agentPlugin: { enabled: false },
+          fallow: { enabled: true, similarCode: { enabled: false } }
+        }),
+        scratchDir
+      );
+
+      const gatedAuditor = new ValidateSimilarCodeAuditor({ projectRoot: scratchDir });
+      const gatedResult = await gatedAuditor.audit();
+      expect(gatedResult.summary.errors).toBe(0);
+      expect(gatedResult.status).toBe('skipped');
+
+      const hfHubDir = path.join(
+        process.env.XDG_CACHE_HOME ?? path.join(process.env.HOME ?? '', '.cache'),
+        'huggingface',
+        'hub'
+      );
+      const hasCachedModel =
+        fs.existsSync(hfHubDir) &&
+        fs.readdirSync(hfHubDir).some((entry) => entry.startsWith('models--'));
+
+      if (hasCachedModel) {
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'Similar Code Real Binary Project',
+            paths: { codeRoots: ['src'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false },
+            fallow: {
+              enabled: true,
+              similarCode: { enabled: true, threshold: 0.85, minLines: 3 }
+            }
+          })
+        );
+        fs.mkdirSync(path.join(scratchDir, 'src'), { recursive: true });
+        fs.writeFileSync(
+          path.join(scratchDir, 'src/a.ts'),
+          'export function sumA(list: number[]): number {\n  let total = 0;\n  for (const n of list) total += n;\n  return total;\n}\n',
+          'utf-8'
+        );
+        fs.writeFileSync(
+          path.join(scratchDir, 'src/b.ts'),
+          'export function sumB(items: number[]): number {\n  let acc = 0;\n  for (const x of items) acc += x;\n  return acc;\n}\n',
+          'utf-8'
+        );
+        const realAuditor = new ValidateSimilarCodeAuditor({ projectRoot: scratchDir });
+        const realResult = await realAuditor.audit();
+        expect(realResult.id).toBe('validate_similar_code');
+      }
+    });
   });
 });

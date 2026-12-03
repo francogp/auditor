@@ -144,6 +144,10 @@ export class DoxIntegrityAuditor extends BaseAuditor<DoxRuleId> {
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('DOX integrity disabled in config')) {
+      return;
+    }
+
     await loadAuditConfig(this.rootDir);
 
     const agentsFiles = this.context.collectFiles(['.'], new Set(['.md']));

@@ -279,6 +279,9 @@ export class DeadCssAuditor extends BaseAuditor<DeadCssRuleId> {
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Styles disabled in config')) {
+      return;
+    }
     const config = getAuditConfig(this.projectRoot);
     const globalUtilityClasses = getEffectiveGlobalUtilityClasses(this.projectRoot);
     const srcRoots = config.paths.srcRoots ?? [];

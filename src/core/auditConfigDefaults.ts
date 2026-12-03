@@ -28,6 +28,9 @@ const CANONICAL_CORE_DOMAIN_RULES: Readonly<Record<string, 'error'>> = {
   '@francogp/domain-type/no-double-cast-unknown': 'error',
   '@francogp/domain-type/no-boolean-literal-annotation': 'error',
   '@francogp/domain-type/no-broad-string-array': 'error',
+  '@francogp/domain-type/no-json-clone': 'error',
+  '@francogp/domain-type/no-redundant-spread-return': 'error',
+  '@francogp/domain-type/no-async-in-computed': 'error',
   '@francogp/domain-type/watch-reactive-property-getter': 'error',
   '@francogp/domain-type/no-destructured-reactive': 'error',
   '@francogp/domain-type/no-store-destructuring-without-storetorefs': 'error',
@@ -127,6 +130,15 @@ const CANONICAL_AUDITOR_METADATA_RULES: Readonly<Record<string, 'error'>> = {
   '@francogp/domain-type/auditor-rule-description-limit': 'error'
 };
 
+const CANONICAL_NODE_MODERNIZATION_RULES: Readonly<Record<string, 'error'>> = {
+  '@francogp/domain-type/no-unrestricted-ffi': 'error',
+  '@francogp/domain-type/no-insecure-temp-file': 'error',
+  '@francogp/domain-type/no-deprecated-sqlite-sync-names': 'error',
+  '@francogp/domain-type/no-deprecated-node-apis': 'error',
+  '@francogp/domain-type/prefer-temporal-fs-stats': 'error',
+  '@francogp/domain-type/prefer-native-http-mime-validation': 'error'
+};
+
 export const DEFAULT_CANONICAL_LINT_RULES: Readonly<
   Record<string, 'error' | 'warn' | 'off' | readonly unknown[]>
 > = {
@@ -151,6 +163,36 @@ export const DEFAULT_CANONICAL_LINT_RULES: Readonly<
   ...CANONICAL_QUERY_PERSISTENCE_RULES,
   ...CANONICAL_GSAP_RULES,
   ...CANONICAL_AUDITOR_METADATA_RULES,
+  ...CANONICAL_NODE_MODERNIZATION_RULES,
+  'no-restricted-imports': [
+    'error',
+    {
+      paths: [
+        {
+          name: 'node:domain',
+          message:
+            'node:domain is obsolete in Node.js 26+ (runtime-deprecated in Node 27). Use AsyncLocalStorage from node:async_hooks.'
+        },
+        {
+          name: 'domain',
+          message:
+            'domain is obsolete in Node.js 26+ (runtime-deprecated in Node 27). Use AsyncLocalStorage from node:async_hooks.'
+        },
+        {
+          name: 'node:util',
+          importNames: ['TextEncoder', 'TextDecoder'],
+          message:
+            'util.TextEncoder and util.TextDecoder are superseded by global TextEncoder and TextDecoder.'
+        },
+        {
+          name: 'util',
+          importNames: ['TextEncoder', 'TextDecoder'],
+          message:
+            'util.TextEncoder and util.TextDecoder are superseded by global TextEncoder and TextDecoder.'
+        }
+      ]
+    }
+  ],
   'unicorn/prefer-node-protocol': 'error',
   'no-debugger': 'error',
   'no-console': [
@@ -381,6 +423,7 @@ const DYNAMIC_TEST_OFF_RULES = [
   '@francogp/domain-type/no-literal-suffix-constant',
   '@francogp/domain-type/no-raw-html-injection',
   '@francogp/domain-type/no-tautological-integration-mocks',
+  '@francogp/domain-type/no-insecure-temp-file',
   'unicorn/no-thenable'
 ] as const;
 
@@ -755,7 +798,8 @@ export const DEFAULT_AUDIT_CONFIG: AuditEngineConfig = {
     allowedNpxBinaries: []
   },
   environment: {
-    enabled: true
+    enabled: true,
+    exemptSupersededPackages: []
   },
   auditorHygiene: {
     enabled: true,

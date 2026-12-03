@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { MagicNumberExtractor } from "../core/refactor/magicNumberExtractor.js";
 import { renderBanner, renderBoxTable } from "../core/unifiedTheme.js";

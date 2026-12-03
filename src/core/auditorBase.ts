@@ -3737,6 +3737,9 @@ export abstract class FileScanAuditor<
   }
 
   public override async runAudit(astContext?: SharedAstContext): Promise<void> {
+    if (this.isSuiteGatingDisabled()) {
+      return;
+    }
     const files = this.context.collectFiles(this.roots, this.allowedExtensions);
     const effectiveAst = await this.resolveEffectiveAst(astContext);
     const catalog = this.getRuleCatalog();

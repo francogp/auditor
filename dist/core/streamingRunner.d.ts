@@ -1,5 +1,6 @@
 import { AuditTaskDefinition } from "./auditContract.js";
 export declare function isNodeInternalWarning(line: string): boolean;
+export declare const SIGKILL_ESCALATION_DELAY_MS = 2000;
 export interface ExecutedTaskOutput {
   status: number | null;
   stdout: string;

@@ -693,4 +693,87 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       );
     });
   });
+
+  describe('Real Fallow Binary Canaries', () => {
+    it('CANARY: executes real fallow binary on temp project, flags dead code, and passes on clean project', async () => {
+      const prevPreset = process.env.AUDITOR_PRESET;
+      const prevHome = process.env.AUDITOR_HOME_DIR;
+      process.env.AUDITOR_PRESET = 'lint';
+      process.env.AUDITOR_HOME_DIR = process.cwd();
+      try {
+        await fs.symlink(
+          path.join(process.cwd(), 'node_modules'),
+          path.join(tempDir, 'node_modules'),
+          'dir'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'package.json'),
+          JSON.stringify({
+            name: 'fallow-canary-proj',
+            version: '1.0.0',
+            type: 'module',
+            main: 'src/index.ts',
+            exports: { '.': './src/index.ts' }
+          }),
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'tsconfig.json'),
+          JSON.stringify({
+            compilerOptions: { target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext' },
+            include: ['src/**/*']
+          }),
+          'utf-8'
+        );
+        await fs.mkdir(path.join(tempDir, 'src'), { recursive: true });
+        await fs.writeFile(
+          path.join(tempDir, 'src/index.ts'),
+          'const internalValue = 1;\nconsole.log(internalValue);\n',
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'src/orphan_dead.ts'),
+          'export function neverImportedHelper(): number {\n  return 99;\n}\n',
+          'utf-8'
+        );
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'fallow-canary-proj',
+            paths: { codeRoots: ['src'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false }
+          })
+        );
+
+        const badAuditor = new FallowArchitectureAuditor({ projectRoot: tempDir });
+        const badResult = await badAuditor.audit();
+        expect(badResult.status).toBe('failed');
+        expect(badResult.findings.some((f) => (f.ruleId ?? '').startsWith('fallow-'))).toBe(true);
+
+        // Remove dead file -> clean project should pass
+        await fs.rm(path.join(tempDir, 'src/orphan_dead.ts'), { force: true });
+        const cleanAuditor = new FallowArchitectureAuditor({ projectRoot: tempDir });
+        const cleanResult = await cleanAuditor.audit();
+        expect(cleanResult.findings).toEqual([]);
+        expect(cleanResult.status).toBe('passed');
+        expect(cleanResult.summary.errors).toBe(0);
+      } finally {
+        if (prevHome !== undefined) {
+          process.env.AUDITOR_HOME_DIR = prevHome;
+        } else {
+          delete process.env.AUDITOR_HOME_DIR;
+        }
+        if (prevPreset !== undefined) {
+          process.env.AUDITOR_PRESET = prevPreset;
+        } else {
+          delete process.env.AUDITOR_PRESET;
+        }
+      }
+    });
+  });
 });

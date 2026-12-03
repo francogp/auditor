@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import "../core/auditConfig.js";
 import { loadAuditConfig } from "../core/auditConfigLoader.js";
 import { readCoverageLedgers, readLatestCoverageLedgers } from "../core/auditCoverage.js";

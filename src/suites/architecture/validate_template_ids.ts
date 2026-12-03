@@ -321,6 +321,9 @@ export class TemplateIdAuditor extends FileScanAuditor<TemplateIdRuleId> {
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Template ID checks disabled in config')) {
+      return;
+    }
     await super.runAudit();
     this.runSubAuditorSync('template-shared-static-id', () => {
       for (const [id, occs] of this.globalIdMap.entries()) {

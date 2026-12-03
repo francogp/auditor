@@ -245,6 +245,10 @@ export class ValidateDocumentedCommandsAuditor extends BaseAuditor<DocumentedCom
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Documentation disabled in config')) {
+      return;
+    }
+
     const { scripts, declaredBins, installedBins } = loadPackageScriptsAndBins(this.rootDir);
     const mdFiles = this.context.collectFiles(['.'], new Set(['.md']));
 

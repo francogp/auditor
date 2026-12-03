@@ -159,6 +159,7 @@ var MarkdownLintAuditor = class extends BaseAuditor {
 		});
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Documentation disabled in config")) return;
 		const ignoreGlobs = getMarkdownIgnoreGlobs(this.projectRoot);
 		const configPath = path.resolve(this.projectRoot, ".markdownlint.json");
 		const hasConfigFile = fs.existsSync(configPath);

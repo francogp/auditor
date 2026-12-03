@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import "../core/auditConfig.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
@@ -1113,7 +1113,7 @@ function reportCoverageGaps(top, json, human = false) {
 function executeComplexityReport(jsonOutput) {
 	const currentDir = import.meta.filename ? path.dirname(import.meta.filename) : path.resolve(process.cwd(), "src/cli");
 	const compScript = path.resolve(currentDir, "report_complexity.ts");
-	execSync(`node --permission --experimental-strip-types --allow-fs-read=* --allow-child-process "${compScript}" ${jsonOutput ? "json" : ""}`, { stdio: "inherit" });
+	execSync(`node --permission --allow-fs-read=* --allow-child-process "${compScript}" ${jsonOutput ? "json" : ""}`, { stdio: "inherit" });
 }
 function reportSuppressions(top, json, human = false) {
 	const data = runFallowCommand("suppressions");

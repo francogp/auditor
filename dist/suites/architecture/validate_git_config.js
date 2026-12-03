@@ -133,6 +133,7 @@ var ValidateGitConfigAuditor = class extends BaseAuditor {
 		});
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Git safety config disabled in config")) return;
 		if (isProductionEnvironment()) {
 			this.markSkipped("Git config skipped in production environment (AUDITOR_ENV=production)");
 			return;

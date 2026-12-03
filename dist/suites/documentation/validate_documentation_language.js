@@ -445,6 +445,7 @@ var DocumentationLanguageAuditor = class extends BaseAuditor {
 		}
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Documentation disabled in config")) return;
 		const config = getAuditConfig(this.rootDir);
 		const targetLanguage = this.options?.language ?? config.documentation?.language ?? "en";
 		const configuredExemptions = config.documentation?.languageExemptions ?? [];

@@ -434,6 +434,7 @@ var ComponentStylesAuditor = class extends BaseAuditor {
 		return this.context.collectFiles(roots, extensions);
 	}
 	runAudit() {
+		if (this.isSuiteGatingDisabled("Component styles disabled in config")) return;
 		const config = getAuditConfig(this.projectRoot);
 		this.redeclareCoverage(deriveCoverageFromRoots(this.roots, /* @__PURE__ */ new Set([
 			".vue",

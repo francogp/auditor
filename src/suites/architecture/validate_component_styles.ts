@@ -746,6 +746,9 @@ export class ComponentStylesAuditor extends BaseAuditor<ComponentStyleRuleId> {
   }
 
   public override runAudit(): void {
+    if (this.isSuiteGatingDisabled('Component styles disabled in config')) {
+      return;
+    }
     const config = getAuditConfig(this.projectRoot);
     this.redeclareCoverage(
       deriveCoverageFromRoots(this.roots, new Set(['.vue', '.scss', '.css']), this.projectRoot)

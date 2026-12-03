@@ -64,9 +64,24 @@ export interface DependencyEvaluation {
   readonly status: DependencyEvaluationStatus;
   readonly installCommand?: string;
 }
+export interface SupersededPackageSpec {
+  readonly package: string;
+  readonly builtinModule: string;
+  readonly builtinApi: string;
+  readonly sinceNode: string;
+  readonly reason: string;
+}
+export interface SupersededDependencyEvaluation extends Omit<SupersededPackageSpec, 'package'> {
+  readonly name: string;
+  readonly declaredRange: string;
+  readonly section: DependencyDeclarationSection;
+}
+export declare const NODE_BUILTIN_SUPERSEDED_PACKAGES: readonly SupersededPackageSpec[];
+export declare function evaluateSupersededDependencies(pkg: PackageJsonDTO | null, exemptPackages?: readonly string[]): SupersededDependencyEvaluation[];
 export interface ProjectDependenciesReport {
   readonly projectRoot: string;
   readonly evaluated: readonly DependencyEvaluation[];
+  readonly superseded: readonly SupersededDependencyEvaluation[];
   readonly totalGoverned: number;
   readonly declaredCount: number;
   readonly satisfiedCount: number;
@@ -87,5 +102,5 @@ export declare function repairPackageJsonMinimumRanges(projectRoot: string, pkg:
  * npm Arborist ERESOLVE peer conflicts caused by exact peerDependencies across @vitest/*.
  */
 export declare function pruneStaleVitestClusterFromLockfile(projectRoot: string): boolean;
-export declare function evaluateProjectDependencies(projectRoot?: string, minimumsOverride?: AuditorMinimumVersions): ProjectDependenciesReport;
+export declare function evaluateProjectDependencies(projectRoot?: string, minimumsOverride?: AuditorMinimumVersions, exemptSupersededPackages?: readonly string[]): ProjectDependenciesReport;
 export {};

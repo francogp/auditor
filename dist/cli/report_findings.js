@@ -1,9 +1,10 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import "../core/auditConfigTypes.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
 import "../core/auditConfig.js";
 import { ONE_MINUTE_MS, groupFindingsByFileMap, sortFindingsByFileAndLine } from "../core/auditContract.js";
 import { COMMON_CLI_ARGS, CONSOLE_FORMAT_VALUES, defineCommand, getProcessCliArgs, getProcessExecutedScript, parseCittyArgs, resolveHumanModeFromArgs, runMain } from "../core/cli/cittyHarness.js";
+import { dropUnusedPermissions } from "../core/permissionGuard.js";
 import { REMEDIATION_PHASES, REMEDIATION_PHASE_IDS, isRemediationPhaseId } from "../core/remediationPhases.js";
 import { isPathContained, toPosixRelative } from "../core/safePath.js";
 import { buildNoticeBox, renderBanner, renderFindingsBreakdownTable, renderSampleFindings } from "../core/unifiedTheme.js";
@@ -983,6 +984,11 @@ const reportFindingsCommand = defineCommand({
 });
 if (isMainModule(import.meta.url)) {
 	bootstrapCliProject();
+	dropUnusedPermissions([
+		"fs.write",
+		"child",
+		"worker"
+	]);
 	runMain(reportFindingsCommand).catch((err) => {
 		console.error(err);
 		process.exit(1);

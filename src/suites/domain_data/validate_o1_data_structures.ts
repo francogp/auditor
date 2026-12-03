@@ -9,8 +9,6 @@
  *   1. o1-catalog-lookup: Linear scan (.find, .filter, .some, .findLast) on static catalogs
  *   2. o1-linear-membership: Array constant .includes() instead of ReadonlySet.has().
  *   3. o1-object-scan: Object.keys() / Object.values() linear search instead of key index.
- *   4. o1-json-clone: JSON.parse(JSON.stringify(...)) anti-pattern instead of structuredClone or factory.
- *   5. o1-redundant-spread-return: Redundant 'return [...arr]' instead of directly returning 'readonly T[]'.
  */
 
 import { enableCompileCache } from 'node:module';
@@ -64,22 +62,13 @@ export const P_STATIC_ARRAY_INCLUDES =
   /(?:\(\s*)?\b([A-Z][A-Z0-9_]+_(?:IDS|LIST|TYPES|CATEGORIES|NAMES|KINDS|ORDER))(?:\s+as\s+[^)\s]+(?:\s+[^)\s]+)*)?(?:\s*\))?\.(?:includes|indexOf)\s*\(/g;
 export const P_OBJECT_SCAN_LOOKUP =
   /\bObject\.(?:keys|values|entries)\s*\([^)]+\)\.(?:find|findLast)\s*\(/g;
-export const P_JSON_CLONE = /\bJSON\.parse\s*\(\s*JSON\.stringify\s*\(/g;
-export const P_REDUNDANT_SPREAD_RETURN = /return\s*\[\s*\.\.\.([\w$.]+(?:\([^)]*\))?)\s*\]\s*;/g;
 
-export type O1RuleId =
-  | 'o1-catalog-lookup'
-  | 'o1-linear-membership'
-  | 'o1-object-scan'
-  | 'o1-json-clone'
-  | 'o1-redundant-spread-return';
+export type O1RuleId = 'o1-catalog-lookup' | 'o1-linear-membership' | 'o1-object-scan';
 
 export const O1_RULES: readonly O1RuleId[] = [
   'o1-catalog-lookup',
   'o1-linear-membership',
-  'o1-object-scan',
-  'o1-json-clone',
-  'o1-redundant-spread-return'
+  'o1-object-scan'
 ] as const;
 
 export interface O1Issue {
@@ -152,33 +141,6 @@ function checkLinePatterns(params: {
       isWarning: false
     });
   }
-
-  P_JSON_CLONE.lastIndex = 0;
-  if (P_JSON_CLONE.test(lineText)) {
-    issues.push({
-      ruleId: 'o1-json-clone',
-      message:
-        "Forbidden 'JSON" +
-        '.parse(JSON' +
-        ".stringify(...))' deep clone Anti-pattern. Use native 'structuredClone(obj)' or 'cloneReactive(obj)'",
-      line: lineNumber,
-      context: trimmed,
-      isWarning: false
-    });
-  }
-
-  P_REDUNDANT_SPREAD_RETURN.lastIndex = 0;
-  const spreadMatch = P_REDUNDANT_SPREAD_RETURN.exec(lineText);
-  if (spreadMatch && spreadMatch[1]) {
-    const target = spreadMatch[1].trim();
-    issues.push({
-      ruleId: 'o1-redundant-spread-return',
-      message: `Redundant array spread 'return [...${target}]'. Return the collection directly typed as 'readonly T[]' to prevent unnecessary heap allocations and GC churn.`,
-      line: lineNumber,
-      context: trimmed,
-      isWarning: false
-    });
-  }
 }
 
 function forEachUncommentedLine(
@@ -224,8 +186,6 @@ function scanAstForO1Issues(
 
     checkLinearMembership(node, ast, doc, issues);
     checkObjectScan(node, ast, doc, issues);
-    checkJsonClone(node, ast, doc, issues);
-    checkRedundantSpreadReturn(node, ast, doc, issues);
 
     ts.forEachChild(node, visit);
   };
@@ -298,68 +258,6 @@ function checkObjectScan(
   });
 }
 
-function checkJsonClone(
-  node: ts.Node,
-  ast: ts.SourceFile,
-  doc: AuditedDocument,
-  issues: O1Issue[]
-): void {
-  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return;
-  if (node.expression.expression.getText(ast) !== 'JSON' || node.expression.name.text !== 'parse')
-    return;
-  if (node.arguments.length === 0) return;
-
-  let arg0 = node.arguments[0]!;
-  while (ts.isParenthesizedExpression(arg0) || ts.isAsExpression(arg0)) {
-    arg0 = arg0.expression;
-  }
-  if (!ts.isCallExpression(arg0) || !ts.isPropertyAccessExpression(arg0.expression)) return;
-  if (
-    arg0.expression.expression.getText(ast) !== 'JSON' ||
-    arg0.expression.name.text !== 'stringify'
-  )
-    return;
-
-  const { line } = doc.getNodeLineAndColumn(node, ast);
-  issues.push({
-    ruleId: 'o1-json-clone',
-    message:
-      "Forbidden 'JSON.parse(JSON.stringify(...))' deep clone Anti-pattern. Use native 'structuredClone(obj)' or 'cloneReactive(obj)'",
-    line,
-    context: node.getText(ast).slice(0, 100).replace(/\n/g, '↵'),
-    isWarning: false
-  });
-}
-
-function checkRedundantSpreadReturn(
-  node: ts.Node,
-  ast: ts.SourceFile,
-  doc: AuditedDocument,
-  issues: O1Issue[]
-): void {
-  if (
-    !ts.isReturnStatement(node) ||
-    !node.expression ||
-    !ts.isArrayLiteralExpression(node.expression)
-  )
-    return;
-  if (node.expression.elements.length !== 1) return;
-
-  const el = node.expression.elements[0];
-  if (!el || !ts.isSpreadElement(el)) return;
-
-  const spreadTarget = el.expression.getText(ast);
-
-  const { line } = doc.getNodeLineAndColumn(node, ast);
-  issues.push({
-    ruleId: 'o1-redundant-spread-return',
-    message: `Redundant array spread 'return [...${spreadTarget}]'. Return the collection directly typed as 'readonly T[]' to prevent unnecessary heap allocations and GC churn.`,
-    line,
-    context: node.getText(ast).slice(0, 100).replace(/\n/g, '↵'),
-    isWarning: false
-  });
-}
-
 export function scanFileForO1Issues(
   filePath: string,
   content: string,
@@ -421,9 +319,7 @@ export class O1DataStructuresAuditor extends FileScanAuditor<O1RuleId> {
       ruleDescriptions: {
         'o1-catalog-lookup': 'Linear catalog lookup',
         'o1-linear-membership': 'Linear .includes() search in array',
-        'o1-object-scan': 'Linear scan in Object.keys/values',
-        'o1-json-clone': 'Cloning via JSON.parse(JSON.stringify)',
-        'o1-redundant-spread-return': 'Redundant return with object spread'
+        'o1-object-scan': 'Linear scan in Object.keys/values'
       },
       ruleRemediations: {
         'o1-catalog-lookup':
@@ -451,20 +347,7 @@ export class O1DataStructuresAuditor extends FileScanAuditor<O1RuleId> {
           '3. Canonical Solution: Check existence directly on the object with the "in" operator or via direct O(1) index access.\n' +
           '4. Example:\n' +
           '   ❌ Incorrect: if (Object.keys(registry).includes(targetKey)) { ... }\n' +
-          '   ✅ Correct:   if (targetKey in registry) { ... } // or registry[targetKey] !== undefined',
-        'o1-json-clone':
-          '📖 REMEDIATION GUIDE: o1-json-clone\n' +
-          '1. Root Cause: Use of JSON.parse(JSON.stringify(data)) anti-pattern to clone in-memory data structures. Computationally expensive, loses special types (Date, Map, Set, BigInt, RegExp, functions), and pressures the Garbage Collector.\n' +
-          '2. Diagnosis: Look for JSON.parse(JSON.stringify(...)) in the file.\n' +
-          '3. Canonical Solution: Use the native standard platform function structuredClone(data), or shallow clone with spread { ...obj } if only copying first-level properties.\n' +
-          '4. Example:\n' +
-          '   ❌ Incorrect: const copy = JSON.parse(JSON.stringify(gameState));\n' +
-          '   ✅ Correct:   const copy = structuredClone(gameState);',
-        'o1-redundant-spread-return':
-          '📖 REMEDIATION GUIDE: o1-redundant-spread-return\n' +
-          '1. Root Cause: A pure function ends with "return [...arr];" unnecessarily duplicating the array on the heap when the caller does not mutate the result.\n' +
-          '2. Diagnosis: Look for return [...array] in read-only functions.\n' +
-          '3. Canonical Solution: Type the return signature as "readonly T[]" and return the direct array reference (return arr;), eliminating memory allocation.'
+          '   ✅ Correct:   if (targetKey in registry) { ... } // or registry[targetKey] !== undefined'
       },
       roots: targetRoots,
       allowedExtensions: new Set(['.ts', '.vue']),

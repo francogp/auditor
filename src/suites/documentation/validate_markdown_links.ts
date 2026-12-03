@@ -618,6 +618,9 @@ export class MarkdownLinkAuditor extends BaseAuditor<MarkdownLinkRuleId> {
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Documentation disabled in config')) {
+      return;
+    }
     const mdFiles = this.context.collectFiles(this.scanRoots, new Set(['.md']));
     if (mdFiles.length === 0) {
       for (const r of MARKDOWN_LINK_RULES) {

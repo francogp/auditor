@@ -241,4 +241,85 @@ describe('vitePrecompressPlugin', () => {
       }
     });
   });
+
+  describe('Real Vite+ Build E2E Canary', () => {
+    it('CANARY: executes real vp build with vitePrecompressPlugin and emits .gz, .br, and nginx config on disk', async () => {
+      const { spawnSync } = await import('node:child_process');
+      const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'vp-precompress-e2e-'));
+      try {
+        await fs.symlink(
+          path.join(process.cwd(), 'node_modules'),
+          path.join(appDir, 'node_modules'),
+          'dir'
+        );
+        await fs.writeFile(
+          path.join(appDir, 'package.json'),
+          JSON.stringify({ name: 'precompress-e2e', version: '1.0.0', type: 'module' }),
+          'utf-8'
+        );
+        await fs.mkdir(path.join(appDir, 'src'), { recursive: true });
+        await fs.writeFile(
+          path.join(appDir, 'src/main.ts'),
+          `export const message = ${JSON.stringify('precompress-payload-'.repeat(40))};\nconsole.log(message);\n`,
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(appDir, 'index.html'),
+          '<!doctype html><html><head><title>App</title></head><body><script type="module" src="/src/main.ts"></script></body></html>\n',
+          'utf-8'
+        );
+
+        const pluginDistUrl = new URL('../dist/core/vitePrecompressPlugin.js', import.meta.url)
+          .href;
+        await fs.writeFile(
+          path.join(appDir, 'vite.config.ts'),
+          [
+            "import { defineConfig } from 'vite-plus';",
+            `import { vitePrecompressPlugin } from ${JSON.stringify(pluginDistUrl)};`,
+            'export default defineConfig({',
+            "  plugins: [vitePrecompressPlugin({ threshold: 10, server: 'nginx', report: 'silent' })]",
+            '});',
+            ''
+          ].join('\n'),
+          'utf-8'
+        );
+
+        const vpBin = path.join(
+          process.cwd(),
+          'node_modules',
+          '.bin',
+          process.platform === 'win32' ? 'vp.cmd' : 'vp'
+        );
+        const buildRun = spawnSync(vpBin, ['build'], {
+          cwd: appDir,
+          encoding: 'utf-8',
+          shell: process.platform === 'win32',
+          timeout: 30000
+        });
+        expect(buildRun.status, `${buildRun.stdout}\n${buildRun.stderr}`).toBe(0);
+
+        const outDist = path.join(appDir, 'dist');
+        expect(fsSync.existsSync(path.join(outDist, 'nginx-precompressed.conf'))).toBe(true);
+
+        const walk = async (dir: string): Promise<string[]> => {
+          const entries = await fs.readdir(dir, { withFileTypes: true });
+          const results: string[] = [];
+          for (const e of entries) {
+            const full = path.join(dir, e.name);
+            if (e.isDirectory()) {
+              results.push(...(await walk(full)));
+            } else {
+              results.push(full);
+            }
+          }
+          return results;
+        };
+        const emitted = await walk(outDist);
+        expect(emitted.some((f) => f.endsWith('.gz'))).toBe(true);
+        expect(emitted.some((f) => f.endsWith('.br'))).toBe(true);
+      } finally {
+        await fs.rm(appDir, { recursive: true, force: true });
+      }
+    });
+  });
 });

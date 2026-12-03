@@ -62,8 +62,7 @@ describe('O1DataStructuresAuditor', () => {
       expect(O1_RULES).toContain('o1-catalog-lookup');
       expect(O1_RULES).toContain('o1-linear-membership');
       expect(O1_RULES).toContain('o1-object-scan');
-      expect(O1_RULES).toContain('o1-json-clone');
-      expect(O1_RULES).toContain('o1-redundant-spread-return');
+      expect(O1_RULES).toHaveLength(3);
     });
 
     it('initializes with correct id and family and fulfills BaseAuditor contract', () => {
@@ -151,30 +150,10 @@ describe('O1DataStructuresAuditor', () => {
       expect(issue).toBeDefined();
     });
 
-    it('detects JSON.parse(JSON.stringify(...)) anti-pattern (o1-json-clone)', () => {
-      const code = `
-        const copy = JSON.parse(JSON.stringify(original));
-      `;
-      const issues = scanFileForO1Issues('src/logic/cloneHelper.ts', code);
-      const issue = issues.find((i) => i.ruleId === 'o1-json-clone');
-      expect(issue).toBeDefined();
-    });
-
-    it('detects redundant array spread return (o1-redundant-spread-return)', () => {
-      const code = `
-        export function getItems() {
-          return [...allItems];
-        }
-      `;
-      const issues = scanFileForO1Issues('src/logic/items.ts', code);
-      const issue = issues.find((i) => i.ruleId === 'o1-redundant-spread-return');
-      expect(issue).toBeDefined();
-    });
-
     it('flags violations regardless of o1-ok or linear-search-ok comments (Zero-Ignore Mandate)', () => {
       const code = `
-        const copy = JSON.parse(JSON.stringify(original)); // o1-ok: Benchmarking deep clone
         const hasId = TARIFF_IDS.includes(id); // linear-search-ok: Small array of 2 elements
+        const found = Object.values(records).find(r => r.active); // o1-ok: Small map
       `;
       const issues = scanFileForO1Issues('src/logic/exempt.ts', code);
       expect(issues.length).toBeGreaterThanOrEqual(2);
@@ -231,30 +210,24 @@ describe('O1DataStructuresAuditor', () => {
       const violationSnippet = [
         'TEST_CATALOG.find(x => x.id === 1);',
         'const hasId = USER_TYPES_IDS.includes(x);',
-        'const obj = Object.entries(map).find(([k, v]) => v.ready);',
-        'const cloned = JSON.parse(JSON.stringify(orig));',
-        'return [...itemsList];'
+        'const obj = Object.entries(map).find(([k, v]) => v.ready);'
       ].join('\n');
       auditor.testScanFile('src/violations.ts', violationSnippet);
 
-      expect(auditor.collectedViolations).toHaveLength(5);
+      expect(auditor.collectedViolations).toHaveLength(3);
       expect(auditor.collectedViolations.some((v) => v.ruleId === 'o1-catalog-lookup')).toBe(true);
       expect(auditor.collectedViolations.some((v) => v.ruleId === 'o1-linear-membership')).toBe(
         true
       );
       expect(auditor.collectedViolations.some((v) => v.ruleId === 'o1-object-scan')).toBe(true);
-      expect(auditor.collectedViolations.some((v) => v.ruleId === 'o1-json-clone')).toBe(true);
-      expect(
-        auditor.collectedViolations.some((v) => v.ruleId === 'o1-redundant-spread-return')
-      ).toBe(true);
     });
 
     it('detects violations and fails with status failed and severity error', async () => {
       const auditor = new TestableO1DataStructuresAuditor();
       const code = `
-        const copy = JSON.parse(JSON.stringify(original));
+        const hasId = USER_TYPES_IDS.includes(id);
       `;
-      auditor.testScanFile('src/logic/cloneHelper.ts', code);
+      auditor.testScanFile('src/logic/membershipHelper.ts', code);
       const result = await auditor.finishAudit();
       expect(result.status).toBe('failed');
       expect(result.summary.errors).toBeGreaterThan(0);
@@ -308,39 +281,26 @@ describe('O1DataStructuresAuditor', () => {
   });
 
   describe('3-Tier Canary Verification (AST Parity)', () => {
-    it('flags multiline JSON.parse(JSON.stringify) regardless of comment on closing line', async () => {
+    it('flags multiline Object.values().find() regardless of comment on closing line', async () => {
       const code = `
-export const copy = JSON.parse(
-  JSON.stringify(payload)
-); // o1-ok: Specialized JSON clone bridge
+export const active = Object.values(
+  recordsMap
+).find(r => r.active); // o1-ok: Small map
       `.trim();
 
       const issues = scanFileForO1Issues('src/logic/canaryClosing.ts', code);
       expect(issues.length).toBeGreaterThanOrEqual(1);
     });
 
-    it('flags multiline return [...items] regardless of comment on preceding line', async () => {
+    it('flags multiline .includes() on _IDS array regardless of comment on preceding line', async () => {
       const code = `
-// o1-ok: Defensive array cloning
-return [
-  ...items
-];
+// o1-ok: Small enum list
+const ok = TARIFF_IDS
+  .includes(id);
       `.trim();
 
       const issues = scanFileForO1Issues('src/logic/canaryPreceding.ts', code);
       expect(issues.length).toBeGreaterThanOrEqual(1);
-    });
-
-    it('Active Canary: flags multiline return [...items] when no escape hatch is present', async () => {
-      const code = `
-return [
-  ...items
-];
-      `.trim();
-
-      const issues = scanFileForO1Issues('src/logic/canaryActive.ts', code);
-      expect(issues).toHaveLength(1);
-      expect(issues[0]?.ruleId).toBe('o1-redundant-spread-return');
     });
   });
 

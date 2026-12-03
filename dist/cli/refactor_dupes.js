@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { REFACTOR_POSITIONAL_CLI_ARGS, REFACTOR_SUBCOMMANDS } from "../core/refactor/refactorCliHarness.js";
 import { renderBanner, renderBoxTable } from "../core/unifiedTheme.js";

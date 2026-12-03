@@ -84,6 +84,7 @@ var DoxIntegrityAuditor = class extends BaseAuditor {
 		this.rootDir = projectRoot;
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("DOX integrity disabled in config")) return;
 		await loadAuditConfig(this.rootDir);
 		const agentsFiles = this.context.collectFiles(["."], /* @__PURE__ */ new Set([".md"]));
 		for (const f of agentsFiles) if (path.basename(f) === "AGENTS.md") this.recordScanned(f);

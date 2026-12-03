@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 /**
  * src/cli/report_findings.ts
  */
@@ -32,6 +32,7 @@ import {
   type CittyArgsDef,
   type ParsedArgs
 } from '../core/cli/cittyHarness.ts';
+import { dropUnusedPermissions } from '../core/permissionGuard.ts';
 import { REMEDIATION_PHASE_IDS, REMEDIATION_PHASES } from '../core/remediationPhases.ts';
 import { toPosixRelative, isPathContained } from '../core/safePath.ts';
 import {
@@ -1499,6 +1500,7 @@ export const reportFindingsCommand = defineCommand({
 
 if (isMainModule(import.meta.url)) {
   bootstrapCliProject();
+  dropUnusedPermissions(['fs.write', 'child', 'worker']);
   runMain(reportFindingsCommand).catch((err: unknown) => {
     console.error(err);
     process.exit(1);

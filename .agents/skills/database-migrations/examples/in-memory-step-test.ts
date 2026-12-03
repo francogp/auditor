@@ -5,13 +5,13 @@
  * and asserts post-migration semantic and structural integrity.
  *
  * Run directly with:
- *   node --experimental-strip-types .agents/skills/database-migrations/examples/in-memory-step-test.ts
+ *   node .agents/skills/database-migrations/examples/in-memory-step-test.ts
  */
 
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import process from 'node:process';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 const HERMETIC_APPLIED_AT_ISO = '2026-08-15T18:00:00Z';
 
@@ -86,7 +86,7 @@ function runInMemoryMigrationTest(): void {
   );
 
   // Create isolated in-memory DB (sub-millisecond boot)
-  const db = new DatabaseSync(':memory:');
+  const db = new Database(':memory:');
   db.exec('PRAGMA foreign_keys = OFF;');
 
   try {

@@ -1562,6 +1562,7 @@ var ValidateVitePlusConfigAuditor = class extends BaseAuditor {
 		});
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Vite+ config validation disabled in config")) return;
 		if (this.isFixActive()) repairVitePlusProject(this.projectRoot);
 		const resolvedPath = path.resolve(this.projectRoot, "vite.config.ts");
 		const exists = fs.existsSync(resolvedPath);

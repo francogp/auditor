@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 /**
  * src/cli/report_dependencies.ts
  *
@@ -14,10 +14,12 @@ import { enableCompileCache } from 'node:module';
 import path from 'node:path';
 import { styleText } from 'node:util';
 
+import { loadAuditConfig } from '../core/auditConfig.ts';
 import {
   evaluateProjectDependencies,
   type ProjectDependenciesReport,
-  type DependencyEvaluation
+  type DependencyEvaluation,
+  type SupersededDependencyEvaluation
 } from '../core/auditorMinimums.ts';
 import {
   COMMON_CLI_ARGS,
@@ -26,6 +28,7 @@ import {
   resolveHumanModeFromArgs,
   type CittyArgsDef
 } from '../core/cli/cittyHarness.ts';
+import { dropUnusedPermissions } from '../core/permissionGuard.ts';
 import {
   renderBanner,
   renderBoxTable,
@@ -43,6 +46,7 @@ export interface DependencyReportCliOptions {
   readonly all: boolean;
   readonly noFail: boolean;
   readonly human?: boolean;
+  readonly exemptSupersededPackages?: readonly string[];
 }
 
 const DEPENDENCIES_CLI_ARGS = {
@@ -67,6 +71,21 @@ export function parseCliArgs(
     noFail: Boolean(parsed['no-fail']),
     human: resolveHumanModeFromArgs(parsed)
   };
+}
+
+function printSupersededNotice(superseded: readonly SupersededDependencyEvaluation[]): void {
+  if (superseded.length === 0) return;
+  const supLines = superseded.map(
+    (s) =>
+      `  • ${styleText('red', s.name)} (${s.declaredRange}) -> ${styleText('cyan', s.builtinModule)} (${s.builtinApi}, Node ${s.sinceNode}+)`
+  );
+  console.log(
+    buildNoticeBox({
+      title: 'PACKAGES SUPERSEDED BY NODE.JS BUILT-INS',
+      lines: supLines,
+      borderColor: 'red'
+    }) + '\n'
+  );
 }
 
 function formatStatusCell(item: DependencyEvaluation): string {
@@ -107,7 +126,7 @@ function renderDependenciesCompact(
   options: DependencyReportCliOptions
 ): void {
   console.log(
-    `[Dependencies] Governed: ${report.totalGoverned} | Declared: ${report.declaredCount} | Satisfied: ${report.satisfiedCount} | Outdated: ${report.outdatedCount}`
+    `[Dependencies] Governed: ${report.totalGoverned} | Declared: ${report.declaredCount} | Satisfied: ${report.satisfiedCount} | Outdated: ${report.outdatedCount} | Superseded: ${report.superseded.length}`
   );
   if (report.outdatedCount > 0) {
     for (const item of itemsToDisplay.filter(
@@ -126,6 +145,14 @@ function renderDependenciesCompact(
   } else {
     console.log('[OK] All declared dependencies meet minimum required versions.');
   }
+  if (report.superseded.length > 0) {
+    for (const sup of report.superseded) {
+      console.log(
+        `• [Superseded] ${sup.name} (${sup.declaredRange}): use ${sup.builtinModule} (${sup.builtinApi}, Node.js ${sup.sinceNode}+)`
+      );
+    }
+  }
+
   if (!options.all && report.undeclaredCount > 0) {
     console.log(
       `[Notice] ${report.undeclaredCount} governed libraries are not declared by this host (pass "--all" to view).`
@@ -142,7 +169,11 @@ export function runDependenciesReport(
     noFail: false
   }
 ): ProjectDependenciesReport {
-  const report = evaluateProjectDependencies(projectRoot);
+  const report = evaluateProjectDependencies(
+    projectRoot,
+    undefined,
+    options.exemptSupersededPackages
+  );
 
   if (options.json) {
     console.log(JSON.stringify(report, null, 2));
@@ -259,6 +290,8 @@ export function runDependenciesReport(
     );
   }
 
+  printSupersededNotice(report.superseded);
+
   if (!options.all && report.undeclaredCount > 0) {
     console.log(
       styleText(
@@ -273,10 +306,20 @@ export function runDependenciesReport(
 
 if (isMainModule(import.meta.url)) {
   const bootstrap = bootstrapCliProject();
-  const options = parseCliArgs();
+  const config = await loadAuditConfig(bootstrap.projectRoot);
+  dropUnusedPermissions(['fs.write', 'child', 'worker']);
+  const options: DependencyReportCliOptions = {
+    ...parseCliArgs(),
+    exemptSupersededPackages: config.environment?.exemptSupersededPackages
+  };
   const report = runDependenciesReport(bootstrap.projectRoot, options);
 
-  if (report.outdatedCount > 0 && !options.noFail && !options.commandsOnly && !options.json) {
+  if (
+    (report.outdatedCount > 0 || report.superseded.length > 0) &&
+    !options.noFail &&
+    !options.commandsOnly &&
+    !options.json
+  ) {
     process.exitCode = 1;
   }
 }

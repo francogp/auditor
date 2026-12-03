@@ -1962,6 +1962,10 @@ export class ValidateVitePlusConfigAuditor extends BaseAuditor<VitePlusConfigRul
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Vite+ config validation disabled in config')) {
+      return;
+    }
+
     if (this.isFixActive()) {
       repairVitePlusProject(this.projectRoot);
     }

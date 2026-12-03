@@ -353,6 +353,12 @@ export class ValidateMermaidSyntaxAuditor extends FileScanAuditor<MermaidSyntaxR
       }
     }
   }
+  public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Documentation disabled in config')) {
+      return;
+    }
+    await super.runAudit();
+  }
 }
 
 // ─── CLI Entrypoint ─────────────────────────────────────────────────────────

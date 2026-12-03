@@ -15,6 +15,7 @@ export interface ExtractedAuditorMetadata {
   readonly defaultConfig?: Readonly<Record<string, unknown>>;
   readonly criticalConfig?: AuditorCriticalConfig;
   readonly usesThirdPartyTool?: boolean;
+  readonly requiredPermissions?: readonly string[];
 }
 export declare function extractStaticMetadataFromFile(fullPath: string): ExtractedAuditorMetadata;
 export declare function clearMetadataCache(): void;

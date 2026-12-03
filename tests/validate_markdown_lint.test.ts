@@ -247,4 +247,81 @@ describe('MarkdownLintAuditor', () => {
       ).not.toThrow();
     });
   });
+
+  describe('Real markdownlint Binary Canaries', () => {
+    it('CANARY: executes real markdownlint binary on temp project (bad vs clean vs gated)', async () => {
+      const { vi } = await import('vite-plus/test');
+      vi.restoreAllMocks();
+      const nodeFs = await import('node:fs');
+      const os = await import('node:os');
+      const { setAuditConfig, defineAuditConfig, resetAuditConfig } =
+        await import('../src/core/auditConfig.ts');
+      const prevHome = process.env.AUDITOR_HOME_DIR;
+      process.env.AUDITOR_HOME_DIR = process.cwd();
+      const tmpDir = nodeFs.mkdtempSync(path.join(os.tmpdir(), 'mdlint-real-canary-'));
+
+      try {
+        nodeFs.writeFileSync(
+          path.join(tmpDir, '.markdownlint.json'),
+          JSON.stringify({ default: true }, null, 2),
+          'utf-8'
+        );
+        const readmePath = path.join(tmpDir, 'README.md');
+        nodeFs.writeFileSync(readmePath, '# Title\n\n### Skipped H2\n', 'utf-8');
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'mdlint-canary',
+            paths: { docRoots: ['README.md'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false },
+            documentation: { enabled: true }
+          })
+        );
+
+        const badAuditor = new MarkdownLintAuditor({ projectRoot: tmpDir });
+        const badResult = await badAuditor.audit();
+        expect(badResult.status).toBe('failed');
+        expect(badResult.findings.some((f) => f.ruleId === 'markdownlint-issue')).toBe(true);
+
+        nodeFs.writeFileSync(readmePath, '# Title\n\n## Valid H2   \n\nClean body.\n', 'utf-8');
+        const fixAuditor = new MarkdownLintAuditor({ projectRoot: tmpDir });
+        await fixAuditor.fix();
+
+        const cleanAuditor = new MarkdownLintAuditor({ projectRoot: tmpDir });
+        const cleanResult = await cleanAuditor.audit();
+        expect(cleanResult.status).toBe('passed');
+        expect(cleanResult.summary.errors).toBe(0);
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'mdlint-canary-gated',
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false },
+            documentation: { enabled: false }
+          })
+        );
+        const gatedAuditor = new MarkdownLintAuditor({ projectRoot: tmpDir });
+        const gatedResult = await gatedAuditor.audit();
+        expect(gatedResult.summary.errors).toBe(0);
+        expect(['passed', 'skipped']).toContain(gatedResult.status);
+      } finally {
+        if (prevHome !== undefined) {
+          process.env.AUDITOR_HOME_DIR = prevHome;
+        } else {
+          delete process.env.AUDITOR_HOME_DIR;
+        }
+        resetAuditConfig();
+        nodeFs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+  });
 });

@@ -149,6 +149,9 @@ export class ValidateGitConfigAuditor extends BaseAuditor<GitConfigRuleId> {
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Git safety config disabled in config')) {
+      return;
+    }
     if (isProductionEnvironment()) {
       this.markSkipped('Git config skipped in production environment (AUDITOR_ENV=production)');
       return;

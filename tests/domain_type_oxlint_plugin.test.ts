@@ -582,8 +582,10 @@ describe('domainTypeOxlintPlugin (3-Tier Canary Test Matrix)', () => {
   describe('no-async-in-computed Canaries', () => {
     const rule = domainTypeOxlintPlugin.rules['no-async-in-computed'];
 
-    it('Active Canary: flags computed(async () => ...)', () => {
-      const { reports, context } = createMockContext();
+    it('Active Canary: flags computed(async () => ...) in .ts composables', () => {
+      const { reports, context } = createMockContext({
+        filename: 'src/composables/useData.ts'
+      });
       const visitor = rule.create(context);
       visitor.CallExpression?.({
         type: 'CallExpression',
@@ -599,8 +601,9 @@ describe('domainTypeOxlintPlugin (3-Tier Canary Test Matrix)', () => {
       expect(reports[0]!.message).toContain('Async callback in computed() is prohibited');
     });
 
-    it('Zero-Ignore Mandate: flags async computed regardless of // reactivity-ok: comment', () => {
+    it('Zero-Ignore Mandate: flags async computed in .ts regardless of // reactivity-ok: comment', () => {
       const { reports, context } = createMockContext({
+        filename: 'src/stores/useAppStore.ts',
         text: 'const val = computed(async () => ...); // reactivity-ok: experimental promise computed'
       });
       const visitor = rule.create(context);
@@ -617,8 +620,10 @@ describe('domainTypeOxlintPlugin (3-Tier Canary Test Matrix)', () => {
       expect(reports).toHaveLength(1);
     });
 
-    it('Clean Canary: allows synchronous computed callback', () => {
-      const { reports, context } = createMockContext();
+    it('Clean Canary: allows synchronous computed callback in .ts', () => {
+      const { reports, context } = createMockContext({
+        filename: 'src/composables/useData.ts'
+      });
       const visitor = rule.create(context);
       visitor.CallExpression?.({
         type: 'CallExpression',
@@ -627,6 +632,24 @@ describe('domainTypeOxlintPlugin (3-Tier Canary Test Matrix)', () => {
           {
             type: 'ArrowFunctionExpression',
             async: false
+          }
+        ]
+      });
+      expect(reports).toHaveLength(0);
+    });
+
+    it('Zero-Duplicate Guard: skips .vue files covered natively by vue/no-async-in-computed-properties', () => {
+      const { reports, context } = createMockContext({
+        filename: 'src/components/Foo.vue'
+      });
+      const visitor = rule.create(context);
+      visitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: { type: 'Identifier', name: 'computed' },
+        arguments: [
+          {
+            type: 'ArrowFunctionExpression',
+            async: true
           }
         ]
       });
@@ -1037,6 +1060,403 @@ describe('domainTypeOxlintPlugin (3-Tier Canary Test Matrix)', () => {
       expect(shortMatch?.ruleId).toBe('@francogp/domain-type/no-scroll-mousemove-style-mutation');
       expect(shortMatch?.remediation).toContain('quickTo');
       expect(scrollIntoViewMatch?.remediation).toContain('ScrollToPlugin');
+    });
+  });
+
+  describe('Node.js 26.14+ Modernization Rules', () => {
+    it('no-unrestricted-ffi flags static, dynamic, and getBuiltinModule imports', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-unrestricted-ffi'];
+      const { reports, context } = createMockContext();
+      const visitor = rule.create(context);
+      visitor.ImportDeclaration?.({
+        type: 'ImportDeclaration',
+        source: { type: 'Literal', value: 'node:ffi' }
+      });
+      visitor.ImportExpression?.({
+        type: 'ImportExpression',
+        source: { type: 'Literal', value: 'node:ffi' }
+      });
+      visitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'process' },
+          property: { name: 'getBuiltinModule' }
+        },
+        arguments: [{ type: 'Literal', value: 'node:ffi' }]
+      });
+      expect(reports).toHaveLength(3);
+    });
+
+    it('no-insecure-temp-file flags os.tmpdir()+Date.now() in writeFileSync and allows mkstemp', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-insecure-temp-file'];
+      const { reports, context } = createMockContext();
+      const visitor = rule.create(context);
+      visitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'fs' },
+          property: { name: 'writeFileSync' }
+        },
+        arguments: [
+          {
+            type: 'TemplateLiteral',
+            expressions: [
+              {
+                type: 'CallExpression',
+                callee: {
+                  type: 'MemberExpression',
+                  object: { type: 'Identifier', name: 'os' },
+                  property: { name: 'tmpdir' }
+                }
+              },
+              {
+                type: 'CallExpression',
+                callee: {
+                  type: 'MemberExpression',
+                  object: { type: 'Identifier', name: 'Date' },
+                  property: { name: 'now' }
+                }
+              }
+            ]
+          }
+        ]
+      });
+      visitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'fs' },
+          property: { name: 'mkstempSync' }
+        },
+        arguments: [{ type: 'Literal', value: '/tmp/prefix-XXXXXX' }]
+      });
+      expect(reports).toHaveLength(1);
+    });
+
+    it('no-insecure-temp-file flags os.tmpdir() template concatenation in writeFileSync', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-insecure-temp-file'];
+      const { reports, context } = createMockContext();
+      const visitor = rule.create(context);
+      visitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'fs' },
+          property: { name: 'writeFileSync' }
+        },
+        arguments: [
+          {
+            type: 'TemplateLiteral',
+            expressions: [
+              {
+                type: 'CallExpression',
+                callee: {
+                  type: 'MemberExpression',
+                  object: { type: 'Identifier', name: 'os' },
+                  property: { name: 'tmpdir' }
+                }
+              }
+            ]
+          }
+        ]
+      });
+      expect(reports).toHaveLength(1);
+    });
+
+    it('no-insecure-temp-file allows fs.mkstempSync() bound to variable and passed to writeFileSync', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-insecure-temp-file'];
+      const { reports, context } = createMockContext();
+      const visitor = rule.create(context);
+      visitor.VariableDeclarator?.({
+        type: 'VariableDeclarator',
+        id: { type: 'Identifier', name: 'tmp' },
+        init: {
+          type: 'CallExpression',
+          callee: {
+            type: 'MemberExpression',
+            object: { type: 'Identifier', name: 'fs' },
+            property: { name: 'mkstempSync' }
+          },
+          arguments: [
+            {
+              type: 'TemplateLiteral',
+              expressions: [
+                {
+                  type: 'CallExpression',
+                  callee: {
+                    type: 'MemberExpression',
+                    object: { type: 'Identifier', name: 'os' },
+                    property: { name: 'tmpdir' }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      });
+      visitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'fs' },
+          property: { name: 'writeFileSync' }
+        },
+        arguments: [{ type: 'Identifier', name: 'tmp' }]
+      });
+      expect(reports).toHaveLength(0);
+    });
+
+    it('no-deprecated-sqlite-sync-names flags DatabaseSync/StatementSync and allows Database/Statement', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-deprecated-sqlite-sync-names'];
+      const { reports, context } = createMockContext();
+      const visitor = rule.create(context);
+      visitor.ImportDeclaration?.({
+        type: 'ImportDeclaration',
+        source: { value: 'node:sqlite' },
+        specifiers: [
+          { imported: { name: 'DatabaseSync' }, local: { name: 'DatabaseSync' } },
+          { imported: { name: 'Database' }, local: { name: 'Database' } }
+        ]
+      });
+      const awaitExpr: Record<string, unknown> = { type: 'AwaitExpression' };
+      const varDecl = {
+        type: 'VariableDeclarator',
+        id: {
+          type: 'ObjectPattern',
+          properties: [{ key: { name: 'DatabaseSync' } }]
+        }
+      };
+      awaitExpr.parent = varDecl;
+      visitor.ImportExpression?.({
+        type: 'ImportExpression',
+        source: { value: 'node:sqlite' },
+        parent: awaitExpr
+      });
+      expect(reports).toHaveLength(2);
+    });
+
+    it('no-deprecated-node-apis flags module.register()', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-deprecated-node-apis'];
+      const { reports, context } = createMockContext();
+      const visitor = rule.create(context);
+      visitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'module' },
+          property: { name: 'register' }
+        },
+        arguments: []
+      });
+      expect(reports).toHaveLength(1);
+    });
+
+    it('prefer-temporal-fs-stats flags .mtime on tracked statSync binding and ignores unrelated objects', () => {
+      const rule = domainTypeOxlintPlugin.rules['prefer-temporal-fs-stats'];
+      const { reports, context } = createMockContext();
+      const visitor = rule.create(context);
+      visitor.VariableDeclarator?.({
+        type: 'VariableDeclarator',
+        id: { type: 'Identifier', name: 'stats' },
+        init: {
+          type: 'CallExpression',
+          callee: {
+            type: 'MemberExpression',
+            object: { type: 'Identifier', name: 'fs' },
+            property: { name: 'statSync' }
+          }
+        }
+      });
+      visitor.MemberExpression?.({
+        type: 'MemberExpression',
+        object: { type: 'Identifier', name: 'stats' },
+        property: { name: 'mtime' }
+      });
+      visitor.MemberExpression?.({
+        type: 'MemberExpression',
+        object: { type: 'Identifier', name: 'unrelatedDto' },
+        property: { name: 'mtime' }
+      });
+      expect(reports).toHaveLength(1);
+    });
+
+    it('prefer-native-http-mime-validation flags try/catch new MIMEType()', () => {
+      const rule = domainTypeOxlintPlugin.rules['prefer-native-http-mime-validation'];
+      const { reports, context } = createMockContext();
+      const visitor = rule.create(context);
+      visitor.TryStatement?.({
+        type: 'TryStatement',
+        block: {
+          type: 'BlockStatement',
+          body: [
+            {
+              type: 'NewExpression',
+              callee: { type: 'Identifier', name: 'MIMEType' },
+              arguments: [{ type: 'Literal', value: 'text/html' }]
+            }
+          ]
+        },
+        handler: { type: 'CatchClause' }
+      });
+      expect(reports).toHaveLength(1);
+    });
+  });
+
+  describe('Previously Untested AST Rules Canaries', () => {
+    it('vue-template-quote-escaping flags escaped quotes inside Vue template bindings and allows clean bindings', () => {
+      const rule = domainTypeOxlintPlugin.rules['vue-template-quote-escaping'];
+      const bad = createMockContext({
+        filename: 'src/components/Card.vue',
+        text: '<template><div :title="\\"hello\\"" /></template>'
+      });
+      rule.create(bad.context).Program?.({ type: 'Program' });
+      expect(bad.reports).toHaveLength(1);
+      expect(bad.reports[0]!.message).toContain('Escaped quotes detected');
+
+      const clean = createMockContext({
+        filename: 'src/components/Card.vue',
+        text: '<template><div :title="\'hello\'" /></template>'
+      });
+      rule.create(clean.context).Program?.({ type: 'Program' });
+      expect(clean.reports).toHaveLength(0);
+    });
+
+    it('no-unvalidated-redirect flags res.redirect(req.query) and allows validated static paths', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-unvalidated-redirect'];
+      const bad = createMockContext();
+      rule.create(bad.context).CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'res' },
+          property: { name: 'redirect' }
+        },
+        arguments: [
+          {
+            type: 'MemberExpression',
+            object: { type: 'Identifier', name: 'req' },
+            property: { name: 'query' }
+          }
+        ]
+      });
+      expect(bad.reports).toHaveLength(1);
+      expect(bad.reports[0]!.message).toContain('Unvalidated open redirect');
+
+      const clean = createMockContext();
+      rule.create(clean.context).CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'res' },
+          property: { name: 'redirect' }
+        },
+        arguments: [{ type: 'Literal', value: '/dashboard' }]
+      });
+      expect(clean.reports).toHaveLength(0);
+    });
+
+    it('require-paginated-queries flags unbounded .from().select() and allows .limit()', () => {
+      const rule = domainTypeOxlintPlugin.rules['require-paginated-queries'];
+      const bad = createMockContext({
+        text: "const rows = await supabase.from('users').select('*');"
+      });
+      rule.create(bad.context).CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'supabase' },
+          property: { name: 'from' }
+        },
+        parent: {
+          type: 'MemberExpression',
+          property: { name: 'select' }
+        }
+      });
+      expect(bad.reports).toHaveLength(1);
+      expect(bad.reports[0]!.message).toContain('without pagination or limit');
+
+      const clean = createMockContext({
+        text: "const rows = await supabase.from('users').select('*').limit(50);"
+      });
+      rule.create(clean.context).CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'supabase' },
+          property: { name: 'from' }
+        },
+        parent: {
+          type: 'MemberExpression',
+          property: { name: 'select' }
+        }
+      });
+      expect(clean.reports).toHaveLength(0);
+    });
+
+    it('no-gsap-banned-ui-timers flags setTimeout in GSAP files and allows non-GSAP timers', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-gsap-banned-ui-timers'];
+      const bad = createMockContext({
+        text: "import gsap from 'gsap';\nsetTimeout(() => gsap.to('.box', { x: 10 }), 100);"
+      });
+      rule.create(bad.context).CallExpression?.({
+        type: 'CallExpression',
+        callee: { type: 'Identifier', name: 'setTimeout' },
+        arguments: []
+      });
+      expect(bad.reports).toHaveLength(1);
+      expect(bad.reports[0]!.message).toContain('Banned UI timer (setTimeout)');
+
+      const clean = createMockContext({
+        text: 'setTimeout(() => console.log("ok"), 100);'
+      });
+      rule.create(clean.context).CallExpression?.({
+        type: 'CallExpression',
+        callee: { type: 'Identifier', name: 'setTimeout' },
+        arguments: []
+      });
+      expect(clean.reports).toHaveLength(0);
+    });
+
+    it('no-homebrew-file-walker flags fs.readdirSync(..., { recursive: true }) and allows shallow readdirSync', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-homebrew-file-walker'];
+      const bad = createMockContext();
+      rule.create(bad.context).CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'fs' },
+          property: { name: 'readdirSync' }
+        },
+        arguments: [
+          { type: 'Literal', value: 'src' },
+          {
+            type: 'ObjectExpression',
+            properties: [
+              {
+                type: 'Property',
+                key: { type: 'Identifier', name: 'recursive' },
+                value: { type: 'Literal', value: true }
+              }
+            ]
+          }
+        ]
+      });
+      expect(bad.reports).toHaveLength(1);
+      expect(bad.reports[0]!.message).toContain('Homebrew recursive fs.readdirSync');
+
+      const clean = createMockContext();
+      rule.create(clean.context).CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'fs' },
+          property: { name: 'readdirSync' }
+        },
+        arguments: [{ type: 'Literal', value: 'src' }]
+      });
+      expect(clean.reports).toHaveLength(0);
     });
   });
 });

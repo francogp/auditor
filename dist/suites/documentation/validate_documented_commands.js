@@ -139,6 +139,7 @@ var ValidateDocumentedCommandsAuditor = class extends BaseAuditor {
 		this.gitIgnoreMatcher = new GitIgnoreMatcher(root);
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Documentation disabled in config")) return;
 		const { scripts, declaredBins, installedBins } = loadPackageScriptsAndBins(this.rootDir);
 		const mdFiles = this.context.collectFiles(["."], /* @__PURE__ */ new Set([".md"]));
 		if (mdFiles.length === 0) {

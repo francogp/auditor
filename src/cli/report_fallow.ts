@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import { execSync, spawnSync } from 'node:child_process';
 /**
  * src/cli/report_fallow.ts
@@ -1647,7 +1647,7 @@ function executeComplexityReport(jsonOutput: boolean): void {
     : path.resolve(process.cwd(), 'src/cli');
   const compScript = path.resolve(currentDir, 'report_complexity.ts');
   execSync(
-    `node --permission --experimental-strip-types --allow-fs-read=* --allow-child-process "${compScript}" ${jsonOutput ? 'json' : ''}`,
+    `node --permission --allow-fs-read=* --allow-child-process "${compScript}" ${jsonOutput ? 'json' : ''}`,
     { stdio: 'inherit' }
   );
 }

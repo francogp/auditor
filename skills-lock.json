@@ -42,6 +42,13 @@
       "source": "vuejs-ai/skills",
       "sourceType": "github"
     },
+    "deep-research": {
+      "commit": "6a5e364114af46a31afd64f833a41e3d83271da6",
+      "computedHash": "abead82a09a66d1cf6c15dd7a3b522307a7c6c9681510330a981522d8ed9fac1",
+      "skillPath": "skills/deep-research/SKILL.md",
+      "source": "google-gemini/demolab",
+      "sourceType": "github"
+    },
     "design-motion-principles": {
       "commit": "4a9ca879f24a361f4dca4174fe2da0f67b5ddee3",
       "computedHash": "afbcdb7fd0afa5cd5aaa43e4766e7326067f2ee45901e35aef912243259d0735",

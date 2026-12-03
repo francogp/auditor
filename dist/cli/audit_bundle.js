@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import { assertAuditConfigComplete } from "../core/auditConfigValidators.js";
 import "../core/auditConfig.js";
 import { normalizePosixPath } from "../core/reportUtils.js";

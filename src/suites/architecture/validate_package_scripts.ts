@@ -123,6 +123,7 @@ export async function fixObsoleteScripts(
     if (auditor.verifyLintScript(pkg.scripts ?? {}, true)) modified = true;
     if (auditor.verifyVitePlusScripts(pkg.scripts ?? {}, pkg, true)) modified = true;
     if (auditor.pruneObsoleteAuditorScripts(pkg.scripts ?? {}, true)) modified = true;
+    if (auditor.stripRedundantNodeFlags(pkg.scripts ?? {}, true)) modified = true;
     if (auditor.verifyCiWorkflows(true)) modified = true;
     return modified;
   });
@@ -272,6 +273,7 @@ export class ValidatePackageScriptsAuditor extends BaseAuditor<PackageScriptsRul
         if (this.verifyTypeCheckScript(pkg!.scripts)) modified = true;
         if (this.verifyVitePlusScripts(pkg!.scripts, pkg!)) modified = true;
         if (this.pruneObsoleteAuditorScripts(pkg!.scripts)) modified = true;
+        if (this.stripRedundantNodeFlags(pkg!.scripts)) modified = true;
       }
       this.verifyCiWorkflows();
     });
@@ -631,6 +633,37 @@ export class ValidatePackageScriptsAuditor extends BaseAuditor<PackageScriptsRul
     return modified;
   }
 
+  public stripRedundantNodeFlags(
+    scripts: Record<string, string>,
+    isFix = this.isFixActive()
+  ): boolean {
+    let modified = false;
+    const redundantFlagRegex = /(?:^|\s)--experimental-strip-types(?=\s|$)/g;
+    for (const [name, command] of Object.entries(scripts)) {
+      if (!/\bnode\b/.test(command) || !redundantFlagRegex.test(command)) {
+        continue;
+      }
+      redundantFlagRegex.lastIndex = 0;
+      if (isFix) {
+        scripts[name] = command
+          .replace(redundantFlagRegex, ' ')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+        modified = true;
+      } else {
+        this.addViolation({
+          ruleId: 'package-scripts-obsolete',
+          severity: 'warning',
+          file: 'package.json',
+          line: 1,
+          message: `Redundant "--experimental-strip-types" flag in script "${name}" (enabled by default in Node.js 26+). Run "auditor fix" to clean up.`,
+          context: `${name}: ${command}`
+        });
+      }
+    }
+    return modified;
+  }
+
   public verifyCiWorkflows(isFix = this.isFixActive()): boolean {
     const workflowsDir = path.resolve(this.projectRoot, '.github', 'workflows');
     if (!fs.existsSync(workflowsDir)) return false;
@@ -699,7 +732,7 @@ export class ValidatePackageScriptsAuditor extends BaseAuditor<PackageScriptsRul
     }
 
     if (command === 'auditor-build-deploy') {
-      return 'node --experimental-strip-types src/cli/build_deploy.ts';
+      return 'node src/cli/build_deploy.ts';
     }
 
     return command;

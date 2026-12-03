@@ -205,5 +205,83 @@ describe('MarkdownSyntaxAuditor', () => {
       auditor.testScanFile('docs/nonexistent_table.md', content);
       expect(auditor.collectedViolations).toHaveLength(0);
     });
+
+    it('CANARY: executes real on-disk audit() and fix() on tempDir', async () => {
+      const fs = await import('node:fs/promises');
+      const os = await import('node:os');
+      const { setAuditConfig, defineAuditConfig, resetAuditConfig } =
+        await import('../src/core/auditConfig.ts');
+      const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'md-syntax-canary-'));
+      try {
+        await fs.mkdir(path.join(tempDir, 'docs'), { recursive: true });
+        const mdFile = path.join(tempDir, 'docs/table.md');
+        await fs.writeFile(
+          mdFile,
+          [
+            '# Doc',
+            '',
+            'Text before table:',
+            '| Col A | Col B |',
+            '| ----- | ----- |',
+            '| 1 | 2 |'
+          ].join('\n'),
+          'utf-8'
+        );
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'md-syntax-canary',
+            paths: { docRoots: ['docs'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false },
+            documentation: { enabled: true }
+          }),
+          tempDir
+        );
+
+        const badAuditor = new MarkdownSyntaxAuditor({ projectRoot: tempDir, roots: ['docs'] });
+        const badResult = await badAuditor.audit();
+        expect(badResult.summary.warnings).toBeGreaterThan(0);
+        expect(
+          badResult.findings.some((f) => f.ruleId === 'markdown-table-preceding-blank-line')
+        ).toBe(true);
+
+        const fixAuditor = new MarkdownSyntaxAuditor({ projectRoot: tempDir, roots: ['docs'] });
+        await fixAuditor.fix();
+
+        const recheckAuditor = new MarkdownSyntaxAuditor({ projectRoot: tempDir, roots: ['docs'] });
+        const cleanResult = await recheckAuditor.audit();
+        expect(cleanResult.status).toBe('passed');
+        expect(cleanResult.summary.errors).toBe(0);
+        expect(cleanResult.summary.warnings).toBe(0);
+
+        resetAuditConfig();
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'md-syntax-canary-gated',
+            paths: { docRoots: ['docs'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false },
+            documentation: { enabled: false }
+          }),
+          tempDir
+        );
+        const gatedAuditor = new MarkdownSyntaxAuditor({ projectRoot: tempDir, roots: ['docs'] });
+        const gatedResult = await gatedAuditor.audit();
+        expect(gatedResult.status).toBe('skipped');
+        expect(gatedResult.summary.errors).toBe(0);
+      } finally {
+        resetAuditConfig();
+        await fs.rm(tempDir, { recursive: true, force: true });
+      }
+    });
   });
 });

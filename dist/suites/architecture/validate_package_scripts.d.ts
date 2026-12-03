@@ -36,6 +36,7 @@ export declare class ValidatePackageScriptsAuditor extends BaseAuditor<PackageSc
   }, isFix?: boolean): boolean;
   private isObsoleteAuditorScript;
   pruneObsoleteAuditorScripts(scripts: Record<string, string>, isFix?: boolean): boolean;
+  stripRedundantNodeFlags(scripts: Record<string, string>, isFix?: boolean): boolean;
   verifyCiWorkflows(isFix?: boolean): boolean;
   private buildCanonicalScriptCommand;
   private isScriptCommandOutdated;

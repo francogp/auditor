@@ -40,6 +40,7 @@ import {
   type AuditStylelintConfig,
   type AuditTypesConfig,
   type AuditEncodingConfig,
+  type AuditDoxConfig,
   type AuditRunnerConfig,
   type AuditOxlintConfig,
   type AuditOxfmtConfig,
@@ -872,6 +873,16 @@ export function buildOxfmtConfig(raw?: DeepPartial<AuditOxfmtConfig>): AuditOxfm
   );
 }
 
+export function buildDoxConfig(raw?: DeepPartial<AuditDoxConfig>): AuditDoxConfig {
+  return {
+    enabled: raw?.enabled ?? DEFAULT_AUDIT_CONFIG.dox?.enabled ?? true,
+    ignoreGlobs:
+      raw?.ignoreGlobs !== undefined
+        ? ([...raw.ignoreGlobs] as string[])
+        : [...(DEFAULT_AUDIT_CONFIG.dox?.ignoreGlobs ?? ['.agents/**'])]
+  };
+}
+
 export function buildHtmlValidateConfig(
   raw?: DeepPartial<AuditHtmlValidateConfig>
 ): AuditHtmlValidateConfig {
@@ -1483,6 +1494,7 @@ export function defineAuditConfig(
     supabaseDocker: buildSupabaseDockerConfig(config.supabaseDocker),
     types: buildTypesConfig(config.types),
     encoding: buildEncodingConfig(config.encoding),
+    dox: buildDoxConfig(config.dox),
     ...agentAndSecurity,
     ...constantsAndDoc,
     customFamilies: config.customFamilies ?? [],

@@ -15,7 +15,7 @@
  * 8. no-json-clone: Forbids `JSON.parse(JSON.stringify(...))` in favor of structuredClone.
  * 9. no-redundant-spread-return: Forbids `return [...arr]` in favor of direct return or readonly arrays.
  * 10. no-boolean-literal-annotation: Forbids `: true` or `: false` type annotations.
- * 11. no-async-in-computed: Forbids async callbacks in computed().
+ * 11. no-async-in-computed: Forbids async callbacks in computed() in non-.vue files (composables/stores; .vue is covered natively by vue/no-async-in-computed-properties).
  * 12. watch-reactive-property-getter: Forbids naked prop references in watch().
  * 13. no-destructured-reactive: Forbids destructuring reactive() without toRefs().
  * 14. no-store-destructuring-without-storetorefs: Forbids destructuring Pinia stores without storeToRefs().
@@ -87,11 +87,16 @@ export interface OxlintAstNode {
   }[];
   readonly expressions?: readonly OxlintAstNode[];
   readonly operator?: string;
-  readonly source?: { readonly value?: string };
+  readonly source?: { readonly type?: string; readonly value?: string };
   readonly superClass?: { readonly name?: string };
   readonly properties?: readonly OxlintAstNode[];
   readonly cases?: readonly OxlintAstNode[];
   readonly declaration?: OxlintAstNode;
+  readonly specifiers?: readonly OxlintAstNode[];
+  readonly imported?: OxlintAstNode;
+  readonly local?: OxlintAstNode;
+  readonly block?: OxlintAstNode;
+  readonly handler?: OxlintAstNode;
 }
 
 export type OxlintRuleListener = Record<string, (node: OxlintAstNode) => void>;
@@ -756,10 +761,14 @@ export const domainTypeOxlintPlugin = {
       meta: {
         type: 'problem',
         docs: {
-          description: 'Forbids async callbacks inside computed() in Vue 3'
+          description:
+            'Forbids async callbacks inside computed() in non-.vue files (composables/stores; .vue is covered natively by vue/no-async-in-computed-properties)'
         }
       },
       create(context: OxlintRuleContext): OxlintRuleListener {
+        if ((context.filename ?? '').toLowerCase().endsWith('.vue')) {
+          return {};
+        }
         return {
           CallExpression(node: OxlintAstNode): void {
             const callee = node.callee;
@@ -1093,7 +1102,7 @@ export const domainTypeOxlintPlugin = {
                     context.report({
                       node,
                       message:
-                        "Silent promise rejection handler '.catch(...)' suppresses errors. Log the error or rethrow."
+                        "Silent promise rejection handler '.catch(...)' suppresses errors. Log the error, rethrow, or use util.markPromiseAsHandled(promise) when intentional."
                     });
                   }
                 }
@@ -3125,6 +3134,191 @@ export const domainTypeOxlintPlugin = {
           }
         };
       }
+    },
+
+    'no-unrestricted-ffi': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Restricts unapproved node:ffi native library loading'
+        }
+      },
+      create(context: OxlintRuleContext): OxlintRuleListener {
+        const ffiMessage =
+          'Importing node:ffi exposes raw native memory and can crash the process. Remove it or add an explicit override if native FFI is strictly required.';
+        return {
+          ImportDeclaration(node: OxlintAstNode): void {
+            if (isFfiModuleLiteral(node.source)) {
+              context.report({ node, message: ffiMessage });
+            }
+          },
+          ImportExpression(node: OxlintAstNode): void {
+            if (isFfiModuleLiteral(node.source)) {
+              context.report({ node, message: ffiMessage });
+            }
+          },
+          CallExpression(node: OxlintAstNode): void {
+            if (isFfiDynamicLoadCall(node)) {
+              context.report({ node, message: ffiMessage });
+            }
+          }
+        };
+      }
+    },
+
+    'no-insecure-temp-file': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Use atomic fs.mkstemp() instead of predictable temp paths'
+        }
+      },
+      create(context: OxlintRuleContext): OxlintRuleListener {
+        const tmpVars = new Set<string>();
+        return {
+          VariableDeclarator(node: OxlintAstNode): void {
+            if (node.id?.type !== 'Identifier' || !node.id.name || !node.init) return;
+            if (containsInsecureTempPathExpr(node.init, tmpVars)) {
+              tmpVars.add(node.id.name);
+            }
+          },
+          CallExpression(node: OxlintAstNode): void {
+            if (!isTempWriteSinkCall(node)) return;
+            const targetArg = node.arguments?.[0];
+            if (targetArg && containsInsecureTempPathExpr(targetArg, tmpVars)) {
+              context.report({
+                node,
+                message:
+                  'Predictable temporary file path in filesystem sink risks TOCTOU races. Use atomic fs.mkstemp() (Node.js 26.14+) instead.'
+              });
+            }
+          }
+        };
+      }
+    },
+
+    'no-deprecated-sqlite-sync-names': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Use Database/Statement instead of deprecated *Sync aliases'
+        }
+      },
+      create(context: OxlintRuleContext): OxlintRuleListener {
+        return {
+          ImportDeclaration(node: OxlintAstNode): void {
+            reportSqliteSyncSpecifiers(node, context);
+          },
+          ExportNamedDeclaration(node: OxlintAstNode): void {
+            reportSqliteSyncSpecifiers(node, context);
+          },
+          ImportExpression(node: OxlintAstNode): void {
+            if (node.source?.value === 'node:sqlite' || node.source?.value === 'sqlite') {
+              const target =
+                node.parent?.type === 'AwaitExpression' ? node.parent.parent : node.parent;
+              if (target?.type === 'VariableDeclarator' && hasSqliteSyncDestructuring(target.id)) {
+                context.report({ node: target, message: SQLITE_SYNC_DEPRECATED_MSG });
+              }
+            }
+          },
+          TSTypeReference(node: OxlintAstNode): void {
+            if (node.typeName?.name && SQLITE_SYNC_NAMES.has(node.typeName.name)) {
+              context.report({ node, message: SQLITE_SYNC_DEPRECATED_MSG });
+            }
+          }
+        };
+      }
+    },
+
+    'no-deprecated-node-apis': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Forbids runtime-deprecated module.register() in Node.js 26+'
+        }
+      },
+      create(context: OxlintRuleContext): OxlintRuleListener {
+        return {
+          CallExpression(node: OxlintAstNode): void {
+            if (
+              node.callee?.type === 'MemberExpression' &&
+              node.callee.object?.type === 'Identifier' &&
+              node.callee.object.name === 'module' &&
+              node.callee.property?.name === 'register'
+            ) {
+              context.report({
+                node,
+                message:
+                  'module.register() is runtime-deprecated in Node.js 26+. Use --import or module.registerHooks() instead.'
+              });
+            }
+          }
+        };
+      }
+    },
+
+    'prefer-temporal-fs-stats': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Prefer Temporal.Instant fields on fs.Stats over Date fields'
+        }
+      },
+      create(context: OxlintRuleContext): OxlintRuleListener {
+        const statsVars = new Set<string>();
+        return {
+          VariableDeclarator(node: OxlintAstNode): void {
+            if (node.id?.type !== 'Identifier' || !node.id.name) return;
+            if (isFsStatsTypeAnnotation(node.id.typeAnnotation) || isFsStatCallExpr(node.init)) {
+              statsVars.add(node.id.name);
+            }
+          },
+          MemberExpression(node: OxlintAstNode): void {
+            const propName = node.property?.name;
+            if (!propName || !isFsStatDateField(propName)) return;
+            const isDirectStat = isFsStatCallExpr(node.object);
+            const isTrackedVar =
+              node.object?.type === 'Identifier' &&
+              Boolean(node.object.name && statsVars.has(node.object.name));
+            if (isDirectStat || isTrackedVar) {
+              context.report({
+                node,
+                message: `Use fs.Stats.${FS_STAT_DATE_INSTANT_MAP[propName]} (Temporal.Instant, Node.js 26.2+) instead of legacy Date field '${propName}'.`
+              });
+            }
+          }
+        };
+      }
+    },
+
+    'prefer-native-http-mime-validation': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Prefer non-throwing MIMEType.parse() over try/catch new MIMEType'
+        }
+      },
+      create(context: OxlintRuleContext): OxlintRuleListener {
+        return {
+          TryStatement(node: OxlintAstNode): void {
+            if (!node.block || !node.handler) return;
+            const found = findFirstMatchingAstNode(
+              node.block,
+              (inner) =>
+                inner.type === 'NewExpression' &&
+                inner.callee?.type === 'Identifier' &&
+                inner.callee.name === 'MIMEType'
+            );
+            if (found) {
+              context.report({
+                node: found,
+                message:
+                  'Avoid wrapping new MIMEType(...) in try/catch. Use non-throwing MIMEType.parse() (Node.js 26.8+) instead.'
+              });
+            }
+          }
+        };
+      }
     }
   }
 };
@@ -3232,6 +3426,171 @@ function findDirectStyleMutationInListenerBody(
       (node.type === 'AssignmentExpression' && isStyleMemberExpression(node.left)),
     isRequestAnimationFrameCall
   );
+}
+
+function isFfiModuleLiteral(node: OxlintAstNode | undefined): boolean {
+  return node?.type === 'Literal' && (node.value === 'node:ffi' || node.value === 'ffi');
+}
+
+function isFfiDynamicLoadCall(node: OxlintAstNode): boolean {
+  const firstArg = node.arguments?.[0];
+  if (!isFfiModuleLiteral(firstArg)) return false;
+  if (node.callee?.type === 'Identifier' && node.callee.name === 'require') return true;
+  if (
+    node.callee?.type === 'CallExpression' &&
+    node.callee.callee?.type === 'Identifier' &&
+    node.callee.callee.name === 'createRequire'
+  ) {
+    return true;
+  }
+  return (
+    node.callee?.type === 'MemberExpression' &&
+    node.callee.object?.type === 'Identifier' &&
+    node.callee.object.name === 'process' &&
+    node.callee.property?.name === 'getBuiltinModule'
+  );
+}
+
+const TEMP_WRITE_SINKS = new Set([
+  'writeFile',
+  'writeFileSync',
+  'appendFile',
+  'appendFileSync',
+  'open',
+  'openSync',
+  'createWriteStream'
+]);
+
+const SQLITE_SYNC_NAMES = new Set(['DatabaseSync', 'StatementSync']);
+const SQLITE_SYNC_DEPRECATED_MSG =
+  'DatabaseSync and StatementSync are doc-deprecated in Node.js 26.11+. Import Database and Statement from node:sqlite and prefer `using` (Symbol.dispose).';
+
+function getCalleeFnName(callee: OxlintAstNode | undefined): string | undefined {
+  if (!callee) return undefined;
+  if (callee.type === 'Identifier') return callee.name;
+  if (callee.type === 'MemberExpression') return callee.property?.name;
+  return undefined;
+}
+
+function isTempWriteSinkCall(node: OxlintAstNode): boolean {
+  const fnName = getCalleeFnName(node.callee);
+  return Boolean(fnName && TEMP_WRITE_SINKS.has(fnName));
+}
+
+function isOsTmpdirCall(node: OxlintAstNode): boolean {
+  if (node.type !== 'CallExpression') return false;
+  if (node.callee?.type === 'Identifier' && node.callee.name === 'tmpdir') return true;
+  return (
+    node.callee?.type === 'MemberExpression' &&
+    node.callee.object?.type === 'Identifier' &&
+    node.callee.object.name === 'os' &&
+    node.callee.property?.name === 'tmpdir'
+  );
+}
+
+function isPredictableSuffixCall(node: OxlintAstNode): boolean {
+  if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression') return false;
+  const obj = node.callee.object?.name;
+  const prop = node.callee.property?.name;
+  return (obj === 'Date' && prop === 'now') || (obj === 'Math' && prop === 'random');
+}
+
+function isStringConcatNode(node: OxlintAstNode): boolean {
+  return (
+    node.type === 'TemplateLiteral' || (node.type === 'BinaryExpression' && node.operator === '+')
+  );
+}
+
+const ATOMIC_TEMP_CREATORS = new Set(['mkstemp', 'mkstempSync', 'mkdtemp', 'mkdtempSync']);
+
+function containsInsecureTempPathExpr(
+  expr: OxlintAstNode,
+  trackedVars: ReadonlySet<string>
+): boolean {
+  if (expr.type === 'Identifier' && expr.name && trackedVars.has(expr.name)) {
+    return true;
+  }
+  const unwrapped = expr.type === 'AwaitExpression' ? expr.argument : expr;
+  if (
+    unwrapped?.type === 'CallExpression' &&
+    ATOMIC_TEMP_CREATORS.has(getCalleeFnName(unwrapped.callee) ?? '')
+  ) {
+    return false;
+  }
+  let hasTmpdir = false;
+  let hasPredictableSuffix = false;
+  let hasConcat = isStringConcatNode(expr);
+  walkAstSubtree(expr, (node) => {
+    if (isOsTmpdirCall(node)) {
+      hasTmpdir = true;
+    } else if (isPredictableSuffixCall(node)) {
+      hasPredictableSuffix = true;
+    }
+    if (isStringConcatNode(node)) {
+      hasConcat = true;
+    }
+    if (hasTmpdir && (hasPredictableSuffix || hasConcat)) return 'stop';
+    return undefined;
+  });
+  return hasTmpdir && (hasPredictableSuffix || hasConcat);
+}
+
+function reportSqliteSyncSpecifiers(node: OxlintAstNode, context: OxlintRuleContext): void {
+  if (node.source?.value !== 'node:sqlite' && node.source?.value !== 'sqlite') return;
+  for (const spec of node.specifiers ?? []) {
+    const name = spec.imported?.name ?? spec.local?.name;
+    if (name && SQLITE_SYNC_NAMES.has(name)) {
+      context.report({ node: spec, message: SQLITE_SYNC_DEPRECATED_MSG });
+    }
+  }
+}
+
+function hasSqliteSyncDestructuring(idNode: OxlintAstNode | undefined): boolean {
+  if (!idNode || idNode.type !== 'ObjectPattern') return false;
+  return (idNode.properties ?? []).some((prop) => {
+    const keyName = getNodePropKeyName(prop);
+    return Boolean(keyName && SQLITE_SYNC_NAMES.has(keyName));
+  });
+}
+
+function isFsStatsTypeAnnotation(typeAnn: OxlintAstNode | undefined): boolean {
+  const inner = typeAnn?.typeAnnotation ?? typeAnn;
+  if (!inner) return false;
+  if (inner.type === 'TSTypeReference') {
+    const name = inner.typeName?.name;
+    return name === 'Stats' || name === 'BigIntStats';
+  }
+  return false;
+}
+
+const FS_STAT_DATE_INSTANT_MAP = {
+  mtime: 'mtimeInstant',
+  ctime: 'ctimeInstant',
+  atime: 'atimeInstant',
+  birthtime: 'birthtimeInstant'
+} as const;
+
+type FsStatDateField = keyof typeof FS_STAT_DATE_INSTANT_MAP;
+
+function isFsStatDateField(prop: string): prop is FsStatDateField {
+  return Object.hasOwn(FS_STAT_DATE_INSTANT_MAP, prop);
+}
+
+const FS_STAT_CALL_NAMES = new Set([
+  'stat',
+  'statSync',
+  'lstat',
+  'lstatSync',
+  'fstat',
+  'fstatSync'
+]);
+
+function isFsStatCallExpr(node: OxlintAstNode | undefined): boolean {
+  if (!node) return false;
+  const unwrapped = node.type === 'AwaitExpression' ? node.argument : node;
+  if (!unwrapped || unwrapped.type !== 'CallExpression') return false;
+  const fnName = getCalleeFnName(unwrapped.callee);
+  return Boolean(fnName && FS_STAT_CALL_NAMES.has(fnName));
 }
 
 export default domainTypeOxlintPlugin;

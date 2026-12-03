@@ -6,7 +6,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
 import { defineAuditConfig } from '../src/core/auditConfigBuilders.ts';
 import { evaluateSuiteStatus } from '../src/core/suiteGating.ts';
-import { OxfmtAuditor, OXFMT_RULES } from '../src/suites/architecture/validate_oxfmt.ts';
+import {
+  OxfmtAuditor,
+  OXFMT_RULES,
+  parseOxfmtResults
+} from '../src/suites/architecture/validate_oxfmt.ts';
 
 describe('validate_oxfmt (4 Canary Matrix)', () => {
   let tempDir: string;
@@ -104,5 +108,21 @@ describe('validate_oxfmt (4 Canary Matrix)', () => {
     expect(checkResult.summary.errors).toBe(0);
     expect(checkResult.summary.warnings).toBe(0);
     expect(checkResult.status).toBe('passed');
+  });
+
+  it('C-FMT-05: CANARY detects Windows Smart App Control native addon blocks in oxfmt output', () => {
+    const sacStderr = [
+      'Error: Cannot find native binding. npm has a bug related to optional dependencies.',
+      'cause: Error: An Application Control policy has blocked this file.',
+      '\\\\?\\C:\\repo\\node_modules\\@oxfmt\\binding-win32-x64-msvc\\oxfmt.win32-x64-msvc.node'
+    ].join('\n');
+
+    const findings = parseOxfmtResults(sacStderr, tempDir);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.ruleId).toBe('oxfmt-violation');
+    expect(findings[0]?.context).toBe('windows-smart-app-control-block');
+    expect(findings[0]?.fixable).toBe(false);
+    expect(findings[0]?.message).toContain('oxfmt.win32-x64-msvc.node');
+    expect(findings[0]?.message).toContain('oxc-project/oxc/issues/27486');
   });
 });

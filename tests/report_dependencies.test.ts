@@ -200,4 +200,42 @@ describe('auditor-dependencies CLI reporter', () => {
       spy.mockRestore();
     }
   });
+
+  it('runDependenciesReport includes superseded packages in report output', async () => {
+    await writeProject({
+      dependencies: { 'lodash.debounce': '^4.0.8' }
+    });
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const report = runDependenciesReport(tempDir, {
+        json: true,
+        commandsOnly: false,
+        all: false,
+        noFail: true
+      });
+      expect(report.superseded).toHaveLength(1);
+      expect(report.superseded[0]?.name).toBe('lodash.debounce');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('runDependenciesReport honors exemptSupersededPackages option', async () => {
+    await writeProject({
+      dependencies: { 'lodash.debounce': '^4.0.8' }
+    });
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const report = runDependenciesReport(tempDir, {
+        json: true,
+        commandsOnly: false,
+        all: false,
+        noFail: true,
+        exemptSupersededPackages: ['lodash.debounce']
+      });
+      expect(report.superseded).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

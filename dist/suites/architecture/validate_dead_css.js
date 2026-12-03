@@ -183,6 +183,7 @@ var DeadCssAuditor = class extends BaseAuditor {
 		});
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Styles disabled in config")) return;
 		const config = getAuditConfig(this.projectRoot);
 		const globalUtilityClasses = getEffectiveGlobalUtilityClasses(this.projectRoot);
 		const srcRoots = config.paths.srcRoots ?? [];

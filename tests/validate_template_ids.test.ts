@@ -186,5 +186,77 @@ describe('TemplateIdAuditor', () => {
       expect(result.status).toBe('passed');
       expect(auditor.getCoverageRecorder().declaration.include).toEqual([]);
     });
+
+    it('CANARY: executes real on-disk audit() on tempDir (bad.vue vs clean.vue)', async () => {
+      const fs = await import('node:fs/promises');
+      const os = await import('node:os');
+      const path = await import('node:path');
+      const { setAuditConfig, defineAuditConfig, resetAuditConfig } =
+        await import('../src/core/auditConfig.ts');
+      const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'tpl-id-canary-'));
+      try {
+        await fs.mkdir(path.join(tempDir, 'src'), { recursive: true });
+        const vueFile = path.join(tempDir, 'src/Form.vue');
+        await fs.writeFile(
+          vueFile,
+          '<template><div><input type="text" /><div id="dup">1</div><div id="dup">2</div></div></template>\n',
+          'utf-8'
+        );
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'tpl-id-canary',
+            paths: { srcRoots: ['src'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: true },
+            agentPlugin: { enabled: false }
+          }),
+          tempDir
+        );
+
+        const badAuditor = new TemplateIdAuditor({
+          projectRoot: tempDir,
+          roots: ['src'],
+          requireInputIds: true
+        });
+        const badResult = await badAuditor.audit();
+        expect(badResult.status).toBe('failed');
+        expect(badResult.summary.errors).toBeGreaterThanOrEqual(2);
+
+        await fs.writeFile(
+          vueFile,
+          '<template><div><input id="email-input" type="text" /></div></template>\n',
+          'utf-8'
+        );
+        const cleanAuditor = new TemplateIdAuditor({
+          projectRoot: tempDir,
+          roots: ['src'],
+          requireInputIds: true
+        });
+        const cleanResult = await cleanAuditor.audit();
+        expect(cleanResult.status).toBe('passed');
+        expect(cleanResult.summary.errors).toBe(0);
+
+        await fs.writeFile(
+          vueFile,
+          '<template><div><input type="text" /></div></template>\n',
+          'utf-8'
+        );
+        const gatedAuditor = new TemplateIdAuditor({
+          projectRoot: tempDir,
+          roots: ['src'],
+          requireInputIds: false
+        });
+        const gatedResult = await gatedAuditor.audit();
+        expect(gatedResult.status).toBe('passed');
+        expect(gatedResult.summary.errors).toBe(0);
+      } finally {
+        resetAuditConfig();
+        await fs.rm(tempDir, { recursive: true, force: true });
+      }
+    });
   });
 });

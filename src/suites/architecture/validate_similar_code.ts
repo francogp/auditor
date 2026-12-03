@@ -312,7 +312,7 @@ export class ValidateSimilarCodeAuditor extends BaseAuditor<SimilarCodeRuleId> {
     super({
       ruleFixers: {},
       usesThirdPartyTool: true,
-      requiredPermissions: ['--allow-child-process'],
+      requiredPermissions: ['--allow-child-process', '--allow-fs-write=*'],
       thirdPartyToolPolicy: {
         toolName: 'Fallow',
         fallbackBehavior: 'violation',

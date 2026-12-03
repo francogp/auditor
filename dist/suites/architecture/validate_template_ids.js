@@ -195,6 +195,7 @@ var TemplateIdAuditor = class extends FileScanAuditor {
 		}
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Template ID checks disabled in config")) return;
 		await super.runAudit();
 		this.runSubAuditorSync("template-shared-static-id", () => {
 			for (const [id, occs] of this.globalIdMap.entries()) this.checkSingleIdCollisions(id, occs);

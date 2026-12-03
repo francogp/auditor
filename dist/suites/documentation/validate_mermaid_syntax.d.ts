@@ -24,4 +24,5 @@ export declare class ValidateMermaidSyntaxAuditor extends FileScanAuditor<Mermai
   private validateDiagramBlock;
   private processMermaidContentLine;
   protected scanFile(relPath: string, content: string): Promise<void>;
+  runAudit(): Promise<void>;
 }

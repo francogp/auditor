@@ -245,6 +245,10 @@ var ValidateMermaidSyntaxAuditor = class extends FileScanAuditor {
 			if (fs.existsSync(absPath)) fs.writeFileSync(absPath, lines.join("\n"), "utf-8");
 		}
 	}
+	async runAudit() {
+		if (this.isSuiteGatingDisabled("Documentation disabled in config")) return;
+		await super.runAudit();
+	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateMermaidSyntaxAuditor());
 export { MERMAID_KNOWN_DIAGRAM_TYPES, MERMAID_SYNTAX_RULES, ValidateMermaidSyntaxAuditor, validateMermaid };

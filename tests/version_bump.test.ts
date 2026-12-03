@@ -447,7 +447,7 @@ describe('Version Analyzer & SemVer Heuristics', () => {
       }
     });
 
-    it('handles analyze command in json and table modes', () => {
+    it('handles analyze command in json mode', () => {
       const logs: string[] = [];
       const logSpy = vi.spyOn(console, 'log').mockImplementation((msg?: unknown) => {
         logs.push(String(msg));
@@ -456,7 +456,18 @@ describe('Version Analyzer & SemVer Heuristics', () => {
       try {
         runBumpCli(['analyze', '--json']);
         expect(logs.some((l) => l.includes('"recommendedBump"'))).toBe(true);
+      } finally {
+        logSpy.mockRestore();
+      }
+    });
 
+    it('handles analyze command in table mode', () => {
+      const logs: string[] = [];
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((msg?: unknown) => {
+        logs.push(String(msg));
+      });
+
+      try {
         runBumpCli(['analyze', '--human']);
         expect(logs.some((l) => l.includes('HEURISTIC VERSION ANALYSIS'))).toBe(true);
       } finally {
@@ -588,7 +599,7 @@ describe('Version Analyzer & SemVer Heuristics', () => {
       expect(updated2.version).toMatch(/^3\.1\.4-build\.\d{8}-\d{6}$/);
     });
 
-    it('accepts Citty canonical JSON format and positional arguments in analyze command', () => {
+    it('accepts Citty canonical JSON positional argument in analyze command', () => {
       const logs: string[] = [];
       const logSpy = vi.spyOn(console, 'log').mockImplementation((msg?: unknown) => {
         logs.push(String(msg));
@@ -597,8 +608,18 @@ describe('Version Analyzer & SemVer Heuristics', () => {
       try {
         runBumpCli(['analyze', 'json'], tempDir);
         expect(logs.some((l) => l.includes('"recommendedBump"'))).toBe(true);
+      } finally {
+        logSpy.mockRestore();
+      }
+    });
 
-        logs.length = 0;
+    it('accepts Citty canonical format=json argument in analyze command', () => {
+      const logs: string[] = [];
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((msg?: unknown) => {
+        logs.push(String(msg));
+      });
+
+      try {
         runBumpCli(['analyze', 'format=json'], tempDir);
         expect(logs.some((l) => l.includes('"recommendedBump"'))).toBe(true);
       } finally {

@@ -604,7 +604,9 @@ export interface AuditValibotConfig extends BaseAuditSubsystemConfig {
   readonly targets?: readonly ValibotParityTarget[];
 }
 
-export type AuditEnvironmentConfig = BaseAuditSubsystemConfig;
+export interface AuditEnvironmentConfig extends BaseAuditSubsystemConfig {
+  readonly exemptSupersededPackages?: readonly string[];
+}
 
 export interface AuditAuditorHygieneConfig extends BaseAuditSubsystemConfig {
   readonly roots?: readonly string[];

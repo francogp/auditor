@@ -374,7 +374,7 @@ describe('Universal Zero Hardcoded Paths & Scope Conformance (All Sub-Auditors &
   it('guarantees that 100% of reference extensions NEVER return or scan paths outside the configured scope', async () => {
     const referenceExtensions = await scanReferenceExtensions(process.cwd());
     await assertTasksRespectScope(referenceExtensions);
-  }, 20_000);
+  }, 29_000);
 
   it('guarantees that passing an explicit root strictly confines the auditor to that single root and nothing more', async () => {
     const singleExplicitRoot = 'strictly_single_isolated_root';

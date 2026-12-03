@@ -1,7 +1,7 @@
 import { AuditorOptions, BaseAuditor } from "../../core/auditorBase.js";
 import { DependencyMaximumSpec, LockfileShape, LockfileSyncCheckResult } from "../../core/auditorMinimums.js";
 import { PackageJsonDTO } from "../../core/packageJson.js";
-export declare const DEPENDENCY_MINIMUMS_RULES: readonly ["dependency-below-minimum-range", "dependency-below-minimum-installed", "dependency-exact-version-pinned", "dependency-exceeds-maximum-range", "dependency-exceeds-maximum-installed", "dependency-conflicting-override", "dependency-lockfile-out-of-sync"];
+export declare const DEPENDENCY_MINIMUMS_RULES: readonly ["dependency-below-minimum-range", "dependency-below-minimum-installed", "dependency-exact-version-pinned", "dependency-exceeds-maximum-range", "dependency-exceeds-maximum-installed", "dependency-conflicting-override", "dependency-lockfile-out-of-sync", "dependency-superseded-by-node-builtin"];
 export type DependencyMinimumsRuleId = (typeof DEPENDENCY_MINIMUMS_RULES)[number];
 export type LockfileSyncChecker = (projectRoot: string, pkg: PackageJsonDTO, lock: LockfileShape | null) => LockfileSyncCheckResult;
 export type LockfileInstaller = (projectRoot: string) => void;

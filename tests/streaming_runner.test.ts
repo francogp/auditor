@@ -231,6 +231,29 @@ describe('streamingRunner Core Utility', () => {
       expect(parsed.cwd).toBe(process.cwd());
       expect(parsed.envRoot).toBe(process.cwd());
     });
+
+    it('marks timedOut true via native spawn timeout when child exceeds timeoutMs', async () => {
+      const task: AuditTaskDefinition = {
+        id: 'timeout_task',
+        name: 'Timeout Task',
+        command: process.execPath,
+        family: 'architecture',
+        scriptPath: '',
+        args: [],
+        timeoutMs: 100
+      };
+
+      const progressLines: string[] = [];
+      const result = await executeAuditorStreaming(
+        task,
+        ['-e', 'setTimeout(() => {}, 5000);'],
+        (line) => progressLines.push(line)
+      );
+
+      expect(result.timedOut).toBe(true);
+      expect(result.status).toBeNull();
+      expect(progressLines.some((l) => l.includes('Execution timeout exceeded'))).toBe(true);
+    });
   });
 
   describe('TaskStreamCoordinator Streaming Mode Contract', () => {

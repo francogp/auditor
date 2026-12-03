@@ -815,6 +815,10 @@ export class AgentsConfigMandateAuditor extends BaseAuditor<AgentsConfigMandateR
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Documentation disabled in config')) {
+      return;
+    }
+
     const agentsMdPath = path.resolve(this.rootDir, 'AGENTS.md');
     this.recordScanned('AGENTS.md');
 

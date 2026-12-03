@@ -362,6 +362,7 @@ var AgentsConfigMandateAuditor = class extends BaseAuditor {
 		this.chatLanguageOption = options?.chatLanguage;
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Documentation disabled in config")) return;
 		const agentsMdPath = path.resolve(this.rootDir, "AGENTS.md");
 		this.recordScanned("AGENTS.md");
 		const config = getAuditConfig(this.rootDir);

@@ -1604,6 +1604,10 @@ export class ValidateFallowConfigAuditor extends BaseAuditor<FallowConfigRuleId>
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Fallow config validation disabled in config')) {
+      return;
+    }
+
     ensureMandatoryDirectoriesExist(this.projectRoot);
     const requirement = this.configFiles[0] ?? FALLOW_CONFIG_REQUIREMENT;
     const ensured = await this.runSubAuditor('fallow-config-missing', async () => {

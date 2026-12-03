@@ -727,6 +727,9 @@ export class ValidateStylelintConfigAuditor extends BaseAuditor<StylelintConfigR
   }
 
   public override async runAudit(): Promise<void> {
+    if (this.isSuiteGatingDisabled('Stylelint disabled in config')) {
+      return;
+    }
     const config = getAuditConfig(this.projectRoot);
     if (config.stylelint?.enabled === false && config.styles?.stylelint?.enabled === false) {
       for (const r of STYLELINT_CONFIG_RULES) {

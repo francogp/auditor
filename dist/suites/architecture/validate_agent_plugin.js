@@ -159,6 +159,7 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			this.markRuleNotApplicable("skill-invalid-yaml-frontmatter", "config.agentPlugin.enabled = false");
 			this.markRuleNotApplicable("skill-invalid-asset-syntax", "config.agentPlugin.enabled = false");
 			this.markRuleNotApplicable("skill-exceeds-line-limit", "config.agentPlugin.enabled = false");
+			this.markSkipped("Disabled in audit.config.ts (agentPlugin.enabled: false)");
 			return true;
 		}
 		return false;

@@ -139,6 +139,7 @@ var TypographyLineHeightAuditor = class extends FileScanAuditor {
 		}
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Styles disabled in config")) return;
 		await super.runAudit();
 		this.context.setMetric("Line-height rules analyzed", this.totalRulesChecked);
 	}

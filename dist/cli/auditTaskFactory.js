@@ -5,6 +5,7 @@ import { GitIgnoreRegistry } from "../core/gitIgnoreRegistry.js";
 import { PackageScriptRegistry } from "../core/packageScriptRegistry.js";
 import { DEFAULT_PERMISSIONS } from "../core/permissionGuard.js";
 import { toPosixRelative } from "../core/safePath.js";
+import { SIGKILL_ESCALATION_DELAY_MS } from "../core/streamingRunner.js";
 import { extractAuditorMetadataFromFile } from "./auditorMetadata.js";
 import path from "node:path";
 // src/cli/auditTaskFactory.ts
@@ -15,15 +16,12 @@ import path from "node:path";
 * for auditor auto-discovery.
 */
 const DEFAULT_TIMEOUT_MS = 0;
+const MS_PER_SECOND = 1e3;
 function getTimeoutForTask(_filename, configRunnerTimeout) {
 	return configRunnerTimeout ?? DEFAULT_TIMEOUT_MS;
 }
-function getPermissionsForTask(filename, fullPath) {
-	const perms = [...DEFAULT_PERMISSIONS];
-	if (fullPath && fullPath.endsWith(".js")) {
-		const stripIdx = perms.indexOf("--experimental-strip-types");
-		if (stripIdx !== -1) perms.splice(stripIdx, 1);
-	}
+function getPermissionsForTask(filename, options) {
+	const perms = options === void 0 || options.isFixMode !== false || !options.requiredPermissions || options.requiredPermissions.includes("--allow-fs-write=*") ? [...DEFAULT_PERMISSIONS] : DEFAULT_PERMISSIONS.map((flag) => flag === "--allow-fs-write=*" ? "--allow-fs-write=scratch" : flag);
 	if (filename.includes("audit_project") || filename.includes("convert_assets")) perms.push("--allow-worker");
 	return perms;
 }
@@ -66,11 +64,17 @@ function shouldSkipTaskByCapabilities(capabilities, options) {
 	}
 	return false;
 }
-function buildTaskCliArguments(filename, fullPath, id, isBuiltin, options) {
+function buildTaskCliArguments({ filename, fullPath, id, isBuiltin, options, timeoutMs = DEFAULT_TIMEOUT_MS, requiredPermissions }) {
 	const relScriptPath = toPosixRelative(process.cwd(), fullPath);
 	const scriptArg = relScriptPath.startsWith("..") || path.isAbsolute(relScriptPath) ? normalizePosixPath(fullPath) : relScriptPath;
+	const taskPermissions = getPermissionsForTask(filename, {
+		isFixMode: Boolean(options.fixOnly),
+		requiredPermissions
+	});
+	const processTimeoutArgs = timeoutMs > 0 ? [`--process-timeout=${Math.ceil((timeoutMs + SIGKILL_ESCALATION_DELAY_MS) / MS_PER_SECOND) + 1}`] : [];
 	const taskArgs = [
-		...getPermissionsForTask(filename, fullPath),
+		...taskPermissions,
+		...processTimeoutArgs,
 		scriptArg,
 		"--json"
 	];
@@ -113,7 +117,16 @@ async function createAuditTaskDefinition(fullPath, filename, family, config, opt
 	const scripts = metadata.scripts;
 	if (scripts && scripts.length > 0) PackageScriptRegistry.registerMany(scripts, id);
 	if (shouldSkipTaskByCapabilities(capabilities, options)) return null;
-	const taskArgs = buildTaskCliArguments(filename, fullPath, id, isBuiltin, options);
+	const timeoutMs = getTimeoutForTask(filename, config.runner?.timeoutMs);
+	const taskArgs = buildTaskCliArguments({
+		filename,
+		fullPath,
+		id,
+		isBuiltin,
+		options,
+		timeoutMs,
+		requiredPermissions: metadata.requiredPermissions
+	});
 	const relScriptPath = toPosixRelative(process.cwd(), fullPath);
 	const effectiveScriptPath = relScriptPath.startsWith("..") || path.isAbsolute(relScriptPath) ? normalizePosixPath(fullPath) : relScriptPath;
 	const familyMeta = resolveFamilyMetadata(family, config.customFamilies);
@@ -128,7 +141,7 @@ async function createAuditTaskDefinition(fullPath, filename, family, config, opt
 		args: taskArgs,
 		cwd: options.projectRoot ?? process.env.AUDIT_PROJECT_ROOT ?? process.cwd(),
 		fast: isFast,
-		timeoutMs: getTimeoutForTask(filename, config.runner?.timeoutMs),
+		timeoutMs,
 		order: familyMeta.order,
 		requiresAst: Boolean(capabilities?.ast),
 		usesThirdPartyTool: Boolean(metadata.usesThirdPartyTool),

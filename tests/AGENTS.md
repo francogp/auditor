@@ -115,3 +115,4 @@ Architecture & Tooling Engineers.
 ## Child DOX Index
 
 - [`core/refactor/AGENTS.md`](./core/refactor/AGENTS.md): Test suites and verification contracts for the deterministic code refactoring engine.
+- [`helpers/AGENTS.md`](./helpers/AGENTS.md): Shared cross-platform test helper utilities for Vitest and real `vp lint` canaries.

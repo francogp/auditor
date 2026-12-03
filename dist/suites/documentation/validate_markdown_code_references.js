@@ -458,6 +458,7 @@ var MarkdownCodeReferencesAuditor = class extends BaseAuditor {
 		return count;
 	}
 	async runAudit() {
+		if (this.isSuiteGatingDisabled("Documentation disabled in config")) return;
 		const configAbstractPaths = getKnownValidAbstractPaths(this.rootDir);
 		const knownValidAbstractPaths = this.customAbstractPaths ? /* @__PURE__ */ new Set([...configAbstractPaths, ...this.customAbstractPaths]) : configAbstractPaths;
 		const allSkills = discoverRegisteredSkills(this.rootDir);

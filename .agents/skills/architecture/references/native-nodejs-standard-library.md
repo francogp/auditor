@@ -116,3 +116,24 @@ All native path and homebrew hygiene rules execute natively inside **`validate_o
 2. **Auditor Homebrew Hygiene Detectors (`src/analyzers/homebrew/detectors/`)**:
    - `auditor-manual-dir-walk`: Flags recursive directory walkers or custom `readdirSync` loops (`fileWalkerDetector.ts`).
    - `auditor-manual-path-normalization`: Flags custom path normalization helpers.
+
+---
+
+## 4. Modern Node.js 26.14+ LTS Standard Library Additions (`v26.1.0`–`v26.14.0`)
+
+Prefer native Node.js built-ins over external npm packages or homebrew utilities:
+
+| Capability | Native Node.js Built-in | Introduced | Replaces |
+| :--- | :--- | :--- | :--- |
+| Atomic temp files | `fs.mkstemp()` / `fsPromises.mkstemp()` | `v26.14.0` | `os.tmpdir()` + `Date.now()` / `Math.random()` |
+| Sync `fs.Stats` timestamps | `stat.mtimeInstant`, `ctimeInstant`, `atimeInstant`, `birthtimeInstant` | `v26.2.0` | Legacy `Date` fields (`mtime`, `ctime`) |
+| Sync file as `Blob` | `fs.openAsBlobSync()` | `v26.10.0` | Manual `readFileSync` + `new Blob()` |
+| SQLite in-memory/sync | `node:sqlite` (`Database`, `Statement`, `using` / `Symbol.dispose`, `undefined` → `NULL`) | `v26.8`–`26.11` | `better-sqlite3`, `sqlite3`, `DatabaseSync` |
+| Debounce & Throttle | `util.debounce()`, `util.throttle()` | `v26.10.0` | `lodash.debounce`, `lodash.throttle`, custom timers |
+| Non-throwing MIME parse | `util.MIMEType.parse()` | `v26.8.0` | `try { new MIMEType(...) }` |
+| Explicit promise handling | `util.markPromiseAsHandled(promise)` | `v26.10.0` | Silent `.catch(() => {})` |
+| HTTP header validation | `http.isValidHeaderName()`, `http.isValidHeaderValue()` | `v26.11.0` | Homebrew header regexes |
+| UUIDv7 & PKCS#12 | `crypto.randomUUIDv7()`, `crypto.parsePKCS12()` | `v26.1` / `26.10` | `uuidv7`, `pkcs12` |
+| ZIP & CRC32C | `zlib.ZipFile`, `ZipEntry`, `ZipBuffer`, `zlib.crc32c()` | `v26.8` / `26.14` | `adm-zip`, `yauzl`, `fast-crc32c`, `@node-rs/crc32` |
+| Buffer & Blob helpers | `Buffer.stringLength()`, `isLatin1()`, `blob.textStream()` | `v26.5` / `26.11` | Manual byte-length / latin1 scans |
+| Streams & Diagnostics | `stream.compose` (stable), `diagnostics_channel.TracingChannel` (stable), `process.ref`/`unref`, `perf_hooks` `Histogram` (`snapshot`, `diff`, `meanCI`) | `v26.2`–`26.11` | Custom stream composition / timing wrappers |

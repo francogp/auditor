@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-strip-types
+#!/usr/bin/env node
 import { assertAuditConfigComplete } from "../core/auditConfigValidators.js";
 import { SharedAstContext } from "../core/astContext.js";
 import { ensureProjectBootstrapped } from "../core/auditBootstrap.js";
