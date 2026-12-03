@@ -1,5 +1,8 @@
 # In-Memory Step-by-Step Fixture Testing
 
+> [!IMPORTANT]
+> **Applicability Gate (Active SQLite Engine Only)**: `node:sqlite` in-memory fixture testing applies **only** when SQLite is one of the project's active database engines (`N = 1` SQLite-only or `N > 1` multi-engine projects that include SQLite). Repositories without SQLite (such as single-engine PostgreSQL/Supabase projects) MUST NOT restrict DDL (partial indexes `WHERE ...`, `JSONB`, RLS) for SQLite compatibility and should verify migrations using [`preflight-and-ephemeral-testing.md`](./preflight-and-ephemeral-testing.md) instead.
+
 Testing migrations against production data is critical, yet running migrations against live databases during unit tests is dangerous, slow, and non-deterministic. This guide explains how to construct an ultra-fast (5–20ms), hermetic in-memory migration testing pipeline using native Node.js 26+ `node:sqlite`.
 
 ---

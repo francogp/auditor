@@ -12,7 +12,7 @@ Architecture & Tooling Engineers.
 - **Dynamic Positional Array Columns**: `validate_sql_anti_patterns.ts` detects mutations against JSON arrays dynamically using `config.persistence.positionalArrayColumns`, ensuring zero project-specific column names in core.
 - **Agnostic Storage Coordination & Hybrid Persistence Support**: Enforces coordinated persistence flows based on `config.persistence.engine` (including `'hybrid'` persistence combining SQLite and Supabase) without assuming specific host entity models or class names (`SafeStorage`), resolving migrations directories dynamically from `config.paths.migrationsDir` and engine type.
 - **Naming Conventions**: Database payloads and column mappings must follow `snake_case`.
-- **Database Migration System Standards**: Persistent suites and migration verifications adhere to canonical [database-migrations](../../../.agents/skills/database-migrations/SKILL.md) governance, prohibiting SQL error suppression and enforcing fast in-memory fixture validation and dual-engine compatibility.
+- **Database Migration System Standards**: Persistent suites and migration verifications adhere to canonical [database-migrations](../../../.agents/skills/database-migrations/SKILL.md) governance, prohibiting SQL error suppression and enforcing engine-count agnostic validation (native engine verification for single-engine `N = 1` repositories; multi-engine synchronization across all `N` engines only when `N > 1`; `node:sqlite` in-memory fixtures only when SQLite is an active engine).
 
 ## Key Files
 

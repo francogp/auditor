@@ -1,5 +1,8 @@
 # Dual-Engine Synchronization & Multi-Protocol Architecture
 
+> [!IMPORTANT]
+> **Applicability Gate (Multi-Engine `N > 1` Only)**: This guide applies **exclusively** to projects using **more than 1 database engine (`N > 1`)**, regardless of how many engines are combined. Do **NOT** apply multi-engine synchronization, companion dialect files, `DBRouter`, or `sqlTranslator` to single-engine (`N = 1`) repositories.
+
 Modern web and enterprise applications often bridge offline client persistence with distributed cloud databases. This reference details how to structure a dual-engine architecture without data desynchronization or leaky abstractions.
 
 ---

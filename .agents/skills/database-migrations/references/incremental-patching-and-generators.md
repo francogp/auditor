@@ -47,9 +47,9 @@ When migration logic depends on constants or domain definitions maintained in Ty
 Create a dedicated generator script (e.g., `scripts/database/generate_<feature>_migration.ts`):
 
 1. Import canonical TypeScript data (`Single Source of Truth`).
-2. Construct parameterized SQL statements for target dialects (e.g., PostgreSQL `ARRAY[...]` vs SQLite `IN (...)`).
+2. Construct parameterized SQL statements for the project's `N` active database engine(s) (generating multi-dialect SQL **only** when `N > 1`).
 3. Include automatic synchronization of `system_config.db_version`.
-4. Emit formatted `.sql` and companion `.sqlite.sql` files directly to `database/migrations/`.
+4. Emit formatted `.sql` files directly to `database/migrations/` (and per-dialect companion files such as `.sqlite.sql` **only** when `N > 1` engines require them).
 
 #### Example Generator Structure
 

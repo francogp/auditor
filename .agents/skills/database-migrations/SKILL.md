@@ -2,13 +2,13 @@
 name: database-migrations
 description: >-
   Comprehensive database migration systems, incremental schema evolution,
-  dual-engine synchronization (PostgreSQL + SQLite), in-memory fixture testing,
-  and fail-loud architecture. Make sure to use this skill whenever the user
-  mentions database migrations, SQL migrations, db:migrate, altering tables,
-  writing schema changes, testing migrations, verifying migrations on legacy
-  fixtures, in-memory SQLite testing, dual database persistence, system_config
-  db_version tracking, or debugging PostgreSQL/SQLite migration errors, even if
-  they do not explicitly say 'database-migrations'.
+  conditional multi-engine synchronization (ONLY when a project uses more than
+  one database engine — N > 1 engines), fixture testing, and fail-loud
+  architecture. Make sure to use this skill whenever the user mentions database
+  migrations, SQL migrations, db:migrate, altering tables, writing schema
+  changes, testing migrations, verifying migrations on legacy fixtures,
+  system_config db_version tracking, or debugging database migration errors,
+  even if they do not explicitly say 'database-migrations'.
 license: MIT
 metadata:
   author: Franco Gastón Pellegrini
@@ -22,18 +22,31 @@ Architectural framework and operational standards for building, testing, and ver
 
 ---
 
+## 🔍 Step 0: Detect Database Engine Count (`N = 1` vs `N > 1`)
+
+Before proposing or writing any migration, ALWAYS inspect `.auditor/audit.config.ts` (`config.persistence.engine`), `package.json`, and existing migrations to determine the exact set of `N` database engines the repository actually uses:
+
+- **Single-Engine (`N = 1`, e.g. PostgreSQL/Supabase-only or SQLite-only)**:
+  - Author **native migrations for that single engine ONLY**.
+  - **DO NOT** create companion dialect files (such as `.sqlite.sql`), `DBRouter`, `sqlTranslator`, or cross-engine tests, and **DO NOT** restrict SQL syntax for engines the project does not use (e.g. in PostgreSQL-only apps, use partial indexes `WHERE ...`, `JSONB`, RLS, and `pg_*` freely).
+  - Verify migrations against that engine's native harness (e.g. PostgreSQL transactional dry-runs or ephemeral Docker PostgreSQL via [`references/preflight-and-ephemeral-testing.md`](./references/preflight-and-ephemeral-testing.md), or `node:sqlite` for SQLite-only projects).
+- **Multi-Engine (`N > 1` database engines, e.g. `persistence.engine === 'hybrid'` or any multi-DB topology)**:
+  - **Multi-engine migration synchronization across all `N` active engines, per-dialect companion files, `DBRouter`, `sqlTranslator`, and cross-engine schema parity tests are REQUIRED ONLY when `N > 1`.**
+
+---
+
 ## 🎯 Progressive Disclosure Map
 
 Read ONLY the specific reference file needed for your current task:
 
-| Reference / Asset                                                                                          | Focus Area                                                                       | When to Read                            |
-| :--------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- | :-------------------------------------- |
-| [`references/incremental-patching-and-generators.md`](./references/incremental-patching-and-generators.md) | DDL vs Generator-driven migrations, 14-digit naming, manifest compilation        | Creating or generating new migrations   |
-| [`references/dual-engine-and-multi-protocol.md`](./references/dual-engine-and-multi-protocol.md)           | PostgreSQL + SQLite sync, `DBRouter`, `ProxyQuery`, `.sqlite.sql` companions     | Dual-persistence or offline/online apps |
-| [`references/common-version-tracking-table.md`](./references/common-version-tracking-table.md)             | Two-tier versioning, `system_config.db_version`, $O(1)$ startup checks           | Versioning or tracking schema state     |
-| [`references/in-memory-fixture-testing.md`](./references/in-memory-fixture-testing.md)                     | Fast (5–20ms) testing on ancient fixtures with `node:sqlite`, schema parity      | Writing unit tests for migrations       |
-| [`references/fail-loud-and-dox-guardrails.md`](./references/fail-loud-and-dox-guardrails.md)               | Fail-Loud Mandate, no `EXCEPTION`, `ON_ERROR_STOP=1`, PostgreSQL syntax traps    | Reviewing or debugging SQL migrations   |
-| [`references/preflight-and-ephemeral-testing.md`](./references/preflight-and-ephemeral-testing.md)         | Transactional dry-runs (`BEGIN...ROLLBACK`), ephemeral Docker PostgreSQL testing | Staging/deploy validation pipelines     |
+| Reference / Asset                                                                                          | Focus Area                                                                       | When to Read                                             |
+| :--------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- | :------------------------------------------------------- |
+| [`references/incremental-patching-and-generators.md`](./references/incremental-patching-and-generators.md) | DDL vs Generator-driven migrations, 14-digit naming, manifest compilation        | Creating or generating new migrations                    |
+| [`references/dual-engine-and-multi-protocol.md`](./references/dual-engine-and-multi-protocol.md)           | Multi-engine (`N > 1`) sync, `DBRouter`, `ProxyQuery`, dialect companions        | **ONLY when project uses `N > 1` database engines**      |
+| [`references/common-version-tracking-table.md`](./references/common-version-tracking-table.md)             | Two-tier versioning, `system_config.db_version`, $O(1)$ startup checks           | Versioning or tracking schema state                      |
+| [`references/in-memory-fixture-testing.md`](./references/in-memory-fixture-testing.md)                     | Fast (5–20ms) testing on ancient fixtures with `node:sqlite`, schema parity      | **ONLY when SQLite is an active engine (`N = 1` or `N > 1`)** |
+| [`references/fail-loud-and-dox-guardrails.md`](./references/fail-loud-and-dox-guardrails.md)               | Fail-Loud Mandate, no `EXCEPTION`, `ON_ERROR_STOP=1`, PostgreSQL syntax traps    | Reviewing or debugging SQL migrations                    |
+| [`references/preflight-and-ephemeral-testing.md`](./references/preflight-and-ephemeral-testing.md)         | Transactional dry-runs (`BEGIN...ROLLBACK`), ephemeral Docker PostgreSQL testing | PostgreSQL / Supabase & staging/deploy validation        |
 
 ### 🛠️ Executable Code Examples
 
@@ -71,24 +84,23 @@ Migrations MUST NEVER swallow, catch, ignore, or mask database errors using empt
 Whenever migration logic or data backfills depend on application constants (whitelists, roles, catalogs, tariff structures):
 
 - NEVER copy-paste arrays into SQL manually.
-- Author a generator script under the configured script roots (`config.paths.scriptsRoots`) targeting `config.paths.migrationsDir`, importing the TypeScript SSoT and emitting coordinated PostgreSQL and SQLite migration pairs.
+- Author a generator script under the configured script roots (`config.paths.scriptsRoots`) targeting `config.paths.migrationsDir`, importing the TypeScript SSoT and emitting SQL for the project's active database engine(s) (emitting coordinated multi-dialect migrations across all `N` engines **only** when `N > 1`).
 
-### 5. Multi-Protocol Dual-Engine Decoupling (`DBRouter`)
+### 5. Multi-Engine Decoupling (`DBRouter` — ONLY when `N > 1` Database Engines)
 
-In dual-persistence environments (e.g. offline SQLite WASM vs online PostgreSQL Supabase):
+Applies **strictly and exclusively** to multi-engine environments using **more than 1 database engine (`N > 1`)** across disparate protocols/dialects. **Skip completely in single-engine repositories (`N = 1`)**:
 
-- Abstract database operations through a unified `DBRouter` with strict session isolation.
-- Use `.sqlite.sql` companion files for PostgreSQL-specific features (functions, triggers, RLS).
-- Use `sqlTranslator.ts` with dollar-quote (`$$`) awareness for generic DDL statements.
-- Purge PostgreSQL SQL (`sql: ''`) from client bundles when companion `.sqlite.sql` files exist.
+- Abstract database operations through a unified `DBRouter` with strict session isolation across active engines.
+- Use per-dialect companion files (e.g. `.sqlite.sql` when SQLite is one of the `N` engines) for engine-specific features (functions, triggers, RLS).
+- Use `sqlTranslator.ts` with dollar-quote (`$$`) awareness for generic DDL statements shared across dialects.
+- Purge server-only SQL (`sql: ''`) from client bundles when companion dialect files exist.
 
-### 6. Hermetic In-Memory Fixture Verification
+### 6. Hermetic Fixture & Migration Verification
 
-Every migration pipeline MUST be verified against an ancient production snapshot:
+Every migration pipeline MUST be verified against a baseline schema or production snapshot using the harness matching the project's `N` active database engine(s):
 
-- Rehydrate historical JSON backups or baseline schemas into Node.js 26+ `Database(':memory:')` (from `node:sqlite`, using `Statement` with `using` disposal and automatic `undefined` → `NULL` binding).
-- Apply all pending migrations step-by-step in isolated transactions.
-- Assert 100% data integrity post-migration: zero `[object Object]` strings, strict domain schema parsing, and structural schema parity (`db_schema_parity.test.ts`).
+- **Projects where SQLite is an active engine (`N = 1` SQLite or `N > 1` including SQLite)**: Rehydrate historical JSON backups or baseline schemas into Node.js 26+ `Database(':memory:')` (from `node:sqlite`, using `Statement` with `using` disposal and automatic `undefined` → `NULL` binding), apply pending migrations in isolated transactions, and assert schema parity (`db_schema_parity.test.ts`).
+- **Single-Engine PostgreSQL / Supabase projects (`N = 1`)**: Verify directly against PostgreSQL using transactional dry-runs (`BEGIN ... ROLLBACK`) or an ephemeral Docker PostgreSQL container (`references/preflight-and-ephemeral-testing.md`). Never force SQLite compatibility or `node:sqlite` tests when SQLite is not an active engine.
 
 ### 7. PostgreSQL Engine Traps Awareness
 
@@ -105,7 +117,7 @@ Choose the appropriate testing harness based on the execution context:
 
 | Context                                | Recommended Harness                                                        | Engine                         | Execution Time | Scope                                                            |
 | :------------------------------------- | :------------------------------------------------------------------------- | :----------------------------- | :------------- | :--------------------------------------------------------------- |
-| **Unit Tests & Fast In-Dev Checks**    | In-Memory Step-by-Step (`examples/in-memory-step-test.ts`)                 | `node:sqlite` (`Database`)     | ~2–10ms        | Hermetic fixture data migration, schema parity, data validation  |
+| **Unit Tests & Fast In-Dev Checks (When SQLite Is Active)** | In-Memory Step-by-Step (`examples/in-memory-step-test.ts`) | `node:sqlite` (`Database`) | ~2–10ms | Hermetic fixture data migration & schema parity (skip when SQLite is not used) |
 | **Pre-Commit Migration Certification** | Static AST Auditor (`examples/static-migration-auditor.ts`)                | Pure Node.js Regex/AST         | ~5ms           | Monotonicity, syntax guardrails, return types, `db_version` sync |
 | **Pre-Deployment Dry-Run**             | Pre-Flight Transactional (`examples/preflight-dryrun-runner.ts`)           | Live DB Connection             | ~50–200ms      | Tests `BEGIN ... ROLLBACK` on active DB with zero state mutation |
 | **Full Regression / CI Testing**       | Live Ephemeral Container (`references/preflight-and-ephemeral-testing.md`) | Docker PostgreSQL 16+          | ~1–5s          | Full sequential execution from `baseline_schema.sql` to latest   |
