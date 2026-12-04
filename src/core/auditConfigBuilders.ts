@@ -20,6 +20,7 @@ import {
 } from './auditConfigAntiAbuse.ts';
 import {
   DEFAULT_AUDIT_CONFIG,
+  DEFAULT_DOCKER_AUDIT_CONFIG,
   DEFAULT_SQLITE_MIGRATIONS_DIR,
   DEFAULT_SIMILAR_CODE_THRESHOLD,
   DEFAULT_TEST_COVERAGE_PERCENTAGE,
@@ -28,6 +29,7 @@ import {
   collectDeclaredSubsystems
 } from './auditConfigDefaults.ts';
 import {
+  type AuditDockerConfig,
   type AuditEngineConfig,
   type DeepPartial,
   type AuditPersistenceConfig,
@@ -1422,6 +1424,15 @@ function buildSupabaseProfiles(
   };
 }
 
+function buildDockerAuditConfig(raw?: DeepPartial<AuditDockerConfig>): AuditDockerConfig {
+  const base = buildBaseSubsystemConfig<AuditDockerConfig>(raw, true);
+  return {
+    ...base,
+    requireComposeHealthchecks:
+      raw?.requireComposeHealthchecks ?? DEFAULT_DOCKER_AUDIT_CONFIG.requireComposeHealthchecks
+  };
+}
+
 function buildSupabaseDockerConfig(
   raw: DeepPartial<SupabaseDockerConfig> | undefined
 ): SupabaseDockerConfig {
@@ -1491,6 +1502,7 @@ export function defineAuditConfig(
     securityHardening: buildSecurityHardeningConfig(config.securityHardening),
     codeSimplification: buildCodeSimplificationConfig(config.codeSimplification),
     scssArchitecture: buildScssArchitectureConfig(config.scssArchitecture),
+    docker: buildDockerAuditConfig(config.docker),
     supabaseDocker: buildSupabaseDockerConfig(config.supabaseDocker),
     types: buildTypesConfig(config.types),
     encoding: buildEncodingConfig(config.encoding),

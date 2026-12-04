@@ -502,5 +502,9 @@ export default defineAuditConfig({
       expectedMajor: 0,
       allowMajorUpgrade: false
     }
+  },
+  docker: {
+    enabled: true,
+    requireComposeHealthchecks: true
   }
 });

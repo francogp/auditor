@@ -21,6 +21,7 @@ Architecture & Tooling Engineers.
 - [`cliContracts/`](./cliContracts/AGENTS.md): CLI contract scanner and modular AST detectors.
 - [`constantAnalyzer.ts`](./constantAnalyzer.ts): TypeScript AST visitor detecting duplicate or divergent numeric/string constants.
 - [`constantRules.ts`](./constantRules.ts): Rules and heuristics for magic numbers, constant names, numeric suffixes, and aliases.
+- [`dockerGovernanceAnalyzer.ts`](./dockerGovernanceAnalyzer.ts): Pure Dockerfile stage/command and Compose YAML AST analyzer (`yaml.parseDocument` + `scriptCommandExtractors.ts` + `modernDomAstUtils.ts`) enforcing build, distroless, secret, cache-mount, and healthcheck governance.
 - [`doxAnalyzer.ts`](./doxAnalyzer.ts): AGENTS.md documentation tree walker and link integrity verifier.
 - [`homebrew/`](./homebrew/AGENTS.md): Modular analyzer engine and registry detecting homebrew anti-patterns in auditors and extensions.
 - [`modernDomAstUtils.ts`](./modernDomAstUtils.ts): Shared JSDOM (`includeNodeLocations: true`, `VirtualConsole`) and TypeScript AST source-span utilities for modern web analyzers.

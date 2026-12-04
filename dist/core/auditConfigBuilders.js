@@ -1,6 +1,6 @@
 import { DEFAULT_SUPABASE_DOCKER_CONFIG } from "../supabase/supabaseConfigTypes.js";
 import { assertCoverageReason, assertNarrowCoverageGlob, filterOutExemptRoots, getExemptRootsForPolicy } from "./auditConfigAntiAbuse.js";
-import { DEFAULT_AUDIT_CONFIG, DEFAULT_SQLITE_MIGRATIONS_DIR, collectDeclaredSubsystems } from "./auditConfigDefaults.js";
+import { DEFAULT_AUDIT_CONFIG, DEFAULT_DOCKER_AUDIT_CONFIG, DEFAULT_SQLITE_MIGRATIONS_DIR, collectDeclaredSubsystems } from "./auditConfigDefaults.js";
 import { ACKNOWLEDGEABLE_EXEMPTION_POLICIES, CANONICAL_RULE_SEVERITY_LEVELS } from "./auditConfigTypes.js";
 import { createDomainSet } from "./domainCollections.js";
 import { normalizePosixPath } from "./reportUtils.js";
@@ -833,6 +833,12 @@ function buildSupabaseProfiles(profiles) {
 		...profiles.lite ? { lite: buildSupabaseLiteProfiles(profiles.lite) } : {}
 	};
 }
+function buildDockerAuditConfig(raw) {
+	return {
+		...buildBaseSubsystemConfig(raw, true),
+		requireComposeHealthchecks: raw?.requireComposeHealthchecks ?? DEFAULT_DOCKER_AUDIT_CONFIG.requireComposeHealthchecks
+	};
+}
 function buildSupabaseDockerConfig(raw) {
 	if (!raw) return DEFAULT_SUPABASE_DOCKER_CONFIG;
 	return {
@@ -894,6 +900,7 @@ function defineAuditConfig(config) {
 		securityHardening: buildSecurityHardeningConfig(config.securityHardening),
 		codeSimplification: buildCodeSimplificationConfig(config.codeSimplification),
 		scssArchitecture: buildScssArchitectureConfig(config.scssArchitecture),
+		docker: buildDockerAuditConfig(config.docker),
 		supabaseDocker: buildSupabaseDockerConfig(config.supabaseDocker),
 		types: buildTypesConfig(config.types),
 		encoding: buildEncodingConfig(config.encoding),

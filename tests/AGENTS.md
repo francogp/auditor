@@ -50,6 +50,7 @@ Architecture & Tooling Engineers.
 - [`config_file_registry.test.ts`](./config_file_registry.test.ts): Tests for centralized `ConfigFileRegistry`, declarative sub-auditor configuration requirements, and auto-scaffolding in fix mode.
 - [`config_ratchet.test.ts`](./config_ratchet.test.ts): Tests for unidirectional config ratchet, relaxation code hashing, and branded types.
 - [`config_ratchet_hardening_subsumption.test.ts`](./config_ratchet_hardening_subsumption.test.ts): Tests for spatial path containment, discrete exemption subsets, and ratchet relaxation prevention on tightening.
+- [`docker_governance_analyzer.test.ts`](./docker_governance_analyzer.test.ts): Unit tests for `dockerGovernanceAnalyzer.ts` covering Dockerfile stage lexing, distroless tags, Compose YAML AST edge cases, and idempotent `# syntax=` header injection.
 - [`entity_registries_ssot.test.ts`](./entity_registries_ssot.test.ts): Tests asserting entity registry inheritance and zero legacy alias methods.
 - [`function_identity_deduplication.test.ts`](./function_identity_deduplication.test.ts): Tests verifying single execution for shared sub-auditor audit and fix functions.
 - [`markdown_lint_config_remediations.test.ts`](./markdown_lint_config_remediations.test.ts): Tests for markdownlint configuration remediation and MD033 table line break auto-injection.

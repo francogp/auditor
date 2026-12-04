@@ -93,10 +93,10 @@ Install `@francogp/auditor` in any consumer project (Vue/React applications, bac
 
 ### Direct Installation from GitHub via npm
 
-Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.18.1`):
+Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.19.0`):
 
 ```bash
-npm install -D github:francogp/auditor#v10.18.1 --allow-git=all
+npm install -D github:francogp/auditor#v10.19.0 --allow-git=all
 ```
 
 The `--allow-git=all` flag is needed only on the first install (npm 12+ blocks git dependencies by default and fails with `EALLOWGIT`). Afterwards the pre-flight bootstrap writes `allow-git=all` to `.npmrc`, so subsequent installations work without flags.
@@ -106,7 +106,7 @@ Or declare it directly in `package.json` using a **pinned release tag** (floatin
 ```json
 {
   "devDependencies": {
-    "@francogp/auditor": "github:francogp/auditor#v10.18.1"
+    "@francogp/auditor": "github:francogp/auditor#v10.19.0"
   }
 }
 ```
@@ -160,9 +160,9 @@ auditor-update
 You can also target a specific release version (including major version upgrades):
 
 ```bash
-npm run auditor:update v10.18.1
+npm run auditor:update v10.19.0
 # or directly:
-auditor-update v10.18.1
+auditor-update v10.19.0
 ```
 
 `auditor-update` snapshots `package.json`, `package-lock.json`, and `.npmrc` (rolling them back cleanly on failure), pre-elevates declared dependency ranges to SSoT minimums while pruning stale `vite-plus`/`vitest`/`@vitest/*` lockfile clusters to prevent `ERESOLVE` peer conflicts, installs the pinned `@francogp/auditor` tag, synchronizes agent skills registration and environment scripts (`setup-windows.ps1`, `setup-linux.sh`), runs `auditor fix`, and automatically upgrades any declared production or development dependencies below the newly installed auditor's `peerDependencies` floors.
@@ -249,7 +249,7 @@ import { defineAuditConfig } from '@francogp/auditor';
 export default defineAuditConfig({
   name: 'MyProject',
   // Automatically synchronized by the auditor pre-flight bootstrap (SemVer + Build ID):
-  auditorVersion: '10.18.1-build.20261203-082350',
+  auditorVersion: '10.19.0-build.20261203-213128',
   paths: {
     enabled: true,
     srcRoots: ['src'],
@@ -312,7 +312,7 @@ When an AI coding agent (Antigravity, Claude, Cursor, Copilot, etc.) integrates,
 
 #### Step 1: Declare the Dependency
 
-Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.18.1"`), or install via `npm install -D github:francogp/auditor#v10.18.1 --allow-git=all`.
+Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.19.0"`), or install via `npm install -D github:francogp/auditor#v10.19.0 --allow-git=all`.
 
 #### Step 2: Bootstrap the Environment
 
@@ -673,7 +673,7 @@ All repositories governed by `@francogp/auditor` enforce strict `/domain-type-fi
 | **Mermaid Linter**                   | `validate_mermaid_syntax`                                   | Mermaid diagram syntax (`mermaid.parse()`) and special character quoting validator (`speed=light`, `preset=md`).                                                                      |
 | **Script Commands (AST)**            | `validate_script_commands`                                  | AST-aware syntax verification for Shell (`unbash`), GitHub Actions (`yaml`), Dockerfiles, PowerShell, and TypeScript scripts (process runners & CLI help logs).                       |
 | **Documented Commands**              | `validate_documented_commands`                              | Verifies that every documented `npm run <cmd>` in Markdown and AI skills exists in `package.json.scripts`.                                                                            |
-| **Docker Config**                    | `validate_docker_config`                                    | Container configuration governance (`.dockerignore`, `Dockerfile`) with auto-scaffolding in `--fix`.                                                                                  |
+| **Docker Config**                    | `validate_docker_config`                                    | Container governance (`AuditDockerConfig` `docker.*`, 14 rules): `.dockerignore` (`**/.npmrc`), `Dockerfile` multi-stage/BuildKit/`distroless`, and Compose AST healthchecks/secrets. |
 | **EditorConfig**                     | `validate_editorconfig`                                     | Cross-editor coding style synchronization (`.editorconfig`) with canonical auto-scaffolding in `--fix`.                                                                               |
 | **HTML-Validate Config**             | `validate_html_validate_config`                             | Strict HTML5 linter configuration (`.htmlvalidate.json`) with standard root rules and auto-scaffolding in `--fix`.                                                                    |
 | **NPMRC Config**                     | `validate_npmrc_config`                                     | Package manager configuration (`.npmrc`, `allow-git=all`, `engine-strict=true`) with auto-scaffolding in `--fix`.                                                                     |
@@ -768,7 +768,7 @@ Registers `"node_modules/@francogp/auditor"` in `.agents/plugins.json`. Autonomo
 - **Database & Validation**: `database-migrations`, `valibot`.
 - **Documentation & DOX Governance**: `dox-navigator`, `grill-with-docs`, `grilling`, `learn-with-docs`.
 - **Testing & QA Automation**: `playwright-cli`, `tdd`, `vitest`.
-- **DevOps, MCP, Discovery & Meta-Agent Skills**: `ci-cd-and-automation`, `docker-patterns`, `find-skills`, `mcp-builder`, `safe-commit`, `skill-creator`, `systematic-debugging`.
+- **DevOps, MCP, Discovery & Meta-Agent Skills**: `ci-cd-and-automation`, `docker-agent-config`, `docker-agent-deploy`, `docker-agent-run`, `docker-build-strategies`, `docker-compose-patterns`, `docker-destructive-guardrails`, `docker-docs`, `docker-project-foundations`, `docker-sandboxes-kits`, `docker-sandboxes-lifecycle`, `docker-sandboxes-network-credentials`, `find-skills`, `mcp-builder`, `safe-commit`, `skill-creator`, `systematic-debugging`.
 
 ### 8.3. Dynamic Dual-Language Governance (Zero Hardcoding)
 

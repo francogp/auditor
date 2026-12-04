@@ -602,6 +602,9 @@ export interface AuditVitePlusConfig extends BaseAuditSubsystemConfig {
   readonly extraLintRules?: Record<string, CanonicalRuleSeverityLevel>;
 }
 export type AuditOxfmtConfig = BaseAuditSubsystemConfig;
+export interface AuditDockerConfig extends BaseAuditSubsystemConfig {
+  readonly requireComposeHealthchecks: boolean;
+}
 export type DeepPartial<T> = { [P in keyof T]?: string extends P ? unknown : NonNullable<T[P]> extends Function ? T[P] : NonNullable<T[P]> extends readonly (infer U)[] ? readonly U[] : NonNullable<T[P]> extends ReadonlySet<infer S> ? ReadonlySet<S> : NonNullable<T[P]> extends ReadonlyMap<infer K, infer V> ? ReadonlyMap<K, V> : NonNullable<T[P]> extends object ? DeepPartial<NonNullable<T[P]>> : T[P]; };
 export interface AuditEngineConfig {
   readonly [key: string]: unknown;
@@ -652,6 +655,7 @@ export interface AuditEngineConfig {
   readonly securityHardening?: AuditSecurityHardeningConfig;
   readonly codeSimplification?: AuditCodeSimplificationConfig;
   readonly scssArchitecture?: AuditScssArchitectureConfig;
+  readonly docker?: AuditDockerConfig;
   readonly supabaseDocker?: SupabaseDockerConfig;
   readonly customFamilies?: readonly CustomAuditFamilyConfig[];
   readonly extensions?: readonly string[];

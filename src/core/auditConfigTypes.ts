@@ -767,6 +767,10 @@ export interface AuditVitePlusConfig extends BaseAuditSubsystemConfig {
 
 export type AuditOxfmtConfig = BaseAuditSubsystemConfig;
 
+export interface AuditDockerConfig extends BaseAuditSubsystemConfig {
+  readonly requireComposeHealthchecks: boolean;
+}
+
 export type DeepPartial<T> = {
   [P in keyof T]?: string extends P
     ? unknown
@@ -832,6 +836,7 @@ export interface AuditEngineConfig {
   readonly securityHardening?: AuditSecurityHardeningConfig;
   readonly codeSimplification?: AuditCodeSimplificationConfig;
   readonly scssArchitecture?: AuditScssArchitectureConfig;
+  readonly docker?: AuditDockerConfig;
   readonly supabaseDocker?: SupabaseDockerConfig;
   readonly customFamilies?: readonly CustomAuditFamilyConfig[];
   readonly extensions?: readonly string[];

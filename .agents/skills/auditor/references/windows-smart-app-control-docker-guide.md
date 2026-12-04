@@ -39,6 +39,7 @@ Containers MUST always satisfy the exact Node.js, npm, and dependency floors enf
   - **Why `node:26-bookworm` (not `-slim`, not `-alpine`)**: Debian `glibc` is required for reliable `linux-x64-gnu` native bindings across `vite-plus`, `oxlint`, `oxfmt`, `rolldown`, and `fallow`, and full `bookworm` includes `git` preinstalled for ratchet, worktree sandbox, version bump, and package script test suites.
 - **Host workspace bind-mount (`-v "${PWD}:/app"`)**: Mounts your repository directly into `/app` so every edit made on Windows is immediately visible inside Docker without copying files or rebuilding images.
 - **Named volume for Linux dependencies (`-v auditor-linux-node-modules:/app/node_modules`)**: Masks Windows `node_modules` inside the container so Linux installs `linux-x64-gnu` native binaries once and persists them across ephemeral `--rm` runs without touching your Windows `node_modules`.
+- **Named volume for tool caches (`-v auditor-linux-cache:/root/.cache`)**: Persists Fallow `similar-code` embedding models across ephemeral `--rm` container runs so `npm run auditor` and `npm run build` do not re-download models on every invocation.
 
 ---
 
@@ -49,7 +50,7 @@ Run one command per turn in Windows PowerShell:
 ### Step 1: Build the compliant local Docker image (one-time)
 
 ```powershell
-"FROM node:26-bookworm`nRUN npm install -g npm@latest" | docker build -t auditor-node26:local -
+"# syntax=docker/dockerfile:1`nFROM node:26-bookworm`nRUN --mount=type=cache,target=/root/.npm-cache NPM_CONFIG_CACHE=/root/.npm-cache npm install -g npm@latest" | docker build -t auditor-node26:local -
 ```
 
 ### Step 2: Install Linux dependencies strictly (one-time)
@@ -65,7 +66,7 @@ docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules
 docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -w /app auditor-node26:local npm test
 
 # Run targeted test files after editing on Windows
-docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -w /app auditor-node26:local npm exec --yes -- vp test run tests/validate_oxlint.test.ts
+docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -w /app auditor-node26:local npm test -- tests/validate_oxlint.test.ts
 
 # Run fast lint, AST, and format gate
 docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -w /app auditor-node26:local npm run auditor:lint
@@ -73,12 +74,12 @@ docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules
 # Format source files with Oxfmt
 docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -w /app auditor-node26:local npm run fmt
 
-# Run full workspace audit or auto-fix
-docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -w /app auditor-node26:local npm run auditor
-docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -w /app auditor-node26:local npm run auditor:fix
+# Run full workspace audit or auto-fix (mount /root/.cache for Fallow similar-code)
+docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -v auditor-linux-cache:/root/.cache -w /app auditor-node26:local npm run auditor
+docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -v auditor-linux-cache:/root/.cache -w /app auditor-node26:local npm run auditor:fix
 
 # Run full pre-build + pack + post-build pipeline
-docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -w /app auditor-node26:local npm run build
+docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -v auditor-linux-cache:/root/.cache -w /app auditor-node26:local npm run build
 ```
 
 ### Step 4: Read-only cross-repository audit
@@ -96,10 +97,12 @@ Because `npm run auditor` / `npm run auditor:lint` runs pre-flight bootstrap syn
 docker run --rm -v "${PWD}:/app" -v auditor-linux-node-modules:/app/node_modules -v "C:\path\to\repos:/projects:ro" -w /app auditor-node26:local bash -c "mkdir -p /tmp/target`ntar -C /projects/<repo> --exclude=node_modules --exclude=dist --exclude=scratch --exclude=.git -cf - . | tar -C /tmp/target -xf -`nnpm run auditor:lint project=/tmp/target"
 ```
 
-### Step 5: Clean up cached Linux `node_modules` volume and local image
+### Step 5: Clean up cached Linux volumes and local image
+
+Per `docker-destructive-guardrails`, `docker volume rm` and `docker rmi` are irreversible Tier 2 operations; confirm before running:
 
 ```powershell
-docker volume rm auditor-linux-node-modules
+docker volume rm auditor-linux-node-modules auditor-linux-cache
 docker rmi auditor-node26:local
 ```
 

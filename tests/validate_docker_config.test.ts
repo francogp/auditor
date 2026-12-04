@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
+import { defineAuditConfig, setAuditConfig, resetAuditConfig } from '../src/core/auditConfig.ts';
 import { validateAuditorConstruction } from '../src/core/auditorContractConformance.ts';
 import {
   ValidateDockerConfigAuditor,
@@ -52,7 +53,11 @@ describe('ValidateDockerConfigAuditor', () => {
 
   describe('Clean Path Execution', () => {
     it('passes with zero errors on canonical baseline configuration when Dockerfile is present', async () => {
-      fs.writeFileSync(path.join(tmpDir, 'Dockerfile'), 'FROM node:26-alpine\n', 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile'),
+        '# syntax=docker/dockerfile:1\nFROM node:26-alpine\nUSER node\n',
+        'utf8'
+      );
       fs.writeFileSync(path.join(tmpDir, '.dockerignore'), CANONICAL_DOCKERIGNORE_CONTENT, 'utf8');
 
       const auditor = new ValidateDockerConfigAuditor({ projectRoot: tmpDir });
@@ -67,7 +72,11 @@ describe('ValidateDockerConfigAuditor', () => {
 
   describe('Canary Tests & Auto-Repair', () => {
     it('Canary 1 (Missing Config): reports error in check mode and scaffolds in fix mode', async () => {
-      fs.writeFileSync(path.join(tmpDir, 'Dockerfile'), 'FROM node:26-alpine\n', 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile'),
+        '# syntax=docker/dockerfile:1\nFROM node:26-alpine\nUSER node\n',
+        'utf8'
+      );
       const ignorePath = path.join(tmpDir, '.dockerignore');
       expect(fs.existsSync(ignorePath)).toBe(false);
 
@@ -95,7 +104,7 @@ describe('ValidateDockerConfigAuditor', () => {
     it('Canary 2 (Anti-Castration Mandate): detects missing critical patterns and appends in fix mode', async () => {
       fs.writeFileSync(
         path.join(tmpDir, 'docker-compose.yml'),
-        'services:\n  app:\n    image: test\n',
+        'services:\n  app:\n    image: test:1.0.0\n',
         'utf8'
       );
       const ignorePath = path.join(tmpDir, '.dockerignore');
@@ -108,8 +117,8 @@ describe('ValidateDockerConfigAuditor', () => {
       const violations = checkResult.findings.filter(
         (f) => f.ruleId === 'dockerignore-missing-pattern'
       );
-      // missing node_modules (1), .git (1), scratch (1), .env* (1) => 4
-      expect(violations).toHaveLength(4);
+      // missing node_modules (1), .git (1), scratch (1), .env* (1), **/.npmrc (1) => 5
+      expect(violations).toHaveLength(5);
 
       // Fix mode
       const fixAuditor = new ValidateDockerConfigAuditor({ projectRoot: tmpDir });
@@ -125,10 +134,18 @@ describe('ValidateDockerConfigAuditor', () => {
     });
 
     it('records scannedFiles for docker-compose.yml, nested Dockerfile, and .dockerignore alongside coverage.include', async () => {
-      fs.writeFileSync(path.join(tmpDir, 'Dockerfile'), 'FROM node:26-alpine\n', 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile'),
+        '# syntax=docker/dockerfile:1\nFROM node:26-alpine\nUSER node\n',
+        'utf8'
+      );
       fs.writeFileSync(path.join(tmpDir, 'docker-compose.yml'), 'services:\n  app:\n', 'utf8');
       fs.mkdirSync(path.join(tmpDir, 'deploy'), { recursive: true });
-      fs.writeFileSync(path.join(tmpDir, 'deploy', 'Dockerfile'), 'FROM node:26-alpine\n', 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'deploy', 'Dockerfile'),
+        '# syntax=docker/dockerfile:1\nFROM node:26-alpine\nUSER node\n',
+        'utf8'
+      );
       fs.writeFileSync(
         path.join(tmpDir, '.dockerignore'),
         'node_modules\n.git\nscratch\n.env*\n',
@@ -178,7 +195,11 @@ describe('ValidateDockerConfigAuditor', () => {
     it('enforces dockerignore-missing-supabase-pattern when supabaseDocker.profiles.remote is enabled and auto-fixes', async () => {
       const { defineAuditConfig, setAuditConfig, resetAuditConfig } =
         await import('../src/core/auditConfig.ts');
-      fs.writeFileSync(path.join(tmpDir, 'Dockerfile'), 'FROM node:26-alpine\n', 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile'),
+        '# syntax=docker/dockerfile:1\nFROM node:26-alpine\nUSER node\n',
+        'utf8'
+      );
       fs.writeFileSync(path.join(tmpDir, '.dockerignore'), CANONICAL_DOCKERIGNORE_CONTENT, 'utf8');
 
       setAuditConfig(
@@ -231,7 +252,11 @@ describe('ValidateDockerConfigAuditor', () => {
       const { SUPABASE_DOCKER_SCHEMA_VERSION, stampSupabaseSchemaHeader } =
         await import('../src/supabase/index.ts');
 
-      fs.writeFileSync(path.join(tmpDir, 'Dockerfile'), 'FROM node:26-alpine\n', 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile'),
+        '# syntax=docker/dockerfile:1\nFROM node:26-alpine\nUSER node\n',
+        'utf8'
+      );
       fs.writeFileSync(
         path.join(tmpDir, '.dockerignore'),
         `${CANONICAL_DOCKERIGNORE_CONTENT}\nsupabase/docker\nsupabase/generated\nsupabase/.env*\n`,
@@ -370,8 +395,6 @@ describe('ValidateDockerConfigAuditor', () => {
     });
 
     it('activates when supabaseDocker.enabled is true in clean CI checkout without generated artifacts on disk', async () => {
-      const { defineAuditConfig, setAuditConfig, resetAuditConfig } =
-        await import('../src/core/auditConfig.ts');
       fs.writeFileSync(
         path.join(tmpDir, '.dockerignore'),
         `${CANONICAL_DOCKERIGNORE_CONTENT}\nsupabase/docker\nsupabase/generated\nsupabase/.env*\n`,
@@ -408,6 +431,254 @@ describe('ValidateDockerConfigAuditor', () => {
       } finally {
         resetAuditConfig();
       }
+    });
+  });
+
+  describe('Docker & Compose Governance Canaries (Phase 4)', () => {
+    it('Scenario 1: detects all 10 new governance rules and missing **/.npmrc', async () => {
+      fs.writeFileSync(
+        path.join(tmpDir, '.dockerignore'),
+        'node_modules\n.git\nscratch\n.env*\n',
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile'),
+        [
+          'FROM node:latest',
+          'ARG NPM_TOKEN=literal-secret',
+          'COPY .npmrc ./',
+          'RUN npm ci && npm run build',
+          'CMD npm start'
+        ].join('\n'),
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, 'compose.yaml'),
+        [
+          'services:',
+          '  api:',
+          '    image: node:latest',
+          '    depends_on:',
+          '      - db',
+          '  db:',
+          '    image: postgres:latest',
+          '    environment:',
+          '      POSTGRES_PASSWORD: devpassword'
+        ].join('\n'),
+        'utf8'
+      );
+
+      const result = await new ValidateDockerConfigAuditor({ projectRoot: tmpDir }).audit();
+      expect(result.status).toBe('failed');
+      const ruleIds = new Set(result.findings.map((f) => f.ruleId));
+
+      expect(ruleIds.has('dockerignore-missing-pattern')).toBe(true);
+      expect(ruleIds.has('docker-missing-buildkit-syntax')).toBe(true);
+      expect(ruleIds.has('docker-unpinned-base-image')).toBe(true);
+      expect(ruleIds.has('docker-missing-multistage')).toBe(true);
+      expect(ruleIds.has('docker-root-runtime-user')).toBe(true);
+      expect(ruleIds.has('docker-secret-in-image')).toBe(true);
+      expect(ruleIds.has('docker-missing-cache-mount')).toBe(true);
+      expect(ruleIds.has('docker-shell-form-entrypoint')).toBe(true);
+      expect(ruleIds.has('docker-compose-unpinned-image')).toBe(true);
+      expect(ruleIds.has('docker-compose-hardcoded-secret')).toBe(true);
+      expect(ruleIds.has('docker-compose-unhealthy-depends')).toBe(true);
+    });
+
+    it('Scenario 2: passes cleanly on multi-stage distroless:nonroot@sha256 + Compose stack', async () => {
+      const digest = 'a'.repeat(64);
+      fs.writeFileSync(path.join(tmpDir, '.dockerignore'), CANONICAL_DOCKERIGNORE_CONTENT, 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile'),
+        [
+          '# syntax=docker/dockerfile:1',
+          'FROM node:26-slim AS deps',
+          'RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev',
+          'FROM node:26-slim AS build',
+          'RUN --mount=type=cache,target=/root/.npm npm ci && npm run build',
+          `FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:${digest}`,
+          'COPY --from=deps /app/node_modules ./node_modules',
+          'COPY --from=build /app/dist ./dist',
+          'HEALTHCHECK CMD ["node", "-e", "process.exit(0)"]',
+          'CMD ["dist/index.js"]'
+        ].join('\n'),
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, 'compose.yaml'),
+        [
+          'services:',
+          '  api:',
+          '    build:',
+          '      context: .',
+          '      dockerfile: Dockerfile',
+          '    environment:',
+          '      DB_PASSWORD: ${DB_PASSWORD}',
+          '    depends_on:',
+          '      db:',
+          '        condition: service_healthy',
+          '  db:',
+          '    image: postgres:17.2-alpine',
+          '    environment:',
+          '      POSTGRES_PASSWORD: ${DB_PASSWORD}',
+          '    healthcheck:',
+          '      test: ["CMD-SHELL", "pg_isready -U postgres"]'
+        ].join('\n'),
+        'utf8'
+      );
+
+      const result = await new ValidateDockerConfigAuditor({ projectRoot: tmpDir }).audit();
+      expect(result.status).toBe('passed');
+      expect(result.summary.errors).toBe(0);
+    });
+
+    it('Scenario 3: idempotently auto-fixes .dockerignore and # syntax= preserving BOM and # escape=', async () => {
+      fs.writeFileSync(path.join(tmpDir, '.dockerignore'), 'node_modules\n.git\n', 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile'),
+        '\uFEFF# escape=`\nFROM node:26-alpine\nUSER node\n',
+        'utf8'
+      );
+
+      const fixResult = await new ValidateDockerConfigAuditor({ projectRoot: tmpDir }).fix();
+      expect(fixResult.status).toBe('passed');
+
+      const dfAfterFirst = fs.readFileSync(path.join(tmpDir, 'Dockerfile'), 'utf8');
+      expect(dfAfterFirst.startsWith('\uFEFF# syntax=docker/dockerfile:1\n# escape=`\n')).toBe(
+        true
+      );
+
+      const ignoreAfterFirst = fs.readFileSync(path.join(tmpDir, '.dockerignore'), 'utf8');
+      expect(ignoreAfterFirst).toContain('**/.npmrc');
+
+      // Second fix is idempotent
+      await new ValidateDockerConfigAuditor({ projectRoot: tmpDir }).fix();
+      expect(fs.readFileSync(path.join(tmpDir, 'Dockerfile'), 'utf8')).toBe(dfAfterFirst);
+      expect(fs.readFileSync(path.join(tmpDir, '.dockerignore'), 'utf8')).toBe(ignoreAfterFirst);
+    });
+
+    it('Scenario 4: skips when no active Docker context exists', async () => {
+      fs.writeFileSync(path.join(tmpDir, 'package.json'), '{"name":"plain"}\n', 'utf8');
+      const result = await new ValidateDockerConfigAuditor({ projectRoot: tmpDir }).audit();
+      expect(result.status).toBe('skipped');
+    });
+
+    it('Scenario 5: excludes supabaseDir and config.docker.exemptFiles / ignoreGlobs', async () => {
+      fs.mkdirSync(path.join(tmpDir, 'supabase', 'docker'), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpDir, 'supabase', 'docker', 'Dockerfile'),
+        'FROM supabase/postgres:latest\n',
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile.dev'),
+        'FROM node:latest\nCMD npm run dev\n',
+        'utf8'
+      );
+      fs.mkdirSync(path.join(tmpDir, 'ops', 'ignored'), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpDir, 'ops', 'ignored', 'Dockerfile'),
+        'FROM node:latest\n',
+        'utf8'
+      );
+
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'Docker Exclusions Test',
+          docker: {
+            enabled: true,
+            exemptFiles: ['Dockerfile.dev'],
+            ignoreGlobs: ['ops/ignored/**']
+          },
+          supabaseDocker: {
+            enabled: false,
+            supabaseDir: 'supabase'
+          }
+        })
+      );
+
+      try {
+        const result = await new ValidateDockerConfigAuditor({ projectRoot: tmpDir }).audit();
+        expect(result.status).toBe('skipped');
+      } finally {
+        resetAuditConfig();
+      }
+    });
+
+    it('Scenario 6: respects config.docker.enabled=false and requireComposeHealthchecks=false', async () => {
+      fs.writeFileSync(path.join(tmpDir, '.dockerignore'), CANONICAL_DOCKERIGNORE_CONTENT, 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'Dockerfile'),
+        '# syntax=docker/dockerfile:1\nFROM node:26-alpine\nUSER node\n',
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, 'compose.yaml'),
+        [
+          'services:',
+          '  api:',
+          '    image: node:26-alpine',
+          '    depends_on:',
+          '      - db',
+          '  db:',
+          '    image: postgres:17.2-alpine'
+        ].join('\n'),
+        'utf8'
+      );
+
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'Docker Toggles Off',
+          docker: {
+            enabled: false,
+            requireComposeHealthchecks: false
+          }
+        })
+      );
+
+      try {
+        const disabledResult = await new ValidateDockerConfigAuditor({
+          projectRoot: tmpDir
+        }).audit();
+        expect(disabledResult.status).toBe('skipped');
+      } finally {
+        resetAuditConfig();
+      }
+
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'Docker Healthchecks Off',
+          docker: {
+            enabled: true,
+            requireComposeHealthchecks: false
+          }
+        })
+      );
+
+      try {
+        const noHealthResult = await new ValidateDockerConfigAuditor({
+          projectRoot: tmpDir
+        }).audit();
+        expect(noHealthResult.status).toBe('passed');
+      } finally {
+        resetAuditConfig();
+      }
+    });
+
+    it('Scenario 7: reports Dockerfile and compose.yaml violations even when .dockerignore is missing', async () => {
+      fs.writeFileSync(path.join(tmpDir, 'Dockerfile'), 'FROM node:latest\n', 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'compose.yaml'),
+        'services:\n  app:\n    image: node:latest\n',
+        'utf8'
+      );
+
+      const result = await new ValidateDockerConfigAuditor({ projectRoot: tmpDir }).audit();
+      expect(result.status).toBe('failed');
+      const ruleIds = new Set(result.findings.map((f) => f.ruleId));
+      expect(ruleIds.has('dockerignore-missing')).toBe(true);
+      expect(ruleIds.has('docker-unpinned-base-image')).toBe(true);
+      expect(ruleIds.has('docker-compose-unpinned-image')).toBe(true);
     });
   });
 });

@@ -6,6 +6,7 @@
 
 import { DEFAULT_SUPABASE_DOCKER_CONFIG } from '../supabase/supabaseConfigTypes.ts';
 import {
+  type AuditDockerConfig,
   type AuditEngineConfig,
   type AuditPathsConfig,
   type AuditVitePlusConfig,
@@ -14,6 +15,14 @@ import {
 } from './auditConfigTypes.ts';
 import { GSAP_DOM_MIGRATION_RULE_IDS, type GsapDomMigrationRuleId } from './gsapMigrationGuides.ts';
 import { AUDITOR_VERSION } from './version.ts';
+
+export const DEFAULT_DOCKER_AUDIT_CONFIG: AuditDockerConfig = {
+  enabled: true,
+  ignoreGlobs: [],
+  exemptPaths: [],
+  exemptFiles: [],
+  requireComposeHealthchecks: true
+};
 
 export const DEFAULT_SIMILAR_CODE_THRESHOLD = 0.95;
 export const DEFAULT_TEST_COVERAGE_PERCENTAGE = 80;
@@ -895,6 +904,7 @@ export const DEFAULT_AUDIT_CONFIG: AuditEngineConfig = {
     enforceInAudit: true
   },
   customFamilies: [],
+  docker: DEFAULT_DOCKER_AUDIT_CONFIG,
   supabaseDocker: DEFAULT_SUPABASE_DOCKER_CONFIG,
   extensions: [],
   runner: {
@@ -948,6 +958,7 @@ export function collectDeclaredSubsystems(config: DeepPartial<AuditEngineConfig>
     'securityHardening',
     'codeSimplification',
     'scssArchitecture',
+    'docker',
     'supabaseDocker',
     'vitePlusConfig'
   ] as const;
