@@ -5,7 +5,7 @@
  */
 export declare const SUPABASE_LITE_STORAGE_MODES: readonly ["volume", "tmpfs"];
 export type SupabaseLiteStorageMode = (typeof SUPABASE_LITE_STORAGE_MODES)[number];
-export declare const SUPABASE_DOCKER_SCHEMA_VERSION: 3;
+export declare const SUPABASE_DOCKER_SCHEMA_VERSION: 4;
 export declare const SUPABASE_SCHEMA_HEADER_PREFIX: "# @auditor-supabase-schema:";
 /**
  * Stamps `# @auditor-supabase-schema: <version>` as the first line of a generated Supabase

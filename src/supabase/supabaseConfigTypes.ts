@@ -7,7 +7,7 @@
 export const SUPABASE_LITE_STORAGE_MODES = ['volume', 'tmpfs'] as const;
 export type SupabaseLiteStorageMode = (typeof SUPABASE_LITE_STORAGE_MODES)[number];
 
-export const SUPABASE_DOCKER_SCHEMA_VERSION = 3 as const;
+export const SUPABASE_DOCKER_SCHEMA_VERSION = 4 as const;
 export const SUPABASE_SCHEMA_HEADER_PREFIX = '# @auditor-supabase-schema:' as const;
 const SUPABASE_SCHEMA_HEADER_REGEX = /^#\s*@auditor-supabase-schema:\s*(\d+)\s*$/u;
 const SCHEMA_HEADER_SCAN_LINES = 5 as const;

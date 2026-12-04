@@ -5,7 +5,7 @@
 * Domain contracts and zero-hardcoding validation for `@francogp/auditor/supabase`.
 */
 const SUPABASE_LITE_STORAGE_MODES = ["volume", "tmpfs"];
-const SUPABASE_DOCKER_SCHEMA_VERSION = 3;
+const SUPABASE_DOCKER_SCHEMA_VERSION = 4;
 const SUPABASE_SCHEMA_HEADER_PREFIX = "# @auditor-supabase-schema:";
 const SUPABASE_SCHEMA_HEADER_REGEX = /^#\s*@auditor-supabase-schema:\s*(\d+)\s*$/u;
 const SCHEMA_HEADER_SCAN_LINES = 5;
@@ -13,7 +13,7 @@ const SCHEMA_HEADER_SCAN_LINES = 5;
 * Stamps `# @auditor-supabase-schema: <version>` as the first line of a generated Supabase
 * Compose or Dockerfile artifact, replacing any prior schema header.
 */
-function stampSupabaseSchemaHeader(content, version = 3) {
+function stampSupabaseSchemaHeader(content, version = 4) {
 	const lines = content.split(/\r?\n/u);
 	const startIdx = lines.length > 0 && SUPABASE_SCHEMA_HEADER_REGEX.test(lines[0] ?? "") ? 1 : 0;
 	const body = lines.slice(startIdx).join("\n");

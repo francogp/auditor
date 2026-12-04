@@ -68,6 +68,11 @@ describe('composeAstEngine', () => {
     expect(result.yaml).toContain('deno-cache:');
     expect(result.yaml).toContain('127.0.0.1:');
     expect(result.yaml).not.toContain('./volumes/');
+    expect(result.yaml).not.toMatch(/:Z\b/u);
+    expect(result.yaml).not.toMatch(
+      /(?:supabase-volumes-v2|db-data-v3|db-config-v3|storage-data):[^:\n]+:(?:[^:\n]*[Zz])/u
+    );
+    expect(result.yaml).toContain('supabase-volumes-v2:/supabase-volumes:ro');
   });
 
   it('deep-merges overlay environment maps, avoids duplicate 127.0.0.1 loopback prefix, and leaves realtime untouched when upstream has no realtime volume', () => {

@@ -430,7 +430,7 @@ function auditSupabaseSchemaVersion(auditor, supabaseDocker) {
 		const relArtifact = normalizePosixPath(path.relative(auditor.projectRoot, artifact.absPath));
 		const content = fs.readFileSync(artifact.absPath, "utf8");
 		const foundVersion = parseSupabaseSchemaHeader(content);
-		if (foundVersion !== null && foundVersion >= 3) continue;
+		if (foundVersion !== null && foundVersion >= 4) continue;
 		const foundLabel = foundVersion === null ? "unversioned" : `v${foundVersion}`;
 		const fixCmd = artifact.isDockerfile ? "npm run auditor:supabase -- clone && npm run auditor:supabase -- generate" : "npm run auditor:supabase -- generate";
 		auditor.addViolation({
@@ -438,7 +438,7 @@ function auditSupabaseSchemaVersion(auditor, supabaseDocker) {
 			severity: "error",
 			file: relArtifact,
 			line: 1,
-			message: `Supabase Docker artifact '${relArtifact}' uses schema ${foundLabel}, below required v3. Regenerate with '${fixCmd}'.`,
+			message: `Supabase Docker artifact '${relArtifact}' uses schema ${foundLabel}, below required v4. Regenerate with '${fixCmd}'.`,
 			context: foundLabel
 		});
 	}

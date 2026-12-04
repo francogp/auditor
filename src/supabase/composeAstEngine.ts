@@ -176,19 +176,19 @@ function transformRemoteCoreServices(
     restart: 'no',
     entrypoint: ['/bin/sh', '-c'],
     command: ['cp -rf /supabase-volumes/* /target-volumes/'],
-    volumes: [`${shared}:/target-volumes:Z`]
+    volumes: [`${shared}:/target-volumes`]
   });
 
   doc.setIn(['services', 'db', 'image'], REMOTE_CUSTOM_DB_IMAGE);
   rewriteServiceVolumes(doc, 'db', (entry) => {
-    if (entry.includes('./volumes/db/data')) return `${dbData}:/var/lib/postgresql/data:Z`;
-    if (entry.startsWith('db-config:')) return `${dbConfig}:/etc/postgresql-custom:Z`;
+    if (entry.includes('./volumes/db/data')) return `${dbData}:/var/lib/postgresql/data`;
+    if (entry.startsWith('db-config:')) return `${dbConfig}:/etc/postgresql-custom`;
     if (entry.includes('./volumes/db/')) return null;
     return entry;
   });
 
   if (doc.getIn(['services', 'api-gw'])) {
-    doc.setIn(['services', 'api-gw', 'volumes'], [`${shared}:/supabase-volumes:ro,z`]);
+    doc.setIn(['services', 'api-gw', 'volumes'], [`${shared}:/supabase-volumes:ro`]);
     doc.setIn(
       ['services', 'api-gw', 'entrypoint'],
       [
@@ -205,7 +205,7 @@ function transformRemoteCoreServices(
   }
 
   if (doc.getIn(['services', 'studio'])) {
-    doc.setIn(['services', 'studio', 'volumes'], [`${shared}:/supabase-volumes:Z`]);
+    doc.setIn(['services', 'studio', 'volumes'], [`${shared}:/supabase-volumes`]);
     doc.setIn(
       ['services', 'studio', 'environment', 'SNIPPETS_MANAGEMENT_FOLDER'],
       '/supabase-volumes/snippets'
@@ -259,7 +259,7 @@ function transformRemoteSupportServices(
   const { shared, storage } = volumes;
   if (doc.getIn(['services', 'functions'])) {
     rewriteServiceVolumes(doc, 'functions', (entry) =>
-      entry.includes('./volumes/functions') ? `${shared}:/home/deno:Z` : entry
+      entry.includes('./volumes/functions') ? `${shared}:/home/deno` : entry
     );
     addDependsOn(doc, 'functions', {
       dep: 'supabase-config-init',
@@ -270,7 +270,7 @@ function transformRemoteSupportServices(
   for (const svc of ['storage', 'imgproxy']) {
     if (!doc.getIn(['services', svc])) continue;
     rewriteServiceVolumes(doc, svc, (entry) =>
-      entry.includes('./volumes/storage') ? `${storage}:/var/lib/storage:Z` : entry
+      entry.includes('./volumes/storage') ? `${storage}:/var/lib/storage` : entry
     );
   }
 
@@ -281,7 +281,7 @@ function transformRemoteSupportServices(
     realtimeVols.items.some((item) => nodeItemToString(item).includes('./volumes/realtime'))
   );
   if (doc.getIn(['services', 'realtime']) && hasUpstreamRealtimeMount) {
-    doc.setIn(['services', 'realtime', 'volumes'], [`${shared}:/supabase-volumes:ro,z`]);
+    doc.setIn(['services', 'realtime', 'volumes'], [`${shared}:/supabase-volumes:ro`]);
     doc.setIn(
       ['services', 'realtime', 'entrypoint'],
       ['/bin/sh', '/supabase-volumes/realtime/docker-entrypoint.sh']
@@ -293,7 +293,7 @@ function transformRemoteSupportServices(
   }
 
   if (doc.getIn(['services', 'supavisor'])) {
-    doc.setIn(['services', 'supavisor', 'volumes'], [`${shared}:/supabase-volumes:ro,z`]);
+    doc.setIn(['services', 'supavisor', 'volumes'], [`${shared}:/supabase-volumes:ro`]);
     doc.setIn(['services', 'supavisor', 'ulimits'], {
       nofile: { soft: SUPAVISOR_NOFILE_LIMIT, hard: SUPAVISOR_NOFILE_LIMIT }
     });
@@ -315,7 +315,7 @@ function transformRemoteSupportServices(
 function transformRemoteLoggingServices(doc: Document, shared: string): void {
   if (doc.getIn(['services', 'vector'])) {
     rewriteServiceVolumes(doc, 'vector', (entry) =>
-      entry.includes('./volumes/logs/vector.yml') ? `${shared}:/supabase-volumes:ro,z` : entry
+      entry.includes('./volumes/logs/vector.yml') ? `${shared}:/supabase-volumes:ro` : entry
     );
     rewriteSeqCommand(doc, 'vector', {
       fromText: '/etc/vector/vector.yml',
