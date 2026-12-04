@@ -2409,4 +2409,65 @@ export default defineConfig({
       expect(purged.content).not.toContain('@francogp/domain-type/no-smooth-scroll-into-view');
     });
   });
+
+  describe('Vite 8 Deprecated css.devSourcemap Detection & Auto-Migration', () => {
+    it('flags deprecated css.devSourcemap under vite-plus-config-core', () => {
+      const cfg = defineAuditConfig({ name: 'vite8-host' });
+      const base = buildCanonicalVitePlusConfig(cfg, tempDir);
+      const withDeprecated = base.replace(
+        'export default defineConfig({',
+        'export default defineConfig({\n  css: {\n    devSourcemap: true\n  },'
+      );
+
+      const findings = auditVitePlusConfigContent(withDeprecated, 'vite.config.ts', cfg, tempDir);
+      const devSourcemapFindings = findings.filter(
+        (f) => f.ruleId === 'vite-plus-config-core' && f.message.includes('css.devSourcemap')
+      );
+      expect(devSourcemapFindings).toHaveLength(1);
+      expect(devSourcemapFindings[0]?.message).toContain('dev.sourcemap.css');
+    });
+
+    it('auto-migrates css.devSourcemap to dev.sourcemap.css and removes empty css block via syncViteConfigWithAuditConfig', () => {
+      const cfg = defineAuditConfig({ name: 'vite8-host' });
+      const base = buildCanonicalVitePlusConfig(cfg, tempDir);
+      const withDeprecated = base.replace(
+        'export default defineConfig({',
+        'export default defineConfig({\n  css: {\n    devSourcemap: true\n  },'
+      );
+      fs.writeFileSync(path.join(tempDir, 'vite.config.ts'), withDeprecated, 'utf-8');
+
+      const synced = syncViteConfigWithAuditConfig(tempDir, cfg);
+      expect(synced.modified).toBe(true);
+      expect(synced.content).not.toContain('devSourcemap');
+      expect(synced.content).not.toMatch(/\bcss:\s*\{\s*\}/u);
+      expect(synced.content).toContain('dev:');
+      expect(synced.content).toContain('sourcemap:');
+      expect(synced.content).toContain('css: true');
+
+      const afterFindings = auditVitePlusConfigContent(
+        synced.content,
+        'vite.config.ts',
+        cfg,
+        tempDir
+      );
+      expect(afterFindings.filter((f) => f.message.includes('css.devSourcemap'))).toHaveLength(0);
+    });
+
+    it('preserves existing css.preprocessorOptions and dev properties when migrating css.devSourcemap: false', () => {
+      const cfg = defineAuditConfig({ name: 'vite8-host' });
+      const base = buildCanonicalVitePlusConfig(cfg, tempDir);
+      const withBoth = base.replace(
+        'export default defineConfig({',
+        `export default defineConfig({\n  css: {\n    devSourcemap: false,\n    preprocessorOptions: { scss: { api: 'modern-compiler' } }\n  },\n  dev: {\n    port: 5173\n  },`
+      );
+      fs.writeFileSync(path.join(tempDir, 'vite.config.ts'), withBoth, 'utf-8');
+
+      const synced = syncViteConfigWithAuditConfig(tempDir, cfg);
+      expect(synced.modified).toBe(true);
+      expect(synced.content).not.toContain('devSourcemap');
+      expect(synced.content).toContain('preprocessorOptions');
+      expect(synced.content).toContain('port: 5173');
+      expect(synced.content).toContain('css: false');
+    });
+  });
 });

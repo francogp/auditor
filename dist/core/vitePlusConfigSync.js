@@ -7,7 +7,7 @@ import { CANONICAL_SYSTEM_IGNORE_GLOBS, getLockedSkillsIgnoreGlobs } from "./can
 import { getPackageJson, writePackageJson } from "./packageJson.js";
 import { toPosixRelative } from "./safePath.js";
 import { safeReadFileSync, safeRmSync, tryOrNull } from "./safeUtils.js";
-import { buildCanonicalVitePlusAstSource, extractAstPropertyBlock, extractEslintIgnoresFromAst, extractParsedConfigSummary, extractVitePluginsToModule, parseLegacyTestPropertyNode, rewriteModuleSpecifiersToVitePlusAst, sanitizeEmptyCatchClausesInViteConfig, synchronizeViteConfigAst } from "./viteConfigAst.js";
+import { buildCanonicalVitePlusAstSource, extractAstPropertyBlock, extractEslintIgnoresFromAst, extractParsedConfigSummary, extractVitePluginsToModule, migrateDeprecatedCssDevSourcemapInViteConfig, parseLegacyTestPropertyNode, rewriteModuleSpecifiersToVitePlusAst, sanitizeEmptyCatchClausesInViteConfig, synchronizeViteConfigAst } from "./viteConfigAst.js";
 import path from "node:path";
 import fs from "node:fs";
 import childProcess from "node:child_process";
@@ -196,6 +196,11 @@ function syncViteConfigWithAuditConfig(projectRoot, auditConfig) {
 	const catchSanitized = sanitizeEmptyCatchClausesInViteConfig(currentContent);
 	if (catchSanitized.modified) {
 		currentContent = catchSanitized.content;
+		requiresConfigWrite = true;
+	}
+	const cssSourcemapMigrated = migrateDeprecatedCssDevSourcemapInViteConfig(currentContent);
+	if (cssSourcemapMigrated.modified) {
+		currentContent = cssSourcemapMigrated.content;
 		requiresConfigWrite = true;
 	}
 	const pluginExtraction = extractVitePluginsToModule(currentContent, projectRoot);

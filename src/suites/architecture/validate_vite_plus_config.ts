@@ -29,6 +29,7 @@ import {
   resolveVitestRoots,
   resolveCanonicalLintRules,
   toCanonicalLintRuleName,
+  detectDeprecatedCssDevSourcemap,
   detectInlineVitePlugins,
   hasVitePluginsImportDeclaration,
   findConfigRootObject,
@@ -1811,6 +1812,23 @@ export function auditVitePlusConfigContent(
     });
   } else if (projectRoot) {
     findings.push(...validateModularPluginsDelegation(sf, fileName, projectRoot));
+  }
+
+  const deprecatedCssSourcemap = detectDeprecatedCssDevSourcemap(sf);
+  if (deprecatedCssSourcemap) {
+    findings.push({
+      suiteId: 'validate_vite_plus_config',
+      suiteName: 'Vite+ Unified Configuration Validator',
+      ruleId: 'vite-plus-config-core',
+      ruleDescription: 'Vite+: Root structure and core Vite+ sections',
+      severity: 'error',
+      file: fileName,
+      line: deprecatedCssSourcemap.line,
+      col: 1,
+      context: 'css.devSourcemap',
+      message:
+        "Deprecated Vite 8 option 'css.devSourcemap' detected in vite.config.ts. Migrate to 'dev.sourcemap.css' via 'npm run auditor:fix'."
+    });
   }
 
   if (auditConfig) {

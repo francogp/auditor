@@ -30,6 +30,7 @@ import {
   extractEslintIgnoresFromAst,
   extractParsedConfigSummary,
   extractVitePluginsToModule,
+  migrateDeprecatedCssDevSourcemapInViteConfig,
   parseLegacyTestPropertyNode,
   rewriteModuleSpecifiersToVitePlusAst,
   sanitizeEmptyCatchClausesInViteConfig,
@@ -289,6 +290,12 @@ export function syncViteConfigWithAuditConfig(
   const catchSanitized = sanitizeEmptyCatchClausesInViteConfig(currentContent);
   if (catchSanitized.modified) {
     currentContent = catchSanitized.content;
+    requiresConfigWrite = true;
+  }
+
+  const cssSourcemapMigrated = migrateDeprecatedCssDevSourcemapInViteConfig(currentContent);
+  if (cssSourcemapMigrated.modified) {
+    currentContent = cssSourcemapMigrated.content;
     requiresConfigWrite = true;
   }
 

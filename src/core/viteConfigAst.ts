@@ -4101,3 +4101,149 @@ export function sanitizeEmptyCatchClausesInViteConfig(content: string): {
     modified: true
   };
 }
+
+export function detectDeprecatedCssDevSourcemap(
+  sf: ts.SourceFile
+): { line: number; valueExpr: ts.Expression } | null {
+  const rootObj = findConfigRootObject(sf);
+  if (!rootObj) {
+    return null;
+  }
+  const cssProp = findPropertyAssignment(rootObj, 'css', sf);
+  if (!cssProp || !ts.isObjectLiteralExpression(cssProp.initializer)) {
+    return null;
+  }
+  const devSourcemapProp = findPropertyAssignment(cssProp.initializer, 'devSourcemap', sf);
+  if (!devSourcemapProp) {
+    return null;
+  }
+  const line = sf.getLineAndCharacterOfPosition(devSourcemapProp.getStart(sf)).line + 1;
+  return { line, valueExpr: devSourcemapProp.initializer };
+}
+
+function buildUpdatedDevProperty(
+  devProp: ts.PropertyAssignment | null,
+  valueExpr: ts.Expression,
+  sf: ts.SourceFile
+): ts.PropertyAssignment {
+  const createCssSourcemapObj = () =>
+    ts.factory.createObjectLiteralExpression(
+      [ts.factory.createPropertyAssignment('css', valueExpr)],
+      true
+    );
+
+  if (!devProp || !ts.isObjectLiteralExpression(devProp.initializer)) {
+    return ts.factory.createPropertyAssignment(
+      'dev',
+      ts.factory.createObjectLiteralExpression(
+        [ts.factory.createPropertyAssignment('sourcemap', createCssSourcemapObj())],
+        true
+      )
+    );
+  }
+
+  const devObj = devProp.initializer;
+  const sourcemapProp = findPropertyAssignment(devObj, 'sourcemap', sf);
+  if (!sourcemapProp) {
+    return ts.factory.updatePropertyAssignment(
+      devProp,
+      devProp.name,
+      ts.factory.updateObjectLiteralExpression(devObj, [
+        ...devObj.properties,
+        ts.factory.createPropertyAssignment('sourcemap', createCssSourcemapObj())
+      ])
+    );
+  }
+
+  if (!ts.isObjectLiteralExpression(sourcemapProp.initializer)) {
+    return devProp;
+  }
+
+  const sourcemapObj = sourcemapProp.initializer;
+  if (findPropertyAssignment(sourcemapObj, 'css', sf)) {
+    return devProp;
+  }
+
+  const updatedSourcemapProp = ts.factory.updatePropertyAssignment(
+    sourcemapProp,
+    sourcemapProp.name,
+    ts.factory.updateObjectLiteralExpression(sourcemapObj, [
+      ...sourcemapObj.properties,
+      ts.factory.createPropertyAssignment('css', valueExpr)
+    ])
+  );
+
+  const nextDevProps = devObj.properties.map((prop) =>
+    prop === sourcemapProp ? updatedSourcemapProp : prop
+  );
+  return ts.factory.updatePropertyAssignment(
+    devProp,
+    devProp.name,
+    ts.factory.updateObjectLiteralExpression(devObj, nextDevProps)
+  );
+}
+
+export function migrateDeprecatedCssDevSourcemapInViteConfig(content: string): {
+  content: string;
+  modified: boolean;
+} {
+  const sf = parseTsSourceFile(content, 'vite.config.ts');
+  const rootObj = findConfigRootObject(sf);
+  const detected = detectDeprecatedCssDevSourcemap(sf);
+  if (!rootObj || !detected) {
+    return { content, modified: false };
+  }
+
+  const cssProp = findPropertyAssignment(rootObj, 'css', sf);
+  if (!cssProp || !ts.isObjectLiteralExpression(cssProp.initializer)) {
+    return { content, modified: false };
+  }
+
+  const cssObj = cssProp.initializer;
+  const remainingCssProps = cssObj.properties.filter(
+    (prop) =>
+      !(ts.isPropertyAssignment(prop) && getPropertyKeyName(prop.name, sf) === 'devSourcemap')
+  );
+  const devProp = findPropertyAssignment(rootObj, 'dev', sf);
+  const updatedDevProp = buildUpdatedDevProperty(devProp, detected.valueExpr, sf);
+
+  const transformer: ts.TransformerFactory<ts.SourceFile> = (context) => {
+    return (source) => {
+      const visitor = (node: ts.Node): ts.Node => {
+        if (node === rootObj) {
+          const nextRootProps: ts.ObjectLiteralElementLike[] = [];
+          for (const prop of rootObj.properties) {
+            if (prop === cssProp) {
+              if (remainingCssProps.length > 0) {
+                nextRootProps.push(
+                  ts.factory.updatePropertyAssignment(
+                    cssProp,
+                    cssProp.name,
+                    ts.factory.updateObjectLiteralExpression(cssObj, remainingCssProps)
+                  )
+                );
+              }
+              continue;
+            }
+            if (prop === devProp) {
+              nextRootProps.push(updatedDevProp);
+              continue;
+            }
+            nextRootProps.push(prop);
+          }
+          if (!devProp) {
+            nextRootProps.push(updatedDevProp);
+          }
+          return ts.factory.updateObjectLiteralExpression(rootObj, nextRootProps);
+        }
+        return ts.visitEachChild(node, visitor, context);
+      };
+      return ts.visitNode(source, visitor) as ts.SourceFile;
+    };
+  };
+
+  return {
+    content: printTransformedSourceFile(sf, transformer),
+    modified: true
+  };
+}

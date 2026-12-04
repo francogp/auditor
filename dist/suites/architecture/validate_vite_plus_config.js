@@ -8,7 +8,7 @@ import { isPatternContainedInGlobs } from "../../core/globContainment.js";
 import { isPathContained, stripGlobSuffix, toPosixRelative } from "../../core/safePath.js";
 import "../../core/satelliteGlobMatcher.js";
 import { resolveEffectiveLintOverrides, toCanonicalLintRuleName } from "../../core/lintOverridesResolver.js";
-import { areStringArraysEqual, buildAllowedCoverageExcludes, buildExpectedCoverageIncludeGlobs, detectInlineVitePlugins, extractParsedConfigSummary, findConfigRootObject, getPropertyKeyName, hasVitePluginsImportDeclaration, isRuleValueCompliant, parseTsSourceFile, resolveCanonicalLintRules, resolveVitestRoots } from "../../core/viteConfigAst.js";
+import { areStringArraysEqual, buildAllowedCoverageExcludes, buildExpectedCoverageIncludeGlobs, detectDeprecatedCssDevSourcemap, detectInlineVitePlugins, extractParsedConfigSummary, findConfigRootObject, getPropertyKeyName, hasVitePluginsImportDeclaration, isRuleValueCompliant, parseTsSourceFile, resolveCanonicalLintRules, resolveVitestRoots } from "../../core/viteConfigAst.js";
 import { LEGACY_CONFIG_FILES, buildCanonicalVitePlusConfig, cleanHomebrewCompressionFiles, cleanLegacyConfigFiles, detectHomebrewCompressionImports, findHomebrewCompressionFiles, isVueProject, migrateHomebrewCompressionInViteConfig, repairVitePlusProject, resolveAuditConfigIgnoreGlobs, syncViteConfigWithAuditConfig } from "../../core/vitePlusConfigSync.js";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
@@ -1485,6 +1485,19 @@ function auditVitePlusConfigContent(content, fileName, auditConfig, projectRoot)
 		message: "Inline Vite plugins detected in vite.config.ts. To prevent TypeScript type recursion (TS2321) and enable granular plugin maintenance, Vite plugins must be declared in 'vite.plugins.ts' (imported by vite.config.ts). Run 'npm run auditor:fix' or 'auditor fix' to migrate automatically."
 	});
 	else if (projectRoot) findings.push(...validateModularPluginsDelegation(sf, fileName, projectRoot));
+	const deprecatedCssSourcemap = detectDeprecatedCssDevSourcemap(sf);
+	if (deprecatedCssSourcemap) findings.push({
+		suiteId: "validate_vite_plus_config",
+		suiteName: "Vite+ Unified Configuration Validator",
+		ruleId: "vite-plus-config-core",
+		ruleDescription: "Vite+: Root structure and core Vite+ sections",
+		severity: "error",
+		file: fileName,
+		line: deprecatedCssSourcemap.line,
+		col: 1,
+		context: "css.devSourcemap",
+		message: "Deprecated Vite 8 option 'css.devSourcemap' detected in vite.config.ts. Migrate to 'dev.sourcemap.css' via 'npm run auditor:fix'."
+	});
 	if (auditConfig) findings.push(...validateSynchronizedConfig(summary, fileName, auditConfig, projectRoot));
 	return findings;
 }

@@ -115,4 +115,12 @@ export declare function sanitizeEmptyCatchClausesInViteConfig(content: string): 
   content: string;
   modified: boolean;
 };
+export declare function detectDeprecatedCssDevSourcemap(sf: ts.SourceFile): {
+  line: number;
+  valueExpr: ts.Expression;
+} | null;
+export declare function migrateDeprecatedCssDevSourcemapInViteConfig(content: string): {
+  content: string;
+  modified: boolean;
+};
 export { DEFAULT_CANONICAL_LINT_RULES as CANONICAL_LINT_RULES_MAP, resolveDynamicTestExemptGlobs, resolveEffectiveLintOverrides, toCanonicalLintRuleName };
