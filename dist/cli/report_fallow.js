@@ -1,19 +1,19 @@
 #!/usr/bin/env node
+import { execSync, spawnSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
-import { isInCodeRoots } from "../core/auditCodeRoots.js";
 import { parseJsonObjectOutput } from "../core/reportUtils.js";
+import { isInCodeRoots } from "../core/auditCodeRoots.js";
 import { toPosixRelative } from "../core/safePath.js";
 import { renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
 import { resolveFallowBinary } from "../suites/architecture/validate_similar_code.js";
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES, bootstrapCliProject, isMainModule, resolveCoverageArgs } from "./cliUtils.js";
 import { runFlagsReport } from "./report_flags.js";
 import { runGuardReport } from "./report_guard.js";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
-import { execSync, spawnSync } from "node:child_process";
 // src/cli/report_fallow.ts
 /**
 * src/cli/report_fallow.ts
@@ -83,8 +83,24 @@ const FALLOW_REPORT_ARGS = {
 	repo: {
 		type: "string",
 		description: "Target GitHub repository slug (e.g. owner/repo) for Cloud inspection"
+	},
+	mutant: {
+		type: "string",
+		description: "Mutant ID to inspect (fallow mutation inspect <id>)"
+	},
+	base: {
+		type: "string",
+		description: "Base git ref for mutation plan/run (e.g. main)"
+	},
+	"allow-dirty": {
+		type: "boolean",
+		default: false,
+		description: "Pass --allow-dirty to fallow mutation run/recheck"
 	}
 };
+function parseOptionalTrimmedString(value) {
+	return typeof value === "string" && value.trim().length > 0 ? value.trim() : void 0;
+}
 function parseCommandLineArgs() {
 	const parsed = parseCittyArgs(FALLOW_REPORT_ARGS, getProcessCliArgs());
 	const positionals = parsed._.map(String);
@@ -106,7 +122,12 @@ function parseCommandLineArgs() {
 		human,
 		retirement: Boolean(parsed.retirement),
 		cloud: Boolean(parsed.cloud),
-		repo: typeof parsed.repo === "string" && parsed.repo.trim().length > 0 ? parsed.repo.trim() : void 0,
+		repo: parseOptionalTrimmedString(parsed.repo),
+		mutation: {
+			mutant: parseOptionalTrimmedString(parsed.mutant),
+			base: parseOptionalTrimmedString(parsed.base),
+			allowDirty: Boolean(parsed["allow-dirty"])
+		},
 		positionals
 	};
 }
@@ -116,34 +137,44 @@ function setFallowCommandRunner(runner) {
 }
 function runFallowCommand(command, extraArgs = []) {
 	if (customFallowRunner) return customFallowRunner(command, extraArgs);
-	try {
-		const effectiveExtra = [...extraArgs];
-		if (command.startsWith("health")) {
-			if (!effectiveExtra.includes("--report-only")) effectiveExtra.push("--report-only");
-			if (!effectiveExtra.includes("--coverage")) {
-				const covArgs = resolveCoverageArgs();
-				if (covArgs.length > 0) effectiveExtra.push(...covArgs);
-			}
+	const effectiveExtra = [...extraArgs];
+	if (command.startsWith("health")) {
+		if (!effectiveExtra.includes("--report-only")) effectiveExtra.push("--report-only");
+		if (!effectiveExtra.includes("--coverage")) {
+			const covArgs = resolveCoverageArgs();
+			if (covArgs.length > 0) effectiveExtra.push(...covArgs);
 		}
-		const args = [
-			"--format",
-			"json",
-			...effectiveExtra
-		];
-		const cmd = `node "${resolveFallowBinary(process.cwd()) ?? path.resolve(process.cwd(), "node_modules/fallow/bin/fallow")}" ${command} ${args.join(" ")}`;
-		const stdout = execSync(cmd, {
-			encoding: "utf8",
-			stdio: [
-				"pipe",
-				"pipe",
-				"ignore"
-			],
-			maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES
-		});
-		return parseJsonObjectOutput(stdout);
-	} catch (e) {
-		return parseJsonObjectOutput(e);
 	}
+	const args = [
+		"--format",
+		"json",
+		...effectiveExtra
+	];
+	const fallowBin = resolveFallowBinary(process.cwd()) ?? path.resolve(process.cwd(), "node_modules/fallow/bin/fallow");
+	const result = spawnSync(process.execPath, [
+		fallowBin,
+		command,
+		...args
+	], {
+		encoding: "utf8",
+		stdio: [
+			"pipe",
+			"pipe",
+			"pipe"
+		],
+		maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES
+	});
+	if (result.error) {
+		console.error(`[Fallow] ${result.error.message}`);
+		return null;
+	}
+	const parsed = parseJsonObjectOutput(result.stdout ?? "");
+	if (result.status !== 0 && parsed === null) {
+		const stderrText = (result.stderr ?? "").trim();
+		if (stderrText.length > 0) console.error(`[Fallow] ${stderrText}`);
+		return null;
+	}
+	return parsed;
 }
 function reportDupes(top, json, human = false) {
 	const groups = runFallowCommand("dupes")?.clone_groups || [];
@@ -830,26 +861,70 @@ function reportSharedState(options) {
 	}
 	console.log("");
 }
+function resolveMutationMode(category, options) {
+	const pos = options.positionals ?? [];
+	if (category === "mutation-tasks" || pos.includes("tasks")) return "tasks";
+	if (pos.includes("inspect") || options.mutation?.mutant) return "inspect";
+	if (pos.includes("recheck")) return "recheck";
+	if (pos.includes("run")) return "run";
+	if (pos.includes("export")) return "export";
+	return "plan";
+}
+function buildMutationSubArgs(mode, mutationOptions) {
+	if (mode === "tasks") return ["tasks"];
+	if (mode === "export") return ["export"];
+	if (mode === "inspect" && mutationOptions?.mutant) return ["inspect", mutationOptions.mutant];
+	if (mode === "recheck") return mutationOptions?.allowDirty ? ["--recheck", "--allow-dirty"] : ["--recheck"];
+	if (mode === "run") {
+		const args = [];
+		if (mutationOptions?.base) args.push("--base", mutationOptions.base);
+		if (mutationOptions?.allowDirty) args.push("--allow-dirty");
+		return args;
+	}
+	return mutationOptions?.base ? [
+		"--plan",
+		"--base",
+		mutationOptions.base
+	] : ["--plan"];
+}
+function emitMutationError(errorMessage, json, data) {
+	if (json) console.log(JSON.stringify(data ?? {
+		error: true,
+		message: errorMessage
+	}, null, 2));
+	else console.error(`[Error] ${errorMessage}`);
+	process.exitCode = 1;
+}
 function reportMutation(category, options) {
 	const json = options.json;
 	const human = options.human ?? false;
-	const pos = options.positionals ?? [];
-	const isTasks = category === "mutation-tasks" || pos.includes("tasks");
-	const isExport = pos.includes("export");
-	const data = runFallowCommand("mutation", isTasks ? ["tasks"] : isExport ? ["export"] : ["--plan"]);
+	const mode = resolveMutationMode(category, options);
+	if (mode === "inspect" && !options.mutation?.mutant) {
+		emitMutationError("Missing required mutant=<id> for mutation inspect mode.", json);
+		return;
+	}
+	if ((mode === "recheck" || mode === "run") && !json) console.log(`[Warning] Running fallow mutation (${mode}) executes the project test suite against mutants.`);
+	const data = runFallowCommand("mutation", buildMutationSubArgs(mode, options.mutation));
+	if (!data || data.error) {
+		emitMutationError(data?.message ?? "Fallow mutation command failed.", json, data);
+		return;
+	}
 	if (json) {
-		console.log(JSON.stringify(data ?? {}, null, 2));
+		console.log(JSON.stringify(data, null, 2));
 		return;
 	}
-	const kind = data?.kind || (isTasks ? "mutation-tasks" : "mutation-plan");
-	const counts = data?.counts || {};
-	const totalPlanned = counts.planned ?? counts.total ?? 0;
+	const kind = data.kind ?? `mutation-${mode}`;
+	const counts = data.counts ?? data.summary?.counts;
+	const totalPlanned = counts?.planned ?? counts?.total ?? data.summary?.tasks ?? (data.mutant_id ? 1 : 0);
+	const scoreValue = data.summary?.score ?? data.score;
 	if (!human) {
-		console.log(`[Fallow] Mutation mode: ${kind} | Planned: ${totalPlanned} | Pending: ${counts.pending ?? 0}`);
+		console.log(`[Fallow] Mutation mode: ${kind} | Planned: ${totalPlanned} | Pending: ${counts?.pending ?? data.summary?.tasks ?? 0}`);
 		return;
 	}
-	console.log("\n" + renderBanner("TEST MUTATION ANALYSIS (FALLOW)", `Mode: ${kind} | Planned: ${totalPlanned} | Score: ${data?.score ?? "N/A"}`));
-	const mutants = data?.mutants || [];
+	console.log("\n" + renderBanner("TEST MUTATION ANALYSIS (FALLOW)", `Mode: ${kind} | Planned: ${totalPlanned} | Score: ${scoreValue ?? "N/A"}`));
+	const listMutants = data.mutants ?? data.tasks ?? [];
+	const flatInspectMutant = data.mutant_id ? [data] : [];
+	const mutants = listMutants.length > 0 ? listMutants : flatInspectMutant;
 	if (mutants.length === 0) {
 		console.log("\n  " + styleText(["bold", "green"], "[OK] 0 open mutation tasks. Test suite coverage matches current change scope.\n"));
 		return;
@@ -880,11 +955,11 @@ function reportMutation(category, options) {
 			key: "status"
 		}
 	];
-	const mutRows = mutants.slice(0, 20).map((m, idx) => ({
+	const mutRows = mutants.slice(0, DEFAULT_TOP_LIMIT).map((m, idx) => ({
 		index: String(idx + 1),
 		operator: m.operator || "unknown",
 		location: `${m.file || "unknown"}:${m.line ?? 0}`,
-		status: m.status || "planned"
+		status: m.report_status ?? m.disposition ?? m.status ?? "planned"
 	}));
 	console.log(renderBoxTable(mutCols, mutRows));
 	console.log("");
@@ -1196,10 +1271,10 @@ function reportViz(json, human = false) {
 	const scratchDir = path.resolve(process.cwd(), "scratch");
 	const targetHtml = path.resolve(scratchDir, "fallow_map.html");
 	const defaultHtml = path.resolve(process.cwd(), "fallow-viz.html");
-	if (!fs.existsSync(scratchDir)) fs.mkdirSync(scratchDir, { recursive: true });
+	if (!fsSync.existsSync(scratchDir)) fsSync.mkdirSync(scratchDir, { recursive: true });
 	try {
 		if (customFallowRunner) {
-			fs.writeFileSync(targetHtml, "<html><body>Mock Viz</body></html>", "utf-8");
+			fsSync.writeFileSync(targetHtml, "<html><body>Mock Viz</body></html>", "utf-8");
 			if (json) console.log(JSON.stringify({
 				success: true,
 				outputPath: "scratch/fallow_map.html",
@@ -1219,9 +1294,9 @@ function reportViz(json, human = false) {
 			],
 			maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES
 		});
-		if (fs.existsSync(defaultHtml)) {
-			if (!fs.existsSync(targetHtml)) fs.copyFileSync(defaultHtml, targetHtml);
-			fs.unlinkSync(defaultHtml);
+		if (fsSync.existsSync(defaultHtml)) {
+			if (!fsSync.existsSync(targetHtml)) fsSync.copyFileSync(defaultHtml, targetHtml);
+			fsSync.unlinkSync(defaultHtml);
 		}
 		if (json) {
 			console.log(JSON.stringify({
@@ -1409,6 +1484,12 @@ function reportDoctor(json, human = false) {
 	console.log("\n" + renderBoxTable(doctorCols, doctorRows) + "\n");
 	return overallStatus === "fail" ? 2 : 0;
 }
+const handleMutationReport = (_top, json, human, extra) => reportMutation("mutation", {
+	json,
+	human,
+	positionals: extra.positionals,
+	mutation: extra.mutation
+});
 const REPORT_DISPATCH_MAP = {
 	doctor: (_top, json, human) => reportDoctor(json, human),
 	aliases: (top, json, human) => reportAliases(top, json, human),
@@ -1434,21 +1515,14 @@ const REPORT_DISPATCH_MAP = {
 		json,
 		human
 	}),
-	mutation: (_top, json, human, extra) => reportMutation("mutation", {
-		json,
-		human,
-		positionals: extra.positionals
-	}),
+	mutation: handleMutationReport,
 	"mutation-tasks": (_top, json, human, extra) => reportMutation("mutation-tasks", {
 		json,
 		human,
-		positionals: extra.positionals
+		positionals: extra.positionals,
+		mutation: extra.mutation
 	}),
-	mutants: (_top, json, human, extra) => reportMutation("mutation", {
-		json,
-		human,
-		positionals: extra.positionals
-	}),
+	mutants: handleMutationReport,
 	"coverage-gaps": (top, json, human) => reportCoverageGaps(top, json, human),
 	coverage_gaps: (top, json, human) => reportCoverageGaps(top, json, human),
 	gaps: (top, json, human) => reportCoverageGaps(top, json, human),
@@ -1470,12 +1544,13 @@ const REPORT_DISPATCH_MAP = {
 	complexity: (_top, json) => executeComplexityReport(json)
 };
 function runFallowReportCli() {
-	const { category, top, jsonOutput, human, retirement, positionals, repo } = parseCommandLineArgs();
+	const { category, top, jsonOutput, human, retirement, positionals, repo, mutation } = parseCommandLineArgs();
 	const handler = REPORT_DISPATCH_MAP[category];
 	const exitCode = handler ? handler(top, jsonOutput, human, {
 		retirement,
 		positionals,
-		repo
+		repo,
+		mutation
 	}) ?? process.exitCode ?? 0 : (reportAllSummary(jsonOutput, human), process.exitCode ?? 0);
 	if (exitCode !== 0) process.exit(exitCode);
 }

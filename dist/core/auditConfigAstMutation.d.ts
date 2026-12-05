@@ -1,3 +1,7 @@
+/**
+ * src/core/auditConfigAstMutation.ts
+ * Low-level ts-morph AST property tree and array mutations for audit configuration files.
+ */
 import { ArrayLiteralExpression, ObjectLiteralExpression, SourceFile, SyntaxKind } from "ts-morph";
 export declare function valueToTsMorphInitializer(val: unknown): string;
 export declare function getNormalizedPropName(prop: {

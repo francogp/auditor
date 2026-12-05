@@ -1,11 +1,11 @@
 #!/usr/bin/env node
+import fsSync from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { safeJsonParse, safeReadFileSync } from "../core/safeUtils.js";
 import { isMainModule } from "./cliUtils.js";
 import { runSetup } from "./setup_env.js";
-import path from "node:path";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
 // src/cli/check_environment.ts
 /**
 * src/cli/check_environment.ts
@@ -46,8 +46,8 @@ function getAuditorEngines() {
 	const currentFilePath = fileURLToPath(import.meta.url);
 	let dir = path.dirname(currentFilePath);
 	const auditorPackageJsonPath = path.resolve(dir, "../../package.json");
-	if (fs.existsSync(auditorPackageJsonPath)) {
-		const data = JSON.parse(fs.readFileSync(auditorPackageJsonPath, "utf8"));
+	if (fsSync.existsSync(auditorPackageJsonPath)) {
+		const data = JSON.parse(fsSync.readFileSync(auditorPackageJsonPath, "utf8"));
 		if (data.engines?.node && data.engines?.npm) return {
 			node: data.engines.node,
 			npm: data.engines.npm
@@ -55,7 +55,7 @@ function getAuditorEngines() {
 	}
 	while (dir !== path.dirname(dir)) {
 		const candidate = path.join(dir, "package.json");
-		if (fs.existsSync(candidate)) {
+		if (fsSync.existsSync(candidate)) {
 			const raw = safeReadFileSync(candidate);
 			if (raw) {
 				const data = safeJsonParse(raw);
@@ -134,11 +134,11 @@ function validateRuntimeEnvironment(hostPkg, projectName, verbose = true) {
 function checkEnvironment(targetDir = process.cwd(), autoRemediate = true) {
 	const parsed = parseCittyArgs(CHECK_ENV_ARGS, getProcessCliArgs());
 	const hostPkgPath = path.resolve(targetDir, "package.json");
-	if (!fs.existsSync(hostPkgPath)) {
+	if (!fsSync.existsSync(hostPkgPath)) {
 		console.error(`[check_environment] package.json not found in ${targetDir}`);
 		return false;
 	}
-	const hostPkg = JSON.parse(fs.readFileSync(hostPkgPath, "utf8"));
+	const hostPkg = JSON.parse(fsSync.readFileSync(hostPkgPath, "utf8"));
 	const projectName = hostPkg.name || path.basename(targetDir);
 	const isDeclaredValid = validateHostEnginesDeclaration(hostPkg, projectName, false);
 	const isRuntimeValid = isDeclaredValid && validateRuntimeEnvironment(hostPkg, projectName, false);
@@ -146,10 +146,10 @@ function checkEnvironment(targetDir = process.cwd(), autoRemediate = true) {
 	const setupScriptName = process.platform === "win32" ? "setup-windows.ps1" : "setup-linux.sh";
 	const setupScriptPath = path.resolve(targetDir, setupScriptName);
 	const isPreinstallHook = process.env.npm_lifecycle_event === "preinstall" || Boolean(parsed.preinstall) || parsed.mode === "preinstall";
-	if (autoRemediate && !isPreinstallHook && fs.existsSync(setupScriptPath)) {
+	if (autoRemediate && !isPreinstallHook && fsSync.existsSync(setupScriptPath)) {
 		console.log(`\n\x1b[36m\x1b[1m🔄 Environment drift detected in ${projectName}. Automatically running ${setupScriptName} to synchronize environment...\x1b[0m\n`);
 		if (runSetup([], targetDir) === 0) {
-			const refreshedPkg = JSON.parse(fs.readFileSync(hostPkgPath, "utf8"));
+			const refreshedPkg = JSON.parse(fsSync.readFileSync(hostPkgPath, "utf8"));
 			const refreshedDeclared = validateHostEnginesDeclaration(refreshedPkg, projectName, false);
 			const refreshedRuntime = refreshedDeclared && validateRuntimeEnvironment(refreshedPkg, projectName, false);
 			if (refreshedDeclared && refreshedRuntime) {

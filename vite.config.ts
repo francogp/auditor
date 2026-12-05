@@ -22,6 +22,7 @@ const LOCKED_SKILLS_IGNORE_PATTERNS = [
   '.agents/skills/docker-sandboxes-network-credentials/**',
   '.agents/skills/domain-modeling/**',
   '.agents/skills/fallow/**',
+  '.agents/skills/fallow-mutation/**',
   '.agents/skills/fallow-review/**',
   '.agents/skills/fallow-setup/**',
   '.agents/skills/find-skills/**',

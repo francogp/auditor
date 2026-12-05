@@ -1,7 +1,7 @@
-import { AUDITOR_DIR, AUDIT_CONFIG_FILE, LEGACY_ROOT_CONFIG_FILES } from "./auditConfigTypes.js";
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
+import { AUDITOR_DIR, AUDIT_CONFIG_FILE, LEGACY_ROOT_CONFIG_FILES } from "./auditConfigTypes.js";
 // src/core/auditConfigLayout.ts
 /**
 * packages/auditor/src/core/auditConfigLayout.ts
@@ -14,7 +14,7 @@ enableCompileCache();
 * Fails loudly when a configuration still lives at the project root (pre-`.auditor/` layout).
 */
 function assertNoLegacyRootConfig(projectRoot) {
-	const legacy = LEGACY_ROOT_CONFIG_FILES.filter((f) => fs.existsSync(path.resolve(projectRoot, f)));
+	const legacy = LEGACY_ROOT_CONFIG_FILES.filter((f) => fsSync.existsSync(path.resolve(projectRoot, f)));
 	if (legacy.length > 0) throw new Error(`[AuditConfig] Root-level ${legacy.join(", ")} is no longer supported: auditor configuration lives in '${AUDITOR_DIR}/'. Run 'auditor fix' (or 'npm run auditor:fix') to move it to '${AUDIT_CONFIG_FILE}' and rewrite its relative imports.`);
 }
 /**

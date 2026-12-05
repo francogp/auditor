@@ -1,13 +1,13 @@
 #!/usr/bin/env node
+import fsSync from "node:fs";
+import path from "node:path";
 import "../core/auditConfig.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
-import { isSelfProviderProject } from "../core/auditProjectIdentity.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
+import { isSelfProviderProject } from "../core/auditProjectIdentity.js";
 import { isGitSafetyHookActive, syncGitSafetyHook } from "../core/gitSafetyHook.js";
 import { safeJsonParse, safeReadFileSync } from "../core/safeUtils.js";
 import { isMainModule } from "./cliUtils.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/cli/init_agent.ts
 /**
 * src/cli/init_agent.ts
@@ -27,7 +27,7 @@ function registerAgentEntry(filePath, entryPath, matchFn, dryRun) {
 	if (config.entries?.some((e) => matchFn(e.path))) return false;
 	config.entries = config.entries ?? [];
 	config.entries.push({ path: entryPath });
-	if (!dryRun) fs.writeFileSync(filePath, JSON.stringify(config, null, 2) + "\n", "utf8");
+	if (!dryRun) fsSync.writeFileSync(filePath, JSON.stringify(config, null, 2) + "\n", "utf8");
 	return true;
 }
 function syncExecutionHygieneRule(agentsDir, dryRun) {
@@ -39,8 +39,8 @@ function syncExecutionHygieneRule(agentsDir, dryRun) {
 	const targetRulePath = path.join(targetRulesDir, "auditor-execution-hygiene.md");
 	if (safeReadFileSync(targetRulePath) === content) return false;
 	if (!dryRun) {
-		fs.mkdirSync(targetRulesDir, { recursive: true });
-		fs.writeFileSync(targetRulePath, content, "utf-8");
+		fsSync.mkdirSync(targetRulesDir, { recursive: true });
+		fsSync.writeFileSync(targetRulePath, content, "utf-8");
 	}
 	return true;
 }
@@ -54,7 +54,7 @@ function initAgentSkill(options = {}) {
 		created: false
 	};
 	const agentsDir = path.join(targetDir, ".agents");
-	if (!fs.existsSync(agentsDir) && !options.dryRun) fs.mkdirSync(agentsDir, { recursive: true });
+	if (!fsSync.existsSync(agentsDir) && !options.dryRun) fsSync.mkdirSync(agentsDir, { recursive: true });
 	const pluginCreated = registerAgentEntry(path.join(agentsDir, "plugins.json"), "node_modules/@francogp/auditor", (p) => p === "node_modules/@francogp/auditor" || p.endsWith("@francogp/auditor"), options.dryRun);
 	const skillsCreated = registerAgentEntry(path.join(agentsDir, "skills.json"), "node_modules/@francogp/auditor/.agents/skills", (p) => p === "node_modules/@francogp/auditor/.agents/skills" || p.includes("@francogp/auditor"), options.dryRun);
 	const config = getAuditConfig(targetDir);

@@ -1,3 +1,8 @@
+/**
+ * src/supabase/index.ts
+ *
+ * Public entrypoint for `@francogp/auditor/supabase`.
+ */
 import { DEFAULT_SUPABASE_DOCKER_CONFIG, SUPABASE_DOCKER_SCHEMA_VERSION, SUPABASE_LITE_STORAGE_MODES, SUPABASE_PROFILE_KINDS, SUPABASE_SCHEMA_HEADER_PREFIX, SupabaseComposeTransformOptions, SupabaseComposeTransformResult, SupabaseDockerConfig, SupabaseDockerExtensionsConfig, SupabaseDockerImageConfig, SupabaseLiteComposeTarget, SupabaseLiteCredentials, SupabaseLiteNginxConfig, SupabaseLiteProfileConfig, SupabaseLiteRuntimeEnv, SupabaseLiteStorageMode, SupabaseLocalFullProfileConfig, SupabaseMigrationSyncResult, SupabaseProfileKind, SupabaseRemoteProfileConfig, SupabaseUpgradeManifest, SupabaseUpgradeManifestInput, SupabaseUpgradeOptions, SupabaseUpstreamMetadata, SupabaseValidationReport, parseSupabaseSchemaHeader, stampSupabaseSchemaHeader, validateSupabaseDockerConfig } from "./supabaseConfigTypes.js";
 import { UPSTREAM_GIT_CWD_MODES, UpstreamGitCwdMode, UpstreamGitStep, buildUpstreamCloneGitSteps, cloneUpstreamSupabaseDocker, generateCustomDbDockerfile, inspectUpstreamCompose, parsePostgresMajorVersion, regenerateCustomDbDockerfile, syncUpstreamDockerTree } from "./upstreamSync.js";
 import { buildDummyValidationEnv, extractComposeEnvPlaceholders, transformLocalFullComposeYaml, transformRemoteComposeYaml, validateComposeWithDocker } from "./composeAstEngine.js";

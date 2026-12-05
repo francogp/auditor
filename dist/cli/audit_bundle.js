@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-import { assertAuditConfigComplete } from "../core/auditConfigValidators.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import zlib from "node:zlib";
 import "../core/auditConfig.js";
 import { normalizePosixPath } from "../core/reportUtils.js";
 import { getAuditConfig, loadAuditConfig } from "../core/auditConfigLoader.js";
 import "../core/auditContract.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
+import { assertAuditConfigComplete } from "../core/auditConfigValidators.js";
 import "../core/safePath.js";
 import { safeJsonParse, tryCatchSync, tryOrDefault, tryOrUndefined } from "../core/safeUtils.js";
 import { formatStatusBadge, renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
 import { isHumanConsoleMode, isMainModule } from "./cliUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import zlib from "node:zlib";
 // src/cli/audit_bundle.ts
 /**
 * src/cli/audit_bundle.ts
@@ -61,10 +61,10 @@ function aggregateModuleSizes(data, heavyChunkThreshold = DEFAULT_HEAVY_CHUNK_TH
 	})).sort((a, b) => b.rendered - a.rendered);
 }
 function auditSingleChunk(filename, fullPath, budgets, unbudgetedLimit = DEFAULT_UNBUDGETED_CHUNK_LIMIT) {
-	const sizeBytes = fs.statSync(fullPath).size;
+	const sizeBytes = fsSync.statSync(fullPath).size;
 	const sizeKB = (sizeBytes / BYTES_PER_KB).toFixed(1);
 	const gzipInfo = tryOrUndefined(() => {
-		const content = fs.readFileSync(fullPath);
+		const content = fsSync.readFileSync(fullPath);
 		const bytes = zlib.gzipSync(content).length;
 		return {
 			bytes,
@@ -123,12 +123,12 @@ function auditSingleChunk(filename, fullPath, budgets, unbudgetedLimit = DEFAULT
 	};
 }
 function auditVisualizerStats(statsFilePath, dupeLimitBytes, topLimit) {
-	if (!fs.existsSync(statsFilePath)) return {
+	if (!fsSync.existsSync(statsFilePath)) return {
 		topModules: [],
 		duplicateViolations: [],
 		dupeErrors: 0
 	};
-	const visualizerData = parseVisualizerData(fs.readFileSync(statsFilePath, "utf8"));
+	const visualizerData = parseVisualizerData(fsSync.readFileSync(statsFilePath, "utf8"));
 	if (!visualizerData) return {
 		topModules: [],
 		duplicateViolations: [],
@@ -148,9 +148,9 @@ function auditVisualizerStats(statsFilePath, dupeLimitBytes, topLimit) {
 	};
 }
 function discoverCompiledChunks(targetDir) {
-	if (!fs.existsSync(targetDir)) return [];
+	if (!fsSync.existsSync(targetDir)) return [];
 	return tryOrDefault(() => {
-		const entries = fs.readdirSync(targetDir, {
+		const entries = fsSync.readdirSync(targetDir, {
 			withFileTypes: true,
 			recursive: true
 		});
@@ -191,9 +191,9 @@ function auditCompiledChunks(distDir, exemptPrefixes, budgets) {
 }
 function resolveDistDir(projectRoot, configuredDistDir = "dist/assets") {
 	const resolved = path.resolve(projectRoot, configuredDistDir);
-	if (fs.existsSync(resolved)) return resolved;
+	if (fsSync.existsSync(resolved)) return resolved;
 	const fallbackDist = path.resolve(projectRoot, "dist");
-	if (fs.existsSync(fallbackDist)) return fallbackDist;
+	if (fsSync.existsSync(fallbackDist)) return fallbackDist;
 	return resolved;
 }
 async function runBundleAudit(projectRoot = process.cwd()) {
@@ -213,7 +213,7 @@ async function runBundleAudit(projectRoot = process.cwd()) {
 	const { chunkResults, chunkErrors, chunkWarnings } = auditCompiledChunks(distDir, bundleConfig?.exemptChunkPrefixes ?? [], bundleConfig?.budgets ?? []);
 	let totalErrors = dupeErrors + chunkErrors;
 	const totalWarnings = chunkWarnings;
-	if (!(fs.existsSync(statsFilePath) || chunkResults.length > 0 || fs.existsSync(distDir))) totalErrors++;
+	if (!(fsSync.existsSync(statsFilePath) || chunkResults.length > 0 || fsSync.existsSync(distDir))) totalErrors++;
 	return {
 		success: totalErrors === 0,
 		totalErrors,
@@ -238,7 +238,7 @@ async function executeCli(rawArgs = getProcessCliArgs()) {
 	}
 	const statsFilePath = path.resolve(projectRoot, bundleConfig?.statsFile ?? "scratch/bundle_stats.html");
 	const distDir = resolveDistDir(projectRoot, bundleConfig?.distDir);
-	if (!fs.existsSync(statsFilePath) && !fs.existsSync(distDir)) {
+	if (!fsSync.existsSync(statsFilePath) && !fsSync.existsSync(distDir)) {
 		console.error("\n[FAIL] Error: No production build artifacts or dist directory found.");
 		console.error(`   - Expected dist directory: ${path.relative(projectRoot, distDir)}`);
 		console.error("\nRun first: npm run build or vp pack\n");
@@ -248,7 +248,7 @@ async function executeCli(rawArgs = getProcessCliArgs()) {
 	if (!isHuman) {
 		console.log(`[Bundle] Chunks: ${result.chunkResults.length} | Top Modules: ${result.topModules.length} | Duplicate Violations: ${result.duplicateViolations.length} | Errors: ${result.totalErrors}`);
 		for (const c of result.chunkResults) console.log(`  [Chunk] ${c.filename}: ${c.sizeKB} KB (gzip: ${c.gzipKB ?? "N/A"} KB) status=${c.status} note=${c.note}`);
-		if (result.duplicateViolations.length > 0) for (const v of result.duplicateViolations) console.error(`  [Duplicate] ${v}`);
+		for (const v of result.duplicateViolations) console.error(`  [Duplicate] ${v}`);
 		if (!result.success) {
 			console.error(`[Bundle] Status: FAIL (${result.totalErrors} error(s) detected)`);
 			process.exit(1);
@@ -353,8 +353,8 @@ async function executeCli(rawArgs = getProcessCliArgs()) {
 	}
 	const scratchDir = path.resolve(projectRoot, "scratch/audits/architecture");
 	tryCatchSync(() => {
-		fs.mkdirSync(scratchDir, { recursive: true });
-		fs.writeFileSync(path.join(scratchDir, "latest_audit_bundle.json"), JSON.stringify(result, null, 2), "utf8");
+		fsSync.mkdirSync(scratchDir, { recursive: true });
+		fsSync.writeFileSync(path.join(scratchDir, "latest_audit_bundle.json"), JSON.stringify(result, null, 2), "utf8");
 	});
 	if (!result.success) {
 		console.error(`\n[FAIL] Bundle audit failed: ${result.totalErrors} error(s) detected.\n`);

@@ -1,15 +1,15 @@
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { toPosixRelative } from "../../core/safePath.js";
-import { scanCliContractAst } from "../../analyzers/cliContracts/cliContractScanner.js";
-import { CLI_CONTRACT_RULES } from "../../analyzers/cliContracts/cliContractTypes.js";
-import { AuditedDocument } from "../../core/auditedDocument.js";
-import "../../core/auditConfig.js";
-import "../../core/auditCoverage.js";
-import { BaseAuditor, FileScanAuditor, SCANNABLE_EXTENSIONS, assertSafePathComponent, collectRepositoryFiles, createRuleCapabilities, resolveFileScanRoots } from "../../core/auditorBase.js";
-import { getPackageJson, writePackageJson } from "../../core/packageJson.js";
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
+import { scanCliContractAst } from "../../analyzers/cliContracts/cliContractScanner.js";
+import { CLI_CONTRACT_RULES } from "../../analyzers/cliContracts/cliContractTypes.js";
+import "../../core/auditConfig.js";
+import "../../core/auditCoverage.js";
+import { AuditedDocument } from "../../core/auditedDocument.js";
+import { BaseAuditor, FileScanAuditor, SCANNABLE_EXTENSIONS, assertSafePathComponent, collectRepositoryFiles, createRuleCapabilities, resolveFileScanRoots } from "../../core/auditorBase.js";
+import { getPackageJson, writePackageJson } from "../../core/packageJson.js";
 // src/suites/architecture/validate_cli_contracts.ts
 /**
 * src/suites/architecture/validate_cli_contracts.ts
@@ -55,7 +55,7 @@ function auditCliContracts(targetDir = process.cwd()) {
 	const candidateFiles = [];
 	for (const rootRel of configuredRoots) {
 		const absRoot = path.resolve(targetDir, rootRel);
-		if (fs.existsSync(absRoot)) candidateFiles.push(...collectRepositoryFiles(absRoot, targetDir, ignoredGlobs, CLI_CONTRACT_EXTENSIONS));
+		if (fsSync.existsSync(absRoot)) candidateFiles.push(...collectRepositoryFiles(absRoot, targetDir, ignoredGlobs, CLI_CONTRACT_EXTENSIONS));
 	}
 	const countsByRule = initCliRuleCounters();
 	const violations = [];
@@ -63,7 +63,7 @@ function auditCliContracts(targetDir = process.cwd()) {
 		const posixRel = toPosixRelative(targetDir, absFile);
 		let sourceText;
 		try {
-			sourceText = fs.readFileSync(absFile, "utf-8");
+			sourceText = fsSync.readFileSync(absFile, "utf-8");
 		} catch {
 			continue;
 		}

@@ -1,12 +1,12 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { executeNodeCli, resolvePackageBin } from "../../cli/cliUtils.js";
 import { SATELLITE_CONFIG_EXPLANATIONS } from "../../core/auditContract.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { buildSmartAppControlViolationFields, detectWindowsSmartAppControlBlock } from "../../core/auditorEnvironment.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
 import { getVitePlusDefaultExcludeGlobs } from "../../core/vitePlusConfigSync.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_oxfmt.ts
 /**
 * src/suites/architecture/validate_oxfmt.ts
@@ -45,13 +45,13 @@ function parseOxfmtResults(checkOutput, projectRoot, options = {}) {
 		const plainLine = stripAnsiEscapes(line).trim();
 		if (!plainLine || plainLine.startsWith("(node:") || plainLine.startsWith("[WARN]") || plainLine.startsWith("ExperimentalWarning") || plainLine.includes("permission") || plainLine.startsWith("error:") || plainLine.startsWith("warn:") || plainLine.includes("Package not found") || plainLine.includes("Finished in")) continue;
 		let fullCandidate = path.isAbsolute(plainLine) ? plainLine : path.resolve(projectRoot, plainLine);
-		if (!fs.existsSync(fullCandidate)) {
+		if (!fsSync.existsSync(fullCandidate)) {
 			const fromCwd = path.resolve(process.cwd(), plainLine);
-			if (fs.existsSync(fromCwd)) fullCandidate = fromCwd;
+			if (fsSync.existsSync(fromCwd)) fullCandidate = fromCwd;
 		}
 		let exists;
 		try {
-			exists = fs.existsSync(fullCandidate) && fs.statSync(fullCandidate).isFile();
+			exists = fsSync.existsSync(fullCandidate) && fsSync.statSync(fullCandidate).isFile();
 		} catch {
 			exists = false;
 		}

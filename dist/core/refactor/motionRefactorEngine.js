@@ -1,10 +1,10 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
 import { executePlanFileReplacements, isSameFilePath } from "./refactorFileScanner.js";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/core/refactor/motionRefactorEngine.ts
 /**
 * src/core/refactor/motionRefactorEngine.ts
@@ -233,7 +233,7 @@ var MotionRefactorEngine = class MotionRefactorEngine extends BaseRefactorEngine
 		].includes(ext)) return [];
 		let fileContent;
 		try {
-			fileContent = fs.readFileSync(filePath, "utf-8");
+			fileContent = fsSync.readFileSync(filePath, "utf-8");
 		} catch {
 			return [];
 		}
@@ -282,7 +282,7 @@ var MotionRefactorEngine = class MotionRefactorEngine extends BaseRefactorEngine
 			toEase: f.suggestedReplacement
 		});
 		for (const file of files) if (findings.some((f) => f.file === file && f.suggestedReplacement.includes("gsap."))) {
-			const content = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+			const content = fsSync.existsSync(file) ? fsSync.readFileSync(file, "utf8") : "";
 			if (!content.includes("from 'gsap'") && !content.includes("from \"gsap\"")) importInjections.push({
 				file,
 				importStatement: "import gsap from 'gsap';"

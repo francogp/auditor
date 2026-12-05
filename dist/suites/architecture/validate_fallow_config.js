@@ -1,7 +1,11 @@
+import { spawnSync } from "node:child_process";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { ensureMandatoryDirectoriesExist } from "../../core/auditBootstrap.js";
+import { normalizePosixPath } from "../../core/reportUtils.js";
 import "../../core/auditConfig.js";
 import { DEFAULT_FALLOW_DUPLICATES_SETTINGS, DEFAULT_SIMILAR_CODE_THRESHOLD } from "../../core/auditConfigDefaults.js";
-import { normalizePosixPath } from "../../core/reportUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { CANONICAL_RULE_SEVERITY_LEVELS } from "../../core/auditConfigTypes.js";
 import { SATELLITE_CONFIG_EXPLANATIONS } from "../../core/auditContract.js";
@@ -12,10 +16,6 @@ import { safeJsonParse, safeReadFileSync, tryCatchSync } from "../../core/safeUt
 import { deepCompareSatelliteConfig, mergeSatelliteConfigProjection } from "../../core/satelliteConfigParity.js";
 import { getAllowedSatellitePathExcludes, validateSatelliteUndeclaredEntries } from "../../core/satelliteGlobMatcher.js";
 import "./validate_fallow.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import { spawnSync } from "node:child_process";
 // src/suites/architecture/validate_fallow_config.ts
 /**
 * scripts/auditors/architecture/validate_fallow_config.ts
@@ -64,6 +64,11 @@ function isSymbolExportedInContent(content, symbol, isVue = false) {
 }
 const FALLOW_CYCLOMATIC_POLICIES = ["standard", "literal-membership"];
 const VALID_CYCLOMATIC_POLICIES = new Set(FALLOW_CYCLOMATIC_POLICIES);
+const FALLOW_BASELINE_KEYS = [
+	"deadCode",
+	"health",
+	"dupes"
+];
 function createDefaultFallowConfigContent() {
 	return JSON.stringify({
 		$schema: "https://fallow.tools/schema/config.json",
@@ -81,6 +86,35 @@ function createDefaultFallowConfigContent() {
 	}, null, 2) + "\n";
 }
 const VALID_SEVERITIES = new Set(CANONICAL_RULE_SEVERITY_LEVELS);
+function validateRelativeProjectPathField(fieldLabel, value, auditor) {
+	if (!(typeof value === "string" && value.trim().length > 0 && !path.isAbsolute(value) && isPathContained(auditor.projectRoot, value, auditor.projectRoot))) auditor.addViolation({
+		ruleId: "fallow-config-syntax",
+		severity: "error",
+		file: ".fallowrc.json",
+		line: 1,
+		message: `Invalid value for ${fieldLabel} in .fallowrc.json: must be a non-empty relative file path string within the project root.`,
+		context: ".fallowrc.json"
+	});
+}
+function validateBaselinesSchemaField(baselines, auditor) {
+	if (baselines === void 0) return;
+	if (baselines === null || typeof baselines !== "object" || Array.isArray(baselines)) {
+		auditor.addViolation({
+			ruleId: "fallow-config-syntax",
+			severity: "error",
+			file: ".fallowrc.json",
+			line: 1,
+			message: `Invalid value for baselines in .fallowrc.json: must be an object with relative file path strings.`,
+			context: ".fallowrc.json"
+		});
+		return;
+	}
+	const baselinesObj = baselines;
+	for (const key of FALLOW_BASELINE_KEYS) {
+		const val = baselinesObj[key];
+		if (val !== void 0) validateRelativeProjectPathField(`baselines.${key}`, val, auditor);
+	}
+}
 function validateFallowSchemaFields(parsed, auditor) {
 	if (parsed.audit?.worsened && !VALID_SEVERITIES.has(parsed.audit.worsened)) auditor.addViolation({
 		ruleId: "fallow-config-syntax",
@@ -100,6 +134,7 @@ function validateFallowSchemaFields(parsed, auditor) {
 			context: ".fallowrc.json"
 		});
 	}
+	validateBaselinesSchemaField(parsed.baselines, auditor);
 	if (parsed.markupExtensions !== void 0) {
 		if (!(Array.isArray(parsed.markupExtensions) && parsed.markupExtensions.every((item) => typeof item === "string" && item.trim().length > 0))) auditor.addViolation({
 			ruleId: "fallow-config-syntax",
@@ -110,22 +145,12 @@ function validateFallowSchemaFields(parsed, auditor) {
 			context: ".fallowrc.json"
 		});
 	}
-	if (parsed.mutation?.runnerConfig !== void 0) {
-		const runnerConfig = parsed.mutation.runnerConfig;
-		if (!(typeof runnerConfig === "string" && runnerConfig.trim().length > 0 && !path.isAbsolute(runnerConfig) && isPathContained(auditor.projectRoot, runnerConfig, auditor.projectRoot))) auditor.addViolation({
-			ruleId: "fallow-config-syntax",
-			severity: "error",
-			file: ".fallowrc.json",
-			line: 1,
-			message: `Invalid value for mutation.runnerConfig in .fallowrc.json: must be a non-empty relative file path string within the project root.`,
-			context: ".fallowrc.json"
-		});
-	}
+	if (parsed.mutation?.runnerConfig !== void 0) validateRelativeProjectPathField("mutation.runnerConfig", parsed.mutation.runnerConfig, auditor);
 }
 function loadFallowConfig(configPath, auditor) {
-	if (!fs.existsSync(configPath)) return null;
+	if (!fsSync.existsSync(configPath)) return null;
 	try {
-		const raw = fs.readFileSync(configPath, "utf-8");
+		const raw = fsSync.readFileSync(configPath, "utf-8");
 		const parsed = JSON.parse(raw);
 		validateFallowSchemaFields(parsed, auditor);
 		return parsed;
@@ -258,7 +283,7 @@ function validateSingleIgnoreEntry(params) {
 	const fullFilePath = path.resolve(projectRoot, relFile);
 	let isStale = false;
 	auditor.runSubAuditorSync("fallow-stale-file", () => {
-		if (!fs.existsSync(fullFilePath)) {
+		if (!fsSync.existsSync(fullFilePath)) {
 			isStale = true;
 			if (auditor.isFixActive()) modified = true;
 			else auditor.addViolation({
@@ -282,7 +307,7 @@ function validateSingleIgnoreEntry(params) {
 	auditor.runSubAuditorSync("fallow-stale-export", () => {
 		let content;
 		try {
-			content = fs.readFileSync(fullFilePath, "utf-8");
+			content = fsSync.readFileSync(fullFilePath, "utf-8");
 		} catch (err) {
 			if (auditor.isFixActive()) {
 				modified = true;
@@ -439,7 +464,7 @@ function executeFallowJsonCommand(projectRoot, subcmdArgs, timeoutMs = FALLOW_CO
 		data: null,
 		skipped: "env"
 	};
-	const fallowBin = [path.resolve(projectRoot, "node_modules/fallow/bin/fallow"), path.resolve(process.cwd(), "node_modules/fallow/bin/fallow")].find((c) => fs.existsSync(c));
+	const fallowBin = [path.resolve(projectRoot, "node_modules/fallow/bin/fallow"), path.resolve(process.cwd(), "node_modules/fallow/bin/fallow")].find((c) => fsSync.existsSync(c));
 	if (!fallowBin) return {
 		data: null,
 		skipped: "binary_not_found"
@@ -538,7 +563,7 @@ function tryAutoFixWorkspaceDiagnostic(diagnostic, isRedundantConfigEntry, confi
 function validateFallowWorkspaceDiagnostics(diagnostics, auditor, config) {
 	if (!Array.isArray(diagnostics)) return false;
 	const auditConfig = getAuditConfig(auditor.projectRoot);
-	const hasPackageJson = fs.existsSync(path.join(auditor.projectRoot, "package.json"));
+	const hasPackageJson = fsSync.existsSync(path.join(auditor.projectRoot, "package.json"));
 	const fixActive = auditor.isFixActive();
 	let modified = false;
 	for (const diagnostic of diagnostics) {
@@ -592,6 +617,15 @@ function projectMutationConfig(mutation) {
 	if (mutation.operators) mutationCfg["operators"] = [...mutation.operators];
 	return mutationCfg;
 }
+function projectBaselinesConfig(baselines) {
+	if (!baselines) return void 0;
+	const projectedBaselines = {};
+	for (const key of FALLOW_BASELINE_KEYS) {
+		const val = baselines[key];
+		if (val) projectedBaselines[key] = val;
+	}
+	return Object.keys(projectedBaselines).length > 0 ? projectedBaselines : void 0;
+}
 function projectFallowConfigFromAuditConfig(auditConfig) {
 	const fallow = auditConfig.fallow;
 	const projected = {
@@ -606,6 +640,8 @@ function projectFallowConfigFromAuditConfig(auditConfig) {
 	}));
 	const mutationCfg = projectMutationConfig(fallow?.mutation);
 	if (mutationCfg) projected.mutation = mutationCfg;
+	const baselinesCfg = projectBaselinesConfig(fallow?.baselines);
+	if (baselinesCfg) projected.baselines = baselinesCfg;
 	return projected;
 }
 function collectDeclaredFallowIgnoreDependencies(auditConfig) {
@@ -641,6 +677,7 @@ function applyFallowConfigFixes(config, projected, auditConfig) {
 	if (projected.minimumVersion) patch["minimumVersion"] = projected.minimumVersion;
 	if (projected.entry) patch["entry"] = projected.entry;
 	if (projected.mutation) patch["mutation"] = projected.mutation;
+	if (projected.baselines) patch["baselines"] = projected.baselines;
 	let pruned = false;
 	if (projected.ignoreExports && JSON.stringify(config.ignoreExports ?? []) !== JSON.stringify(projected.ignoreExports)) {
 		config.ignoreExports = structuredClone(projected.ignoreExports);
@@ -668,6 +705,10 @@ function applyFallowConfigFixes(config, projected, auditConfig) {
 	}
 	if (!projected.mutation && "mutation" in config) {
 		delete config["mutation"];
+		pruned = true;
+	}
+	if (!projected.baselines && "baselines" in config) {
+		delete config.baselines;
 		pruned = true;
 	}
 	if ("architecture" in config) {
@@ -760,31 +801,19 @@ function validateUndeclaredIgnoreDependencies(config, auditConfig, auditor) {
 		});
 	}
 }
-function validateUndeclaredArchitecture(config, projected, auditor) {
-	if (!config.architecture) return;
-	const archDiffs = deepCompareSatelliteConfig({
-		ssotProjection: projected.architecture ?? {},
-		actualConfig: config.architecture,
-		pathPrefix: "architecture"
+const FALLOW_UNDECLARED_SECTION_KEYS = [
+	"architecture",
+	"baselines",
+	"mutation"
+];
+function validateUndeclaredConfigSection(params) {
+	if (!params.actualConfig) return;
+	const diffs = deepCompareSatelliteConfig({
+		ssotProjection: params.ssotProjection ?? {},
+		actualConfig: params.actualConfig,
+		pathPrefix: params.pathPrefix
 	});
-	for (const diff of archDiffs) auditor.addViolation({
-		ruleId: "fallow-undeclared-config-entry",
-		severity: "error",
-		file: ".fallowrc.json",
-		line: 1,
-		message: diff.message,
-		context: diff.path,
-		fixable: true
-	});
-}
-function validateUndeclaredMutation(config, projected, auditor) {
-	if (!config.mutation) return;
-	const mutDiffs = deepCompareSatelliteConfig({
-		ssotProjection: projected.mutation ?? {},
-		actualConfig: config.mutation,
-		pathPrefix: "mutation"
-	});
-	for (const diff of mutDiffs) auditor.addViolation({
+	for (const diff of diffs) params.auditor.addViolation({
 		ruleId: "fallow-undeclared-config-entry",
 		severity: "error",
 		file: ".fallowrc.json",
@@ -857,8 +886,12 @@ function validateUndeclaredFallowEntries(config, auditor) {
 		validateUndeclaredTypeAware(config, auditor);
 		validateUndeclaredDuplicates(config, projected, auditor);
 		validateUndeclaredHealth(config, projected, auditConfig, auditor);
-		validateUndeclaredArchitecture(config, projected, auditor);
-		validateUndeclaredMutation(config, projected, auditor);
+		for (const section of FALLOW_UNDECLARED_SECTION_KEYS) validateUndeclaredConfigSection({
+			pathPrefix: section,
+			actualConfig: config[section],
+			ssotProjection: projected[section],
+			auditor
+		});
 		validateUndeclaredMinimumVersion(config, projected, auditor);
 		validateUndeclaredEntry(config, projected, auditor);
 		validateUndeclaredIgnoreExports(config, projected, auditor);
@@ -891,7 +924,7 @@ const FALLOW_CONFIG_FIXERS = { "fallow-config-workspace-diagnostic": ({ projectR
 	const parsed = safeJsonParse(safeReadFileSync(configPath) ?? "");
 	if (!parsed) return;
 	const auditConfig = getAuditConfig(projectRoot);
-	if (applyFallowConfigFixes(parsed, projectFallowConfigFromAuditConfig(auditConfig), auditConfig)) fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2) + "\n", "utf-8");
+	if (applyFallowConfigFixes(parsed, projectFallowConfigFromAuditConfig(auditConfig), auditConfig)) fsSync.writeFileSync(configPath, JSON.stringify(parsed, null, 2) + "\n", "utf-8");
 } };
 var ValidateFallowConfigAuditor = class ValidateFallowConfigAuditor extends BaseAuditor {
 	static cachePaths = [".fallow"];
@@ -1038,17 +1071,17 @@ var ValidateFallowConfigAuditor = class ValidateFallowConfigAuditor extends Base
 			this.context.setMetric("Files in ignoreExports", fileCount);
 			this.context.setMetric("Validated Exports", exportCount);
 		}
-		if (modified && this.isFixActive()) fs.writeFileSync(resolvedPath, JSON.stringify(validConfig, null, 2) + "\n", "utf-8");
+		if (modified && this.isFixActive()) fsSync.writeFileSync(resolvedPath, JSON.stringify(validConfig, null, 2) + "\n", "utf-8");
 		this.runSubAuditorSync("fallow-config-workspace-diagnostic", () => {
 			tryCatchSync(() => {
-				const subcmdArgs = fs.existsSync(path.join(this.projectRoot, "package.json")) ? ["dead-code", "--no-type-aware"] : [
+				const subcmdArgs = fsSync.existsSync(path.join(this.projectRoot, "package.json")) ? ["dead-code", "--no-type-aware"] : [
 					"list",
 					"--workspaces",
 					"--no-type-aware"
 				];
 				const result = executeFallowJsonCommand(this.projectRoot, subcmdArgs);
 				if (result.data?.workspace_diagnostics) {
-					if (validateFallowWorkspaceDiagnostics(result.data.workspace_diagnostics, this, validConfig) && this.isFixActive()) fs.writeFileSync(resolvedPath, JSON.stringify(validConfig, null, 2) + "\n", "utf-8");
+					if (validateFallowWorkspaceDiagnostics(result.data.workspace_diagnostics, this, validConfig) && this.isFixActive()) fsSync.writeFileSync(resolvedPath, JSON.stringify(validConfig, null, 2) + "\n", "utf-8");
 				}
 			});
 		});

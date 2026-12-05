@@ -145,12 +145,10 @@ function renderDependenciesCompact(
   } else {
     console.log('[OK] All declared dependencies meet minimum required versions.');
   }
-  if (report.superseded.length > 0) {
-    for (const sup of report.superseded) {
-      console.log(
-        `• [Superseded] ${sup.name} (${sup.declaredRange}): use ${sup.builtinModule} (${sup.builtinApi}, Node.js ${sup.sinceNode}+)`
-      );
-    }
+  for (const sup of report.superseded) {
+    console.log(
+      `• [Superseded] ${sup.name} (${sup.declaredRange}): use ${sup.builtinModule} (${sup.builtinApi}, Node.js ${sup.sinceNode}+)`
+    );
   }
 
   if (!options.all && report.undeclaredCount > 0) {

@@ -1,10 +1,10 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import MagicString from "magic-string";
+import { Project } from "ts-morph";
 import { toPosixRelative } from "../safePath.js";
 import { tryOrNull, tryOrNullAsync } from "../safeUtils.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
-import path from "node:path";
-import fs from "node:fs";
-import { Project } from "ts-morph";
-import MagicString from "magic-string";
 // src/core/refactor/hybridHarness.ts
 /**
 * src/core/refactor/hybridHarness.ts
@@ -21,17 +21,17 @@ async function getAstGrep() {
 var HybridHarnessEngine = class HybridHarnessEngine {
 	static async execute(projectRoot, plan) {
 		const absShared = path.resolve(projectRoot, plan.sharedModulePath);
-		fs.mkdirSync(path.dirname(absShared), { recursive: true });
+		fsSync.mkdirSync(path.dirname(absShared), { recursive: true });
 		const tsconfigPath = path.resolve(projectRoot, "tsconfig.json");
 		const project = new Project({
-			tsConfigFilePath: fs.existsSync(tsconfigPath) ? tsconfigPath : void 0,
+			tsConfigFilePath: fsSync.existsSync(tsconfigPath) ? tsconfigPath : void 0,
 			skipAddingFilesFromTsConfig: true
 		});
 		const sharedFile = await this.ensureSharedModule(project, absShared, plan);
 		for (const relFile of plan.targetFiles) {
 			const absFile = path.resolve(projectRoot, relFile);
-			if (!fs.existsSync(absFile)) continue;
-			const fileContent = fs.readFileSync(absFile, "utf8");
+			if (!fsSync.existsSync(absFile)) continue;
+			const fileContent = fsSync.readFileSync(absFile, "utf8");
 			if (relFile.endsWith(".vue")) await this.rewriteVueSfc(absFile, fileContent, absShared, plan);
 			else await this.rewriteTypeScriptFile(absFile, relFile, fileContent, sharedFile, project, plan);
 		}
@@ -39,7 +39,7 @@ var HybridHarnessEngine = class HybridHarnessEngine {
 	static async ensureSharedModule(project, absShared, plan) {
 		let sharedFile = project.getSourceFile(absShared);
 		if (!sharedFile) {
-			const initialShared = fs.existsSync(absShared) ? fs.readFileSync(absShared, "utf8") : "";
+			const initialShared = fsSync.existsSync(absShared) ? fsSync.readFileSync(absShared, "utf8") : "";
 			sharedFile = project.createSourceFile(absShared, initialShared, { overwrite: true });
 		}
 		if (!sharedFile.getFunction(plan.functionName)) sharedFile.addStatements(`\nexport ${plan.sharedFunctionCode}\n`);
@@ -59,7 +59,7 @@ var HybridHarnessEngine = class HybridHarnessEngine {
 		const relImport = rel.endsWith(".ts") ? rel.slice(0, -3) : rel;
 		const importSpecifier = relImport.startsWith(".") ? relImport : `./${relImport}`;
 		if (!updatedScript.includes(`import { ${plan.functionName}`) && !updatedScript.includes(`import ${plan.functionName}`)) s.appendLeft(scriptOffset, `\nimport { ${plan.functionName} } from '${importSpecifier}';\n`);
-		fs.writeFileSync(absFile, s.toString(), "utf8");
+		fsSync.writeFileSync(absFile, s.toString(), "utf8");
 	}
 	static async rewriteTypeScriptFile(absFile, relFile, fileContent, sharedFile, project, plan) {
 		let sourceFile = project.getSourceFile(absFile);

@@ -1,3 +1,8 @@
+/**
+ * scripts/maintenance/analyzers/doxAnalyzer.ts
+ *
+ * Checks AGENTS.md / DOX hierarchy, relative links, and documentation integrity.
+ */
 import { RuleDescriptor, Violation } from "./auditRuleTypes.js";
 import "../suites/architecture/audit_rules.js";
 export declare const DOX_ANALYZER_DESCRIPTOR: RuleDescriptor;

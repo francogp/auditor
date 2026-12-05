@@ -1,6 +1,6 @@
-import { safeJsonParse, safeReadFileSync, tryOrNull } from "./safeUtils.js";
+import fsSync from "node:fs";
 import path from "node:path";
-import fs from "node:fs";
+import { safeJsonParse, safeReadFileSync, tryOrNull } from "./safeUtils.js";
 // src/core/markdownVersionValidator.ts
 /**
 * src/core/markdownVersionValidator.ts
@@ -48,9 +48,9 @@ function resolveInstalledAuditorVersions(rootDir, pkg) {
 */
 function resolveProjectVersionInfo(rootDir) {
 	const pkgPath = path.join(rootDir, "package.json");
-	if (!fs.existsSync(pkgPath)) return null;
+	if (!fsSync.existsSync(pkgPath)) return null;
 	try {
-		const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+		const pkg = JSON.parse(fsSync.readFileSync(pkgPath, "utf-8"));
 		if (!pkg.version) return null;
 		const currentSemver = extractBaseSemver(pkg.version);
 		if (!currentSemver) return null;
@@ -174,12 +174,12 @@ function syncDocumentationVersionReferences(cwd) {
 	const modifiedFiles = [];
 	for (const relPath of candidateRelPaths) {
 		const absPath = path.join(cwd, relPath);
-		if (!fs.existsSync(absPath)) continue;
+		if (!fsSync.existsSync(absPath)) continue;
 		tryOrNull(() => {
-			const rawContent = fs.readFileSync(absPath, "utf-8");
+			const rawContent = fsSync.readFileSync(absPath, "utf-8");
 			const { updatedContent } = scanAndFixMarkdownProjectVersions(relPath, rawContent.split("\n"), info);
 			if (updatedContent !== null && updatedContent !== rawContent) {
-				fs.writeFileSync(absPath, updatedContent, "utf-8");
+				fsSync.writeFileSync(absPath, updatedContent, "utf-8");
 				modifiedFiles.push(absPath);
 			}
 		});

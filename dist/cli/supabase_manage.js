@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import readline from "node:readline/promises";
 import { loadAuditConfig, resetAuditConfig } from "../core/auditConfigLoader.js";
 import { COMMON_CLI_ARGS, defineCommand, runMain } from "../core/cli/cittyHarness.js";
 import { safeReadFile, safeResolve, safeWriteFile } from "../core/safePath.js";
@@ -10,11 +15,6 @@ import { validateSupabaseDockerConfig } from "../supabase/supabaseConfigTypes.js
 import { runUpgradePostgres } from "../supabase/upgradePostgres.js";
 import { cloneUpstreamSupabaseDocker, regenerateCustomDbDockerfile } from "../supabase/upstreamSync.js";
 import { buildQuietNodeEnv, isMainModule } from "./cliUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import { execFileSync } from "node:child_process";
-import readline from "node:readline/promises";
 // src/cli/supabase_manage.ts
 /**
 * src/cli/supabase_manage.ts
@@ -81,7 +81,7 @@ async function loadProfileRuntimeContext(args) {
 	};
 }
 async function ensureUpstreamCloned(ctx) {
-	if (!fs.existsSync(ctx.dockerComposePath)) await cloneUpstreamSupabaseDocker(ctx.projectRoot, ctx.config);
+	if (!fsSync.existsSync(ctx.dockerComposePath)) await cloneUpstreamSupabaseDocker(ctx.projectRoot, ctx.config);
 	return safeReadFile(ctx.dockerComposePath);
 }
 async function validateGeneratedCompose(projectRoot, outCompose, yamlContent, explicitEnvFilePath) {
@@ -104,12 +104,12 @@ async function validateGeneratedCompose(projectRoot, outCompose, yamlContent, ex
 			process.exit(1);
 		}
 	} finally {
-		fs.rmSync(dummyPath, { force: true });
+		fsSync.rmSync(dummyPath, { force: true });
 	}
 }
 async function prepareAndTransformCompose(ctx, includeLogs, transformer) {
 	const baseYaml = await ensureUpstreamCloned(ctx);
-	const logsYaml = includeLogs && fs.existsSync(ctx.logsComposePath) ? await safeReadFile(ctx.logsComposePath) : void 0;
+	const logsYaml = includeLogs && fsSync.existsSync(ctx.logsComposePath) ? await safeReadFile(ctx.logsComposePath) : void 0;
 	const transformed = transformer(baseYaml, ctx.config, {
 		logsComposeYaml: logsYaml,
 		overlayYaml: ctx.overlayYaml
@@ -131,11 +131,11 @@ function runPostGenerateCommand(projectRoot, command) {
 }
 function resolveLocalFullEnvFile(projectRoot, config) {
 	const localAlias = safeResolve(projectRoot, config.supabaseDir, "generated", "local.env");
-	if (fs.existsSync(localAlias)) return localAlias;
+	if (fsSync.existsSync(localAlias)) return localAlias;
 	const dockerEnv = safeResolve(projectRoot, config.supabaseDir, "docker", ".env");
-	if (fs.existsSync(dockerEnv)) return dockerEnv;
+	if (fsSync.existsSync(dockerEnv)) return dockerEnv;
 	const masterEnv = safeResolve(projectRoot, config.masterEnvFile);
-	return fs.existsSync(masterEnv) ? masterEnv : void 0;
+	return fsSync.existsSync(masterEnv) ? masterEnv : void 0;
 }
 async function resolveProfileEnvFile(projectRoot, config, profile) {
 	if (profile === "localFull") return resolveLocalFullEnvFile(projectRoot, config);
@@ -150,7 +150,7 @@ async function generateRemoteProfile(ctx, strictKeys) {
 	const placeholders = extractComposeEnvPlaceholders(transformed.yaml, { requiredOnly: true });
 	const masterPath = safeResolve(ctx.projectRoot, ctx.config.masterEnvFile);
 	let validationEnvFile;
-	if (fs.existsSync(masterPath)) {
+	if (fsSync.existsSync(masterPath)) {
 		const emittedServers = await generateServerEnvFiles(ctx.projectRoot, ctx.config, { ensureKeys: !strictKeys });
 		for (const entry of emittedServers) {
 			if (isManagedCloudServer(entry.vars)) continue;
@@ -203,7 +203,7 @@ async function runGenerate(projectRoot, config, options = {}) {
 	};
 	const wantsRemote = (!profileFilter || profileFilter === "remote") && Boolean(config.profiles.remote?.enabled);
 	const wantsLocalFull = (!profileFilter || profileFilter === "localFull") && Boolean(config.profiles.localFull?.enabled);
-	if ((wantsRemote || wantsLocalFull) && fs.existsSync(ctx.dockerComposePath)) await regenerateCustomDbDockerfile(projectRoot, config);
+	if ((wantsRemote || wantsLocalFull) && fsSync.existsSync(ctx.dockerComposePath)) await regenerateCustomDbDockerfile(projectRoot, config);
 	if (!profileFilter || profileFilter === "remote") await generateRemoteProfile(ctx, strictKeys);
 	if (!profileFilter || profileFilter === "localFull") await generateLocalFullProfile(ctx);
 	await generateLiteProfiles(projectRoot, config, profileFilter);
@@ -342,7 +342,7 @@ const supabaseManageCommand = defineCommand({
 				const { projectRoot, config } = await loadValidSupabaseConfig(String(args.project), args.config);
 				const serverName = String(args.name);
 				const masterPath = safeResolve(projectRoot, config.masterEnvFile);
-				const existing = fs.existsSync(masterPath) ? await safeReadFile(masterPath) : "";
+				const existing = fsSync.existsSync(masterPath) ? await safeReadFile(masterPath) : "";
 				const existingServerVars = extractServerVars(existing, serverName);
 				const mergedVars = new Map(existingServerVars);
 				const optionalMetadata = [
@@ -397,7 +397,7 @@ const supabaseManageCommand = defineCommand({
 			async run({ args }) {
 				const { projectRoot, config } = await loadValidSupabaseConfig(String(args.project), args.config);
 				const masterPath = safeResolve(projectRoot, config.masterEnvFile);
-				const content = fs.existsSync(masterPath) ? await safeReadFile(masterPath) : "";
+				const content = fsSync.existsSync(masterPath) ? await safeReadFile(masterPath) : "";
 				const servers = listMasterServers(content);
 				if (args.json) {
 					process.stdout.write(`${JSON.stringify({ servers })}\n`);

@@ -1,7 +1,7 @@
+import fsSync from "node:fs";
+import { Node, Project, SyntaxKind } from "ts-morph";
 import { deduplicateArrayLiteralElements, deduplicateObjectLiteralProperties, findTargetAuditConfigObject, getNormalizedPropName, syncArrayElementsWithTsMorph, syncMissingPropsWithTsMorph, valueToTsMorphInitializer } from "./auditConfigAstMutation.js";
 import { appendMissingSectionsToJsonFile, deepMergeMissingJson } from "./auditConfigJson.js";
-import fs from "node:fs";
-import { Node, Project, SyntaxKind } from "ts-morph";
 // src/core/auditConfigAst.ts
 /**
 * src/core/auditConfigAst.ts
@@ -53,17 +53,17 @@ function appendMissingSectionsToConfigFile(configFilePath, sectionsToInsert) {
 }
 function mutateJsonConfigFile(configFilePath, mutator) {
 	try {
-		const text = fs.readFileSync(configFilePath, "utf8");
+		const text = fsSync.readFileSync(configFilePath, "utf8");
 		const json = JSON.parse(text);
 		const modified = mutator(json);
-		if (modified) fs.writeFileSync(configFilePath, JSON.stringify(json, null, 2) + "\n", "utf8");
+		if (modified) fsSync.writeFileSync(configFilePath, JSON.stringify(json, null, 2) + "\n", "utf8");
 		return modified;
 	} catch {
 		return false;
 	}
 }
 function migrateLegacyEslintSectionAst(configFilePath) {
-	if (!fs.existsSync(configFilePath)) return false;
+	if (!fsSync.existsSync(configFilePath)) return false;
 	if (configFilePath.endsWith(".json")) return mutateJsonConfigFile(configFilePath, (json) => {
 		if (!("eslint" in json)) return false;
 		json.oxlint = json.eslint;
@@ -108,7 +108,7 @@ function ensureVitePlusLintTypeCheck(vpcProp, isExplicitlyDisabled) {
 	if (Node.isPropertyAssignment(tcProp)) tcProp.setInitializer(`${!isExplicitlyDisabled}`);
 }
 function migrateLegacyTypeCheckSectionAst(configFilePath) {
-	if (!fs.existsSync(configFilePath)) return false;
+	if (!fsSync.existsSync(configFilePath)) return false;
 	if (configFilePath.endsWith(".json")) return mutateJsonConfigFile(configFilePath, (json) => {
 		const legacyKey = "typeCheck" in json ? "typeCheck" : "validate_type_check" in json ? "validate_type_check" : null;
 		if (!legacyKey) return false;
@@ -163,7 +163,7 @@ function findTargetPropertyByPath(targetObj, dotPath) {
 	return parentObj.getProperty(lastKey) ?? null;
 }
 function removeAuditConfigPropertyAst(configFilePath, propertyPath) {
-	if (!fs.existsSync(configFilePath)) return false;
+	if (!fsSync.existsSync(configFilePath)) return false;
 	if (configFilePath.endsWith(".json")) return mutateJsonConfigFile(configFilePath, (json) => {
 		const parts = propertyPath.split(".");
 		let cur = json;
@@ -189,7 +189,7 @@ function removeAuditConfigPropertyAst(configFilePath, propertyPath) {
 	});
 }
 function injectMissingEnabledAst(configFilePath, subsystemKey) {
-	if (!fs.existsSync(configFilePath)) return false;
+	if (!fsSync.existsSync(configFilePath)) return false;
 	return mutateAuditConfigFileAst(configFilePath, (targetObj) => {
 		const prop = targetObj.getProperty(subsystemKey);
 		if (!prop || !Node.isPropertyAssignment(prop)) return false;
@@ -206,7 +206,7 @@ function injectMissingEnabledAst(configFilePath, subsystemKey) {
 	});
 }
 function deduplicateArrayElementsInFileAst(configFilePath, arrayPropertyPath) {
-	if (!fs.existsSync(configFilePath)) return false;
+	if (!fsSync.existsSync(configFilePath)) return false;
 	return mutateAuditConfigFileAst(configFilePath, (targetObj) => {
 		const targetProp = findTargetPropertyByPath(targetObj, arrayPropertyPath);
 		if (!targetProp || !Node.isPropertyAssignment(targetProp)) return false;

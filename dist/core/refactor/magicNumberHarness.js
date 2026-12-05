@@ -1,7 +1,7 @@
-import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
+import fsSync from "node:fs";
 import path from "node:path";
-import fs from "node:fs";
 import MagicString from "magic-string";
+import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
 // src/core/refactor/magicNumberHarness.ts
 /**
 * src/core/refactor/magicNumberHarness.ts
@@ -58,23 +58,23 @@ var MagicNumberHarness = class {
 		const sharedDecls = plan.declarations.filter((d) => d.targetLocation === "shared-constants-module" && d.destinationFile);
 		if (sharedDecls.length === 0) return;
 		const destFile = path.resolve(projectRoot, sharedDecls[0].destinationFile);
-		fs.mkdirSync(path.dirname(destFile), { recursive: true });
-		let currentShared = fs.existsSync(destFile) ? fs.readFileSync(destFile, "utf8") : "";
+		fsSync.mkdirSync(path.dirname(destFile), { recursive: true });
+		let currentShared = fsSync.existsSync(destFile) ? fsSync.readFileSync(destFile, "utf8") : "";
 		for (const d of sharedDecls) {
 			const cleanName = ConstantHygieneGate.validateOrSanitize(d.name, d.value);
 			if (!currentShared.includes(`export const ${cleanName}`)) currentShared += `\nexport const ${cleanName} = ${typeof d.value === "string" ? `'${d.value}'` : d.value};\n`;
 		}
-		fs.writeFileSync(destFile, currentShared, "utf8");
+		fsSync.writeFileSync(destFile, currentShared, "utf8");
 	}
 	static processTargetFile(projectRoot, relFile, plan) {
 		const absPath = path.resolve(projectRoot, relFile);
-		if (!fs.existsSync(absPath)) return;
-		const rawContent = fs.readFileSync(absPath, "utf8");
+		if (!fsSync.existsSync(absPath)) return;
+		const rawContent = fsSync.readFileSync(absPath, "utf8");
 		const s = new MagicString(rawContent);
 		const replacements = (plan.fileReplacements[relFile] ?? []).slice().sort((a, b) => b.startOffset - a.startOffset);
 		for (const r of replacements) s.overwrite(r.startOffset, r.endOffset, r.replacement);
 		this.injectLocalDeclarations(s, relFile, rawContent, plan);
-		fs.writeFileSync(absPath, s.toString(), "utf8");
+		fsSync.writeFileSync(absPath, s.toString(), "utf8");
 	}
 	static injectLocalDeclarations(s, relFile, rawContent, plan) {
 		const fileDeclarations = plan.declarations.filter((d) => d.targetLocation === "local-file-header");

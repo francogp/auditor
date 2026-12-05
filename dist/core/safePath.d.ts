@@ -1,3 +1,9 @@
+/**
+ * src/core/safePath.ts
+ *
+ * Centralized path resolution, sanitization, POSIX conversion, and URL security helper.
+ * Prevents directory traversal attacks (CWE-22) and SSRF (CWE-918).
+ */
 import { sanitizePath } from "./auditConfigLoader.js";
 import { normalizePosixPath } from "./reportUtils.js";
 /**

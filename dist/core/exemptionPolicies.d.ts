@@ -1,3 +1,16 @@
+/**
+ * src/core/exemptionPolicies.ts
+ *
+ * EXEMPTION POLICY REGISTRY (Node.js 26+ Native)
+ * Single registry of every path-based policy that silences rules for a set of files.
+ * `validate_audit_coverage` replays these policies over every tracked file to report
+ * DEGRADED coverage: files that are scanned but have rules silenced by configuration.
+ *
+ * - `configured` policies depend on host configuration and degrade coverage unless acknowledged
+ *   through `coverage.acknowledgedDegradations`.
+ * - `structural` policies are framework design (e.g. tests are not production code) and only
+ *   appear in the coverage map for transparency.
+ */
 import { AuditEngineConfig } from "./auditConfigTypes.js";
 import "./auditConfig.js";
 export declare const STRUCTURAL_EXEMPTION_POLICIES: readonly ["test"];

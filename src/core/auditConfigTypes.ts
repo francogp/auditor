@@ -406,11 +406,18 @@ export interface AuditFallowIgnoreExportEntry {
   readonly exports: readonly string[];
 }
 
+export interface AuditFallowBaselinesConfig {
+  readonly deadCode?: string;
+  readonly health?: string;
+  readonly dupes?: string;
+}
+
 export interface AuditFallowConfig extends BaseAuditSubsystemConfig {
   readonly minimumVersion?: string;
   readonly entry?: readonly string[];
   readonly ignoreExports?: readonly AuditFallowIgnoreExportEntry[];
   readonly architecture?: AuditFallowArchitectureConfig;
+  readonly baselines?: AuditFallowBaselinesConfig;
   readonly mutation?: AuditFallowMutationConfig;
   readonly security?: AuditSecurityConfig;
   readonly enforceTargets?: boolean;

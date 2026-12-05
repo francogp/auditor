@@ -1,6 +1,6 @@
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
 // src/core/packageJson.ts
 /**
 * src/core/packageJson.ts
@@ -22,12 +22,12 @@ function getPackageJson(projectRoot, forceReload = false) {
 	const root = projectRoot ? path.resolve(projectRoot) : process.cwd();
 	const pkgPath = path.join(root, "package.json");
 	if (!forceReload && packageJsonCache.has(pkgPath)) return packageJsonCache.get(pkgPath) ?? null;
-	if (!fs.existsSync(pkgPath)) {
+	if (!fsSync.existsSync(pkgPath)) {
 		packageJsonCache.set(pkgPath, null);
 		return null;
 	}
 	try {
-		const raw = fs.readFileSync(pkgPath, "utf-8");
+		const raw = fsSync.readFileSync(pkgPath, "utf-8");
 		const parsed = JSON.parse(raw);
 		packageJsonCache.set(pkgPath, parsed);
 		return parsed;
@@ -48,7 +48,7 @@ function clearPackageJsonCache() {
 function writePackageJson(projectRoot, data) {
 	const root = path.resolve(projectRoot);
 	const pkgPath = path.join(root, "package.json");
-	fs.writeFileSync(pkgPath, JSON.stringify(data, null, 2) + "\n", "utf-8");
+	fsSync.writeFileSync(pkgPath, JSON.stringify(data, null, 2) + "\n", "utf-8");
 	packageJsonCache.set(pkgPath, data);
 }
 /**

@@ -1,5 +1,5 @@
-import { getStaticStringValue, unwrapCliExpression } from "../cliContractHeuristics.js";
 import ts from "typescript";
+import { getStaticStringValue, unwrapCliExpression } from "../cliContractHeuristics.js";
 // src/analyzers/cliContracts/detectors/unregisteredScriptDetector.ts
 /**
 * src/analyzers/cliContracts/detectors/unregisteredScriptDetector.ts

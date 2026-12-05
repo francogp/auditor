@@ -1,3 +1,9 @@
+/**
+ * src/core/executiveTheme.ts
+ *
+ * Ultra-compact, AI-friendly executive console renderer for @francogp/auditor.
+ * Emits high-density semantic text without heavy Unicode Box-Drawing decorations.
+ */
 import { RemediationPhaseId } from "./remediationPhases.js";
 import { AuditFinding, RatchetStatus, StandardAuditResult } from "./auditContract.js";
 export interface ExecutivePassSummaryParams {

@@ -1,3 +1,9 @@
+/**
+ * packages/auditor/src/plugin/defineAuditorExtension.ts
+ *
+ * AUDITOR EXTENSION PROTOCOL (Node.js 26+)
+ * Contract and helper functions for defining and registering project-specific audit extensions.
+ */
 import { AuditFamily, AuditorConfigFileRequirement, AuditorPackageScriptRequirement, GitIgnoreRequirement } from "../core/auditContract.js";
 import { BaseAuditor } from "../core/auditorBase.js";
 export interface AuditorExtensionDefinition {

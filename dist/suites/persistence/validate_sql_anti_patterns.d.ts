@@ -1,3 +1,27 @@
+/**
+ * scripts/auditors/persistence/validate_sql_anti_patterns.ts
+ *
+ * SQL & PERSISTENCE ANTI-PATTERNS AUDITOR (Node.js 26+ Native)
+ *
+ * Enforces database schema, SQL integrity, and persistence architecture rules:
+ *   1. No Positional Array Mutations (`sql-no-positional-arrays`):
+ *      Forbids hardcoded array indices (e.g. `$.team[0]`, `team->0`, `jsonb_set(..., '{team,0}', ...)`)
+ *      in SQL migrations and queries modifying serialized JSON/JSONB fields.
+ *   2. PL/pgSQL Variable Declaration Integrity (`sql-plpgsql-declared-variables`):
+ *      Ensures loop variables in `FOR var IN ... LOOP` within PL/pgSQL functions or `DO $$` blocks
+ *      are explicitly declared in the `DECLARE` section to prevent runtime database failures.
+ *   3. RLS Policy Grant Integrity (`sql-rls-policy-grant-integrity`):
+ *      Ensures every table with `ENABLE ROW LEVEL SECURITY` has at least one associated `CREATE POLICY`.
+ *   4. Database Payload Snake Case Mandate (`db-payload-snake-case`):
+ *      Detects camelCase keys in object literals passed to `.insert()`, `.update()`, or `.upsert()`
+ *      on database tables in `src/`, requiring strictly `snake_case` column keys.
+ *   5. Uncoordinated Save Storage Bypass (`storage-uncoordinated-save-bypass`):
+ *      Detects direct `localStorage.setItem` calls mutating state outside the authorized
+ *      persistence architecture.
+ *
+ * Usage:
+ *   npm run validate:sql-anti-patterns
+ */
 import { BaseAuditor } from "../../core/auditorBase.js";
 import { BundleBudgetAuditor } from "../architecture/validate_bundle_budget.js";
 export type PeerAuditorPersistence = BundleBudgetAuditor;

@@ -1,6 +1,6 @@
+import path from "node:path";
 import { normalizePosixPath } from "./reportUtils.js";
 import { stripGlobSuffix } from "./safePath.js";
-import path from "node:path";
 // src/core/globContainment.ts
 /**
 * src/core/globContainment.ts

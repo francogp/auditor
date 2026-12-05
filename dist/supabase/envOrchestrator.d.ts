@@ -1,3 +1,8 @@
+/**
+ * src/supabase/envOrchestrator.ts
+ *
+ * Master `.env` parser, multi-server inventory manager, and Upstream-First key generator.
+ */
 import { SupabaseDockerConfig } from "./supabaseConfigTypes.js";
 /**
  * Returns true if `value` matches any known insecure upstream placeholder substring.

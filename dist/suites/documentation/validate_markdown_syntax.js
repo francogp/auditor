@@ -1,8 +1,8 @@
-import { BaseAuditor, FileScanAuditor, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
-import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
+import { BaseAuditor, FileScanAuditor, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
+import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
 // src/suites/documentation/validate_markdown_syntax.ts
 /**
 * scripts/auditors/documentation/validate_markdown_syntax.ts
@@ -126,7 +126,7 @@ var MarkdownSyntaxAuditor = class extends FileScanAuditor {
 			const eol = content.includes("\r\n") ? "\r" : "";
 			for (const lineIdx of [...insertBlankBeforeIndices].reverse()) lines.splice(lineIdx, 0, eol);
 			const targetMarkdownPath = path.join(this.projectRoot, relPath);
-			if (fs.existsSync(targetMarkdownPath)) fs.writeFileSync(targetMarkdownPath, lines.join("\n"), "utf-8");
+			if (fsSync.existsSync(targetMarkdownPath)) fsSync.writeFileSync(targetMarkdownPath, lines.join("\n"), "utf-8");
 		}
 	}
 	async runAudit() {

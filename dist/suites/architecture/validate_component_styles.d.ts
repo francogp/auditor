@@ -1,3 +1,21 @@
+/**
+ * scripts/auditors/architecture/validate_component_styles.ts
+ *
+ * VUE COMPONENT STYLE LINKAGE & SCSS ORPHAN AUDITOR (Node.js 26+ Native)
+ *
+ * Enforces component-level style governance across the codebase:
+ *   1. Broken style link verification: All `<style src="...">` in `.vue` files
+ *      and `@use`/`@import`/`@forward` must resolve to existent files on disk.
+ *   2. Missing style linkage verification: Every `.vue` component with custom
+ *      template classes must have an associated `<style>` block or explicit link.
+ *   3. SCSS orphan detection: All component stylesheets must be
+ *      actively linked or imported in the dependency graph rooted at main SCSS entries
+ *      or directly inside Vue components.
+ *
+ * Usage:
+ *   node --permission --experimental-strip-types --allow-fs-read=. --allow-fs-write=. scripts/auditors/architecture/validate_component_styles.ts
+ *   npm run validate:component-styles
+ */
 import { BaseAuditor } from "../../core/auditorBase.js";
 export declare const COMPONENT_STYLE_RULES: readonly ["broken-style-link", "missing-style-tag", "banned-style-inherited", "orphaned-scss", "ad-hoc-button-styles", "banned-plain-css-style", "banned-raw-css-file"];
 export type ComponentStyleRuleId = (typeof COMPONENT_STYLE_RULES)[number];

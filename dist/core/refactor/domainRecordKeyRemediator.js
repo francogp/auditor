@@ -1,9 +1,9 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { createUnifiedAstSourceFile } from "../astScriptExtractor.js";
 import { getPackageJson } from "../packageJson.js";
 import { toPosixRelative } from "../safePath.js";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/core/refactor/domainRecordKeyRemediator.ts
 /**
 * src/core/refactor/domainRecordKeyRemediator.ts
@@ -94,11 +94,11 @@ function injectImportStatement(content, importToAdd, isVue) {
 * Remediates Record<string, T> occurrences in a target contract file.
 */
 function remediateRecordKeysInFile(fullPath, projectRoot) {
-	if (!fs.existsSync(fullPath)) return {
+	if (!fsSync.existsSync(fullPath)) return {
 		changed: false,
 		replacementCount: 0
 	};
-	const content = fs.readFileSync(fullPath, "utf-8");
+	const content = fsSync.readFileSync(fullPath, "utf-8");
 	const findings = discoverRecordKeyFindings(fullPath, content);
 	if (findings.length === 0) return {
 		changed: false,
@@ -117,7 +117,7 @@ function remediateRecordKeysInFile(fullPath, projectRoot) {
 		if (importToAdd) currentContent = injectImportStatement(currentContent, importToAdd, isVue);
 	}
 	if (currentContent !== content) {
-		fs.writeFileSync(fullPath, currentContent, "utf-8");
+		fsSync.writeFileSync(fullPath, currentContent, "utf-8");
 		return {
 			changed: true,
 			replacementCount: count

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
+import path from "node:path";
+import { styleText } from "node:util";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { REFACTOR_POSITIONAL_CLI_ARGS, REFACTOR_SUBCOMMANDS } from "../core/refactor/refactorCliHarness.js";
 import { renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
+import { applyPlanFileWithWorktreeVerification } from "../core/refactor/worktreeSandbox.js";
 import { isMainModule } from "./cliUtils.js";
 import { DupesRefactorEngine, runFallowJson } from "../core/refactor/dupesRefactorEngine.js";
 import { HybridHarnessEngine } from "../core/refactor/hybridHarness.js";
-import { applyPlanFileWithWorktreeVerification } from "../core/refactor/worktreeSandbox.js";
 import { MicroContextExtractor } from "../core/refactor/microContextExtractor.js";
-import path from "node:path";
-import { styleText } from "node:util";
 // src/cli/refactor_dupes.ts
 /**
 * src/cli/refactor_dupes.ts

@@ -1,13 +1,13 @@
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import "../../core/auditConfig.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { isTestPath } from "../../core/auditTestPredicates.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_dead_css.ts
 /**
 * packages/auditor/src/suites/architecture/validate_dead_css.ts
@@ -100,7 +100,7 @@ function collectGlobalCodeTokens(projectRoot, srcFiles) {
 	for (const relPath of srcFiles) {
 		if (isTestPath(relPath)) continue;
 		const fullPath = path.resolve(projectRoot, relPath);
-		const words = fs.readFileSync(fullPath, "utf-8").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "").match(/[\w-]{2,}/g);
+		const words = fsSync.readFileSync(fullPath, "utf-8").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "").match(/[\w-]{2,}/g);
 		if (words) for (const w of words) globalTokens.add(w);
 	}
 	return globalTokens;
@@ -209,7 +209,7 @@ var DeadCssAuditor = class extends BaseAuditor {
 				const fullPath = path.resolve(this.projectRoot, relPath);
 				const relFile = toPosixRelative(this.projectRoot, fullPath);
 				this.recordScanned(relFile);
-				const rawContent = fs.readFileSync(fullPath, "utf-8");
+				const rawContent = fsSync.readFileSync(fullPath, "utf-8");
 				const scopedRules = extractScopedRulesFromVueContent(rawContent);
 				scopedClassesChecked += auditComponentScopedCss({
 					rawContent,

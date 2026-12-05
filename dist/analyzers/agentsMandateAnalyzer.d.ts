@@ -1,3 +1,10 @@
+/**
+ * src/analyzers/agentsMandateAnalyzer.ts
+ *
+ * AGENTS.MD MANDATE ANALYZER & AUTO-REPAIR HELPER (Node.js 26+ Native)
+ * Provides shared utilities to parse, validate, and inject canonical governance
+ * mandates into the root AGENTS.md document without code duplication.
+ */
 import { DocumentationLanguage } from "../core/auditConfigTypes.js";
 /**
  * Splits markdown content into structural contract sections / paragraph chunks,

@@ -1,8 +1,11 @@
-import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
+import fsSync from "node:fs";
+import path from "node:path";
+import { franc } from "franc-min";
 import { extractContractSections, findLocalContractsHeaderLine, injectOrUpdateMandateInAgentsMd, matchesMandateLanguage } from "../../analyzers/agentsMandateAnalyzer.js";
-import { normalizePosixPath } from "../../core/reportUtils.js";
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
+import { normalizePosixPath } from "../../core/reportUtils.js";
+import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { isTestPath } from "../../core/auditTestPredicates.js";
@@ -10,9 +13,6 @@ import { getEffectiveUnignoreDirs } from "../../core/canonicalIgnoreRegistry.js"
 import "../../core/safePath.js";
 import { safeReadFileSync } from "../../core/safeUtils.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
-import path from "node:path";
-import fs from "node:fs";
-import { franc } from "franc-min";
 // src/suites/documentation/validate_documentation_language.ts
 /**
 * packages/auditor/src/suites/documentation/validate_documentation_language.ts
@@ -396,7 +396,7 @@ var DocumentationLanguageAuditor = class extends BaseAuditor {
 	auditRootAgentsMandate(targetLanguage) {
 		const agentsMdPath = path.resolve(this.rootDir, "AGENTS.md");
 		this.recordScanned("AGENTS.md");
-		if (!fs.existsSync(agentsMdPath)) {
+		if (!fsSync.existsSync(agentsMdPath)) {
 			this.addViolation({
 				ruleId: "docs-missing-language-mandate",
 				severity: "error",

@@ -1,11 +1,11 @@
+import { execSync } from "node:child_process";
+import path from "node:path";
 import { FallowArchitectureAuditor } from "../../suites/architecture/validate_fallow.js";
 import { resolveFallowBinary } from "../../suites/architecture/validate_similar_code.js";
 import { toPosixRelative } from "../safePath.js";
 import { tryOrNull } from "../safeUtils.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
 import { HybridHarnessEngine } from "./hybridHarness.js";
-import path from "node:path";
-import { execSync } from "node:child_process";
 // src/core/refactor/dupesRefactorEngine.ts
 /**
 * src/core/refactor/dupesRefactorEngine.ts

@@ -435,10 +435,8 @@ export async function executeCli(rawArgs: readonly string[] = getProcessCliArgs(
         `  [Chunk] ${c.filename}: ${c.sizeKB} KB (gzip: ${c.gzipKB ?? 'N/A'} KB) status=${c.status} note=${c.note}`
       );
     }
-    if (result.duplicateViolations.length > 0) {
-      for (const v of result.duplicateViolations) {
-        console.error(`  [Duplicate] ${v}`);
-      }
+    for (const v of result.duplicateViolations) {
+      console.error(`  [Duplicate] ${v}`);
     }
     if (!result.success) {
       console.error(`[Bundle] Status: FAIL (${result.totalErrors} error(s) detected)`);

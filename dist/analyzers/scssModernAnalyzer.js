@@ -1,7 +1,7 @@
-import { advancePastStringOrComment, scanBalancedBraces } from "../core/scannerUtils.js";
-import { computeRawLineOffsets, getLineFromRawOffsets } from "./modernDomAstUtils.js";
 import MagicString from "magic-string";
 import valueParser from "postcss-value-parser";
+import { advancePastStringOrComment, scanBalancedBraces } from "../core/scannerUtils.js";
+import { computeRawLineOffsets, getLineFromRawOffsets } from "./modernDomAstUtils.js";
 // src/analyzers/scssModernAnalyzer.ts
 /**
 * src/analyzers/scssModernAnalyzer.ts

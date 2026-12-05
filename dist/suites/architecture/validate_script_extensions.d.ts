@@ -1,3 +1,13 @@
+/**
+ * src/suites/architecture/validate_script_extensions.ts
+ *
+ * SCRIPT & MODULE EXTENSIONS VALIDATOR (Node.js 26+ Native)
+ *
+ * Enforces canonical TypeScript (.ts) extensions across all project scripts, tools, and modules.
+ * Detects and prohibits legacy .mjs and .cjs files, as well as unmigrated .js in scripts directories.
+ * In --fix mode, automatically migrates files to .ts, renames them on disk, rewrites relative
+ * import statements across the codebase, and updates package.json scripts.
+ */
 import { AuditEngineConfig } from "../../core/auditConfigTypes.js";
 import "../../core/auditConfig.js";
 import { AuditorOptions, BaseAuditor } from "../../core/auditorBase.js";

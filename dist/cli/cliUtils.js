@@ -1,12 +1,12 @@
+import { spawnSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import "../core/auditConfig.js";
 import { parseJsonObjectOutput } from "../core/reportUtils.js";
 import { getAuditConfig, sanitizePath } from "../core/auditConfigLoader.js";
 import { safeJsonParse, safeReadFileSync, tryOrDefault, tryOrNull } from "../core/safeUtils.js";
 import { createRequire } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
 // src/cli/cliUtils.ts
 /**
 * src/cli/cliUtils.ts
@@ -21,7 +21,7 @@ function isMainModule(metaUrl, binaryAliases) {
 	if (!scriptArg) return false;
 	return tryOrDefault(() => {
 		const targetPath = path.resolve(fileURLToPath(metaUrl));
-		const realScript = tryOrDefault(() => path.resolve(fs.realpathSync(scriptArg)), path.resolve(scriptArg));
+		const realScript = tryOrDefault(() => path.resolve(fsSync.realpathSync(scriptArg)), path.resolve(scriptArg));
 		if (process.platform === "win32" ? realScript.toLowerCase() === targetPath.toLowerCase() : realScript === targetPath) return true;
 		const nmSegment = `${path.sep}node_modules${path.sep}`;
 		const nmBinSegment = `${path.sep}node_modules${path.sep}.bin${path.sep}`;
@@ -81,9 +81,9 @@ function bootstrapCliProject(argv = process.argv) {
 	};
 	const cleanCandidate = sanitizePath(targetCandidate);
 	const resolved = path.resolve(auditorHomeDir, cleanCandidate);
-	if (!fs.existsSync(resolved)) throw new Error(`[Remote Execution Error] Target project directory does not exist: '${resolved}'`);
-	if (!fs.statSync(resolved).isDirectory()) throw new Error(`[Remote Execution Error] Target project path is not a directory: '${resolved}'`);
-	if (!fs.existsSync(path.join(resolved, "package.json"))) throw new Error(`[Remote Execution Error] Target directory does not contain a package.json: '${resolved}'`);
+	if (!fsSync.existsSync(resolved)) throw new Error(`[Remote Execution Error] Target project directory does not exist: '${resolved}'`);
+	if (!fsSync.statSync(resolved).isDirectory()) throw new Error(`[Remote Execution Error] Target project path is not a directory: '${resolved}'`);
+	if (!fsSync.existsSync(path.join(resolved, "package.json"))) throw new Error(`[Remote Execution Error] Target directory does not contain a package.json: '${resolved}'`);
 	process.env.AUDITOR_HOME_DIR = auditorHomeDir;
 	process.env.AUDIT_PROJECT_ROOT = resolved;
 	const currentResolved = path.resolve(process.cwd());
@@ -177,7 +177,7 @@ function resolveNodeModuleBin(projectRoot, relativeBinPath) {
 	let current = path.resolve(projectRoot);
 	for (let i = 0; i < 5; i++) {
 		const candidate = path.resolve(current, "node_modules", relativeBinPath);
-		if (fs.existsSync(candidate)) return candidate;
+		if (fsSync.existsSync(candidate)) return candidate;
 		const parent = path.dirname(current);
 		if (parent === current) break;
 		current = parent;
@@ -185,13 +185,13 @@ function resolveNodeModuleBin(projectRoot, relativeBinPath) {
 	if (process.env.AUDITOR_HOME_DIR) {
 		const cleanHome = sanitizePath(process.env.AUDITOR_HOME_DIR);
 		const homeCandidate = path.resolve(cleanHome, "node_modules", relativeBinPath);
-		if (fs.existsSync(homeCandidate)) return homeCandidate;
+		if (fsSync.existsSync(homeCandidate)) return homeCandidate;
 	}
 	return path.resolve(projectRoot, "node_modules", relativeBinPath);
 }
 function resolveBinFromPackageJson(pkgDir, packageName) {
 	const pkgJsonPath = path.join(pkgDir, "package.json");
-	if (!fs.existsSync(pkgJsonPath)) return null;
+	if (!fsSync.existsSync(pkgJsonPath)) return null;
 	const raw = safeReadFileSync(pkgJsonPath);
 	if (!raw) return null;
 	const pkg = safeJsonParse(raw);
@@ -199,7 +199,7 @@ function resolveBinFromPackageJson(pkgDir, packageName) {
 	const relBin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.[packageName] || (pkg.bin ? Object.values(pkg.bin)[0] : void 0);
 	if (typeof relBin === "string") {
 		const binFile = path.resolve(pkgDir, relBin);
-		if (fs.existsSync(binFile)) return binFile;
+		if (fsSync.existsSync(binFile)) return binFile;
 	}
 	return null;
 }
@@ -222,7 +222,7 @@ function resolvePackageBin(packageName, options) {
 	const fromMainDir = tryOrNull(() => {
 		const mainPath = req.resolve(packageName, { paths: lookupPaths.length > 0 ? lookupPaths : void 0 });
 		let dir = path.dirname(mainPath);
-		while (dir && !fs.existsSync(path.join(dir, "package.json"))) {
+		while (dir && !fsSync.existsSync(path.join(dir, "package.json"))) {
 			const parent = path.dirname(dir);
 			if (parent === dir) break;
 			dir = parent;
@@ -233,12 +233,12 @@ function resolvePackageBin(packageName, options) {
 	if (options?.fallbackRelativeBin) {
 		if (options.projectRoot) {
 			const candidate = resolveNodeModuleBin(options.projectRoot, path.join(packageName, options.fallbackRelativeBin));
-			if (fs.existsSync(candidate)) return candidate;
+			if (fsSync.existsSync(candidate)) return candidate;
 		}
 		if (process.env.AUDITOR_HOME_DIR) {
 			const cleanHome = sanitizePath(process.env.AUDITOR_HOME_DIR);
 			const homeCandidate = path.resolve(cleanHome, "node_modules", packageName, options.fallbackRelativeBin);
-			if (fs.existsSync(homeCandidate)) return homeCandidate;
+			if (fsSync.existsSync(homeCandidate)) return homeCandidate;
 		}
 	}
 	return null;
@@ -248,7 +248,7 @@ function resolvePackageBin(packageName, options) {
 * Completely avoids stdout truncation and in-memory heap spikes.
 */
 function executeCliToFile(command, args, outputFilePath, options) {
-	const outFd = fs.openSync(outputFilePath, "w");
+	const outFd = fsSync.openSync(outputFilePath, "w");
 	const needsShell = options?.shell ?? (process.platform === "win32" && /\.(?:cmd|bat)$/i.test(command));
 	try {
 		spawnSync(command, args, {
@@ -264,7 +264,7 @@ function executeCliToFile(command, args, outputFilePath, options) {
 			timeout: options?.timeout ?? 0
 		});
 	} finally {
-		fs.closeSync(outFd);
+		fsSync.closeSync(outFd);
 	}
 }
 /**
@@ -273,7 +273,7 @@ function executeCliToFile(command, args, outputFilePath, options) {
 */
 function executeCliAndReadJson(command, args, outputFilePath, options) {
 	executeCliToFile(command, args, outputFilePath, options);
-	if (!fs.existsSync(outputFilePath)) return null;
+	if (!fsSync.existsSync(outputFilePath)) return null;
 	const rawContent = safeReadFileSync(outputFilePath);
 	if (rawContent && rawContent.trim()) return safeJsonParse(rawContent) ?? null;
 	return null;
@@ -284,9 +284,9 @@ function executeCliAndReadJson(command, args, outputFilePath, options) {
 */
 function resolveCoverageArgs(projectRoot = process.cwd()) {
 	const configuredPath = getAuditConfig().fallow?.coverage?.path;
-	if (configuredPath && fs.existsSync(path.resolve(projectRoot, configuredPath))) return ["--coverage", path.resolve(projectRoot, configuredPath)];
+	if (configuredPath && fsSync.existsSync(path.resolve(projectRoot, configuredPath))) return ["--coverage", path.resolve(projectRoot, configuredPath)];
 	const defaultCoveragePath = path.resolve(projectRoot, "coverage/coverage-final.json");
-	if (fs.existsSync(defaultCoveragePath)) return ["--coverage", defaultCoveragePath];
+	if (fsSync.existsSync(defaultCoveragePath)) return ["--coverage", defaultCoveragePath];
 	return [];
 }
 /**

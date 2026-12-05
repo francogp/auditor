@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { compareVersions, getAuditorEngines, parseSemver } from "../../cli/check_environment.js";
 import { isSelfProviderProject } from "../../core/auditProjectIdentity.js";
 import { syncEnvScripts } from "../../cli/sync_env_scripts.js";
@@ -6,9 +9,6 @@ import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } f
 import { runNpmCommandSync } from "../../core/npmCommandUtils.js";
 import { getPackageJson, writePackageJson } from "../../core/packageJson.js";
 import { safeRmSync, tryCatchSync, tryOrNull } from "../../core/safeUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_environment_engines.ts
 /**
 * src/suites/architecture/validate_environment_engines.ts
@@ -42,14 +42,14 @@ function syncNodeVersion(projectRoot, targetNodeEngine) {
 	const baseVersion = extractBaseNodeVersion(targetNodeEngine);
 	if (!baseVersion) return false;
 	const nodeVersionPath = path.resolve(projectRoot, ".node-version");
-	const currentContent = fs.existsSync(nodeVersionPath) ? fs.readFileSync(nodeVersionPath, "utf8").trim() : "";
+	const currentContent = fsSync.existsSync(nodeVersionPath) ? fsSync.readFileSync(nodeVersionPath, "utf8").trim() : "";
 	let updated = false;
 	if (currentContent !== baseVersion) {
-		fs.writeFileSync(nodeVersionPath, `${baseVersion}\n`, "utf8");
+		fsSync.writeFileSync(nodeVersionPath, `${baseVersion}\n`, "utf8");
 		updated = true;
 	}
 	const legacyNvmrc = path.resolve(projectRoot, ".nvmrc");
-	if (fs.existsSync(legacyNvmrc)) safeRmSync(legacyNvmrc);
+	if (fsSync.existsSync(legacyNvmrc)) safeRmSync(legacyNvmrc);
 	return updated;
 }
 var ValidateEnvironmentEnginesAuditor = class extends BaseAuditor {
@@ -93,7 +93,7 @@ var ValidateEnvironmentEnginesAuditor = class extends BaseAuditor {
 		});
 	}
 	validatePackageJson(pkgPath) {
-		if (!fs.existsSync(pkgPath)) {
+		if (!fsSync.existsSync(pkgPath)) {
 			this.addViolation({
 				ruleId: "environment-engines-missing",
 				file: "package.json",

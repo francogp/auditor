@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+import { execSync } from "node:child_process";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import { styleText } from "node:util";
 import { ensureInitialSourceAndTests, ensurePackageJsonModule, ensureProjectBootstrapped } from "../core/auditBootstrap.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { runGit } from "../core/configRatchet.js";
@@ -7,11 +12,6 @@ import { repairVitePlusProject } from "../core/vitePlusConfigSync.js";
 import { CANONICAL_TSCONFIG } from "../suites/architecture/validate_tsconfig.js";
 import { createDefaultAgentsMdContent } from "../suites/documentation/validate_agents_config_mandate.js";
 import { isMainModule } from "./cliUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
-import { execSync } from "node:child_process";
 // src/cli/init_project.ts
 /**
 * src/cli/init_project.ts
@@ -56,7 +56,7 @@ async function initProject(options = {}) {
 	let tsconfigCreated = false;
 	let dependenciesInstalled = false;
 	const gitDir = path.resolve(projectRoot, ".git");
-	if (!fs.existsSync(gitDir)) {
+	if (!fsSync.existsSync(gitDir)) {
 		if (runGit(projectRoot, [
 			"init",
 			"-b",
@@ -64,7 +64,7 @@ async function initProject(options = {}) {
 		]).ok) gitInitialized = true;
 	}
 	const pkgPath = path.resolve(projectRoot, "package.json");
-	if (!fs.existsSync(pkgPath)) {
+	if (!fsSync.existsSync(pkgPath)) {
 		const defaultPkg = {
 			name: path.basename(projectRoot).toLowerCase().replace(/[^a-z0-9_-]/g, "-"),
 			version: "0.0.0",
@@ -91,19 +91,19 @@ async function initProject(options = {}) {
 				"vite-plus": "^1.5.1"
 			}
 		};
-		fs.writeFileSync(pkgPath, JSON.stringify(defaultPkg, null, 2) + "\n", "utf-8");
+		fsSync.writeFileSync(pkgPath, JSON.stringify(defaultPkg, null, 2) + "\n", "utf-8");
 		packageCreated = true;
 	} else ensurePackageJsonModule(projectRoot);
 	ensureInitialSourceAndTests(projectRoot);
 	const agentsPath = path.resolve(projectRoot, "AGENTS.md");
-	if (!fs.existsSync(agentsPath)) {
+	if (!fsSync.existsSync(agentsPath)) {
 		const agentsContent = createDefaultAgentsMdContent("en", "es");
-		fs.writeFileSync(agentsPath, agentsContent, "utf-8");
+		fsSync.writeFileSync(agentsPath, agentsContent, "utf-8");
 		agentsCreated = true;
 	}
 	const tsconfigPath = path.resolve(projectRoot, "tsconfig.json");
-	if (!fs.existsSync(tsconfigPath)) {
-		fs.writeFileSync(tsconfigPath, JSON.stringify(CANONICAL_TSCONFIG, null, 2) + "\n", "utf-8");
+	if (!fsSync.existsSync(tsconfigPath)) {
+		fsSync.writeFileSync(tsconfigPath, JSON.stringify(CANONICAL_TSCONFIG, null, 2) + "\n", "utf-8");
 		tsconfigCreated = true;
 	}
 	const bootstrapRes = await ensureProjectBootstrapped({
@@ -114,7 +114,7 @@ async function initProject(options = {}) {
 	if (options.install !== false) {
 		const lockfilePath = path.resolve(projectRoot, "package-lock.json");
 		const nodeModulesPath = path.resolve(projectRoot, "node_modules");
-		if ((!fs.existsSync(lockfilePath) || !fs.existsSync(nodeModulesPath)) && !process.env.CI) tryCatchSync(() => {
+		if ((!fsSync.existsSync(lockfilePath) || !fsSync.existsSync(nodeModulesPath)) && !process.env.CI) tryCatchSync(() => {
 			execSync("npm install --prefer-offline --no-audit", {
 				cwd: projectRoot,
 				stdio: quiet ? "ignore" : "inherit"

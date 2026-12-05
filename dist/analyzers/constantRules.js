@@ -1,7 +1,7 @@
 import { getAuditConfig } from "../core/auditConfigLoader.js";
+import "../core/auditConfig.js";
 import { isInCodeRoots } from "../core/auditCodeRoots.js";
 import { isExemptFile } from "../core/auditPathPredicates.js";
-import "../core/auditConfig.js";
 import { isTestOrNodeModules, normalizeFilePath } from "./auditRuleTypes.js";
 // src/analyzers/constantRules.ts
 /**

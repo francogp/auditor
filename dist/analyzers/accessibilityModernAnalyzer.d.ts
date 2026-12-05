@@ -1,3 +1,12 @@
+/**
+ * src/analyzers/accessibilityModernAnalyzer.ts
+ *
+ * DOM AST ACCESSIBILITY & FORM SEMANTICS ANALYZER (Node.js 26+ Native)
+ *
+ * Inspects HTML and Vue SFC <template> markup using JSDOM with source code
+ * location tracking (`includeNodeLocations: true`) and applies surgical
+ * auto-repairs via MagicString without regex tag parsing traps.
+ */
 import ts from "typescript";
 export declare const MODERN_ACCESSIBILITY_RULES: readonly ["a11y-no-positive-tabindex", "a11y-no-aria-hidden-focusable", "a11y-svg-accessibility", "a11y-iframe-title-and-scroll", "forms-identifier-input-type", "forms-autocomplete-hygiene", "html-dialog-popover-exclusivity"];
 export type ModernAccessibilityRuleId = (typeof MODERN_ACCESSIBILITY_RULES)[number];

@@ -1,3 +1,11 @@
+/**
+ * src/modals/modalStackManager.ts
+ *
+ * Framework-agnostic O(1) LIFO modal stack manager with customizable z-index
+ * allocation, instant active-top / simplification transfer, background
+ * occlusion tracking, dismissal guards, customizable motion presets, and
+ * two-phase exit animation handshakes.
+ */
 import { ModalMotionPreset } from "./modalMotionPresets.js";
 import { ModalClearAllOptions, ModalCloseReason, ModalCloseResult, ModalEntryPatch, ModalLifecycleEventType, ModalLifecycleListener, ModalLookupOptions, ModalOpenOptions, ModalOpenResult, ModalSnapshotListener, ModalStackConfig, ModalStackController, ModalStackEntry, ModalStackSnapshot } from "./modalStackTypes.js";
 import { ModalZLayerScale } from "./modalZLayers.js";

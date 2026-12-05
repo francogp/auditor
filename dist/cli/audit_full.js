@@ -1,11 +1,17 @@
 #!/usr/bin/env node
-import { assertAuditConfigComplete } from "../core/auditConfigValidators.js";
+import fs from "node:fs/promises";
+import { enableCompileCache } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { styleText } from "node:util";
 import { SharedAstContext } from "../core/astContext.js";
 import { ensureProjectBootstrapped } from "../core/auditBootstrap.js";
-import { buildRatchetConfig } from "../core/auditConfigBuilders.js";
 import "../core/auditConfig.js";
+import { buildRatchetConfig } from "../core/auditConfigBuilders.js";
 import { loadAuditConfig, resetAuditConfig, sanitizePath } from "../core/auditConfigLoader.js";
 import { getActiveFamilies, groupFindingsByFileMap, groupResultsByFamily, normalizeSpeeds, resolveFamilyMetadata, sortFindingsByFileAndLine } from "../core/auditContract.js";
+import { assertAuditConfigComplete } from "../core/auditConfigValidators.js";
 import { COVERAGE_EXPECTED_SUITES_ENV, COVERAGE_LEDGER_DIR, COVERAGE_RUN_ID_ENV, COVERAGE_RUN_MODE_ENV } from "../core/auditCoverage.js";
 import { BaseAuditor, clearWorkspaceFileCache } from "../core/auditorBase.js";
 import { isProductionEnvironment } from "../core/auditorEnvironment.js";
@@ -30,12 +36,6 @@ import { bootstrapCliProject, isHumanConsoleMode, isMainModule } from "./cliUtil
 import { findRuleGuide, renderFamilyGuideIndex, renderGlobalGuideIndex, renderRuleGuideCard, renderSuiteGuideCards } from "./guideRenderer.js";
 import { migrateLegacyAuditConfig } from "./migrateAuditConfig.js";
 import "../core/permissionGuard.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs/promises";
-import { styleText } from "node:util";
-import { pathToFileURL } from "node:url";
-import os from "node:os";
 // src/cli/audit_full.ts
 /**
 * scripts/maintenance/audit_full.ts

@@ -1,7 +1,7 @@
-import { safeJsonParse, safeReadFileSync, safeStatSync, tryOrNull } from "./safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
+import fsSync from "node:fs";
 import os from "node:os";
+import path from "node:path";
+import { safeJsonParse, safeReadFileSync, safeStatSync, tryOrNull } from "./safeUtils.js";
 // src/core/transcriptAuthorizationVerifier.ts
 /**
 * src/core/transcriptAuthorizationVerifier.ts
@@ -22,9 +22,9 @@ import os from "node:os";
 */
 function discoverTranscriptFiles(customBrainDir) {
 	const brainDir = customBrainDir ?? process.env.ANTIGRAVITY_BRAIN_DIR ?? process.env.GEMINI_BRAIN_DIR ?? path.join(os.homedir(), ".gemini", "antigravity", "brain");
-	if (!fs.existsSync(brainDir)) return [];
+	if (!fsSync.existsSync(brainDir)) return [];
 	const candidates = [];
-	const entries = tryOrNull(() => fs.readdirSync(brainDir, { withFileTypes: true })) ?? [];
+	const entries = tryOrNull(() => fsSync.readdirSync(brainDir, { withFileTypes: true })) ?? [];
 	for (const entry of entries) {
 		if (!entry.isDirectory()) continue;
 		const transcriptPath = path.join(brainDir, entry.name, ".system_generated", "logs", "transcript.jsonl");

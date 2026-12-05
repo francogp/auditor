@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import "../core/auditConfigTypes.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import path from "node:path";
+import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { ONE_MINUTE_MS, groupFindingsByFileMap, sortFindingsByFileAndLine } from "../core/auditContract.js";
 import { COMMON_CLI_ARGS, CONSOLE_FORMAT_VALUES, defineCommand, getProcessCliArgs, getProcessExecutedScript, parseCittyArgs, resolveHumanModeFromArgs, runMain } from "../core/cli/cittyHarness.js";
@@ -10,9 +13,6 @@ import { isPathContained, toPosixRelative } from "../core/safePath.js";
 import { buildNoticeBox, renderBanner, renderFindingsBreakdownTable, renderSampleFindings } from "../core/unifiedTheme.js";
 import { renderFindingsByFileTree } from "../core/fileTreeRenderer.js";
 import { bootstrapCliProject, isHumanConsoleMode, isMainModule } from "./cliUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
 // src/cli/report_findings.ts
 /**
 * src/cli/report_findings.ts
@@ -356,13 +356,13 @@ function parseReportOptions(inputArgs) {
 function loadAuditReport(inspectFix = false) {
 	const targetFileName = inspectFix ? "latest_fix_audit.json" : "latest_audit.json";
 	const reportPath = path.resolve(process.cwd(), "scratch/audits", targetFileName);
-	if (!fs.existsSync(reportPath)) {
+	if (!fsSync.existsSync(reportPath)) {
 		if (inspectFix) console.error("[Error] Could not find scratch/audits/latest_fix_audit.json. Run \"npm run auditor:fix\" first.");
 		else console.error("[Error] Could not find scratch/audits/latest_audit.json. Run \"npm run auditor\" first.");
 		return null;
 	}
 	try {
-		const raw = fs.readFileSync(reportPath, "utf8");
+		const raw = fsSync.readFileSync(reportPath, "utf8");
 		const parsed = JSON.parse(raw);
 		if (!parsed.meta) {
 			console.error(`[Error] scratch/audits/${targetFileName} does not contain metadata header "meta". Run "npm run auditor" to regenerate.`);

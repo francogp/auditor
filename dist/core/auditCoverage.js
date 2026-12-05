@@ -1,11 +1,11 @@
+import fsSync from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { COVERAGE_SOURCES } from "./auditContract.js";
 import { CANONICAL_BINARY_EXTENSIONS } from "./canonicalIgnoreRegistry.js";
 import { createDomainSet } from "./domainCollections.js";
 import { safeJsonParse, safeReadFileAsync, tryOrDefaultAsync } from "./safeUtils.js";
 import { toPosixRelative } from "./safePath.js";
-import path from "node:path";
-import fs from "node:fs";
-import fs$1 from "node:fs/promises";
 // src/core/auditCoverage.ts
 /**
 * src/core/auditCoverage.ts
@@ -82,7 +82,7 @@ function resolvePatternsForRequiredFile(rf, projectRoot, allowedExtensions) {
 	const rel = toPosixRelative(projectRoot, rf);
 	const abs = path.isAbsolute(rf) ? rf : path.resolve(projectRoot, rf);
 	try {
-		if (fs.existsSync(abs) && fs.statSync(abs).isDirectory()) return resolveDirectoryPatterns(rel, allowedExtensions);
+		if (fsSync.existsSync(abs) && fsSync.statSync(abs).isDirectory()) return resolveDirectoryPatterns(rel, allowedExtensions);
 		return [rel];
 	} catch {
 		return [rel];
@@ -176,11 +176,11 @@ var CoverageRecorder = class {
 };
 async function writeCoverageLedger(projectRoot, ledger) {
 	const dir = path.resolve(projectRoot, COVERAGE_LEDGER_DIR);
-	await fs$1.mkdir(dir, { recursive: true });
-	await fs$1.writeFile(path.join(dir, `${ledger.suiteId}.json`), JSON.stringify(ledger, null, 2), "utf-8");
+	await fs.mkdir(dir, { recursive: true });
+	await fs.writeFile(path.join(dir, `${ledger.suiteId}.json`), JSON.stringify(ledger, null, 2), "utf-8");
 }
 async function clearCoverageLedgers(projectRoot) {
-	await fs$1.rm(path.resolve(projectRoot, COVERAGE_LEDGER_DIR), {
+	await fs.rm(path.resolve(projectRoot, COVERAGE_LEDGER_DIR), {
 		recursive: true,
 		force: true
 	});
@@ -190,13 +190,13 @@ async function readCoverageLedgers(projectRoot, runId) {
 	const dir = path.resolve(projectRoot, COVERAGE_LEDGER_DIR);
 	let entries;
 	try {
-		entries = await fs$1.readdir(dir);
+		entries = await fs.readdir(dir);
 	} catch {
 		return [];
 	}
 	const ledgers = [];
 	for (const entry of entries.filter((e) => e.endsWith(".json")).sort()) {
-		const ledger = JSON.parse(await fs$1.readFile(path.join(dir, entry), "utf-8"));
+		const ledger = JSON.parse(await fs.readFile(path.join(dir, entry), "utf-8"));
 		if (ledger.runId === runId) ledgers.push(ledger);
 	}
 	return ledgers;
@@ -204,7 +204,7 @@ async function readCoverageLedgers(projectRoot, runId) {
 /** Reads all ledgers from the latest run in scratch/audits/coverage. */
 async function readLatestCoverageLedgers(projectRoot) {
 	const dir = path.resolve(projectRoot, COVERAGE_LEDGER_DIR);
-	const entries = await tryOrDefaultAsync(async () => await fs$1.readdir(dir), []);
+	const entries = await tryOrDefaultAsync(async () => await fs.readdir(dir), []);
 	if (entries.length === 0) return {
 		runId: null,
 		ledgers: []

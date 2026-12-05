@@ -1,7 +1,7 @@
+import MagicString from "magic-string";
+import ts from "typescript";
 import "../core/astContext.js";
 import { computeRawLineOffsets, getAttrLocation, getLineFromRawOffsets, getRawSpanFromAstNode, parseDomWithLocations, runScriptAstMagicStringPass } from "./modernDomAstUtils.js";
-import ts from "typescript";
-import MagicString from "magic-string";
 // src/analyzers/vueModernHygieneAnalyzer.ts
 const MODERN_VUE_HYGIENE_RULES = ["ime-unsafe-enter-submit", "vue-template-no-side-effects"];
 const FRESH_ARRAY_PRODUCER_METHODS = /* @__PURE__ */ new Set([

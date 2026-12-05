@@ -1,3 +1,5 @@
+import path from "node:path";
+import ts from "typescript";
 import { CANONICAL_CITTY_BUILDERS, GLOBAL_HOST_OBJECTS, PROCESS_MODULE_SPECIFIERS, getStaticStringValue, unwrapCliExpression } from "./cliContractHeuristics.js";
 import { argvAccessDetector } from "./detectors/argvAccessDetector.js";
 import { bannedParserDetector } from "./detectors/bannedParserDetector.js";
@@ -5,8 +7,6 @@ import { cittyContractDetector } from "./detectors/cittyContractDetector.js";
 import { dynamicBypassDetector } from "./detectors/dynamicBypassDetector.js";
 import { homebrewFlagDetector } from "./detectors/homebrewFlagDetector.js";
 import { unregisteredScriptDetector } from "./detectors/unregisteredScriptDetector.js";
-import path from "node:path";
-import ts from "typescript";
 // src/analyzers/cliContracts/cliContractScanner.ts
 /**
 * src/analyzers/cliContracts/cliContractScanner.ts

@@ -1,3 +1,10 @@
+/**
+ * src/core/refactor/domainRecordKeyRemediator.ts
+ *
+ * CANONICAL DOMAIN RECORD KEY REMEDIATOR (Node.js 26+ Native)
+ * Provides standalone AST discovery and deterministic remediation for prohibited open Record<string, T>
+ * contracts, transforming them to nominal domain keys or DisplayText primitives.
+ */
 import ts from "typescript";
 export interface RecordKeyFinding {
   readonly filePath: string;

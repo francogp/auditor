@@ -1,6 +1,6 @@
+import { styleText } from "node:util";
 import "./auditContract.js";
 import { isSubAuditorFailed, isSubAuditorWarning, resolveEffectiveErrorsCount, resolveEffectiveWarningsCount } from "./subAuditorSeverity.js";
-import { styleText } from "node:util";
 // src/core/streamingFormat.ts
 /**
 * packages/auditor/src/core/streamingFormat.ts

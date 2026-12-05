@@ -1,5 +1,9 @@
-import "./auditConfig.js";
 import { normalizePosixPath } from "./reportUtils.js";
+import fsSync from "node:fs";
+import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import ts from "typescript";
+import "./auditConfig.js";
 import { getAuditConfig } from "./auditConfigLoader.js";
 import { CANONICAL_GSAP_DOM_RULES, DEFAULT_AUDIT_CONFIG, DEFAULT_CANONICAL_LINT_RULES, DEFAULT_VITE_PLUS_AUDIT_CONFIG } from "./auditConfigDefaults.js";
 import { getEffectiveIgnoreGlobs, getLockedSkillsIgnoreGlobs } from "./canonicalIgnoreRegistry.js";
@@ -8,10 +12,6 @@ import { resolveDynamicTestExemptGlobs, resolveEffectiveLintOverrides, toCanonic
 import { hasPackageDependency } from "./packageJson.js";
 import { isPathContained, stripGlobSuffix } from "./safePath.js";
 import { getAllowedSatellitePathExcludes } from "./satelliteGlobMatcher.js";
-import path from "node:path";
-import fs from "node:fs";
-import { isDeepStrictEqual } from "node:util";
-import ts from "typescript";
 // src/core/viteConfigAst.ts
 /**
 * packages/auditor/src/core/viteConfigAst.ts
@@ -433,14 +433,14 @@ function buildPackEntryGlobs(auditConfig, projectRoot) {
 		const normalized = normalizePosixRoot(srcRoot);
 		if (!normalized) continue;
 		const indexCandidate = path.resolve(rootDir, normalized, "index.ts");
-		if (fs.existsSync(indexCandidate)) entries.push(`${normalized}/index.ts`);
+		if (fsSync.existsSync(indexCandidate)) entries.push(`${normalized}/index.ts`);
 		else entries.push(`${normalized}/**/*.ts`);
 	}
 	for (const cliRoot of cliRoots) {
 		const normalizedCli = normalizePosixRoot(cliRoot);
 		if (!normalizedCli) continue;
 		const cliDir = path.resolve(rootDir, normalizedCli);
-		if (fs.existsSync(cliDir)) entries.push(`${normalizedCli}/*.ts`);
+		if (fsSync.existsSync(cliDir)) entries.push(`${normalizedCli}/*.ts`);
 	}
 	const defaultSrcRoot = normalizePosixRoot(DEFAULT_AUDIT_CONFIG.paths.srcRoots[0] ?? "src");
 	return entries.length > 0 ? Array.from(new Set(entries)) : [`${defaultSrcRoot}/index.ts`];
@@ -580,7 +580,7 @@ function buildRunAstObject(auditConfig) {
 function buildCanonicalVitePlusAstSource(auditConfig, lintIgnores, fmtIgnores, legacyTestProperty, lockedSkillsIgnores = [], projectRoot) {
 	const isLibrary = auditConfig.packageDistribution?.enabled !== false;
 	const rootProps = [];
-	const pluginsFileExists = projectRoot ? fs.existsSync(path.resolve(projectRoot, "vite.plugins.ts")) : false;
+	const pluginsFileExists = projectRoot ? fsSync.existsSync(path.resolve(projectRoot, "vite.plugins.ts")) : false;
 	if (pluginsFileExists) rootProps.push(ts.factory.createShorthandPropertyAssignment(ts.factory.createIdentifier("plugins")));
 	if (isLibrary) rootProps.push(ts.factory.createPropertyAssignment("pack", buildPackAstObject(auditConfig, projectRoot)));
 	const hasGsap = projectRoot ? hasPackageDependency(projectRoot, "gsap") : false;
@@ -1337,7 +1337,7 @@ function applyViteConfigAstTransformations(sf, rootObj, updatedRootObj, lockedSk
 				else visitedStatements.push(lockedConst);
 				modified = true;
 			}
-			if (fs.existsSync(path.resolve(projectRoot, "vite.plugins.ts")) && !hasVitePluginsImportDeclaration(sf)) {
+			if (fsSync.existsSync(path.resolve(projectRoot, "vite.plugins.ts")) && !hasVitePluginsImportDeclaration(sf)) {
 				const pluginsImportDecl = createVitePluginsImportDeclaration();
 				const lastImportIdx = visitedStatements.findLastIndex((s) => ts.isImportDeclaration(s));
 				if (lastImportIdx >= 0) visitedStatements = [
@@ -1357,7 +1357,7 @@ function applyViteConfigAstTransformations(sf, rootObj, updatedRootObj, lockedSk
 	};
 }
 function syncVitePluginsSection(rootProps, sf, projectRoot) {
-	if (!fs.existsSync(path.resolve(projectRoot, "vite.plugins.ts"))) return {
+	if (!fsSync.existsSync(path.resolve(projectRoot, "vite.plugins.ts"))) return {
 		props: rootProps,
 		modified: false
 	};
@@ -1968,7 +1968,7 @@ function extractVitePluginsToModule(viteConfigContent, projectRoot) {
 		vitePluginsContent: null,
 		modified: false
 	};
-	const pluginsFileExists = projectRoot ? fs.existsSync(path.resolve(projectRoot, "vite.plugins.ts")) : false;
+	const pluginsFileExists = projectRoot ? fsSync.existsSync(path.resolve(projectRoot, "vite.plugins.ts")) : false;
 	const pluginProp = detection.pluginsProperty;
 	const { pluginsExprText, varStmtToRemove, pushedPluginTexts, pluginVarName } = resolvePluginsExpressionAndVariable(sf, pluginProp);
 	const initialPluginIds = /* @__PURE__ */ new Set();
@@ -1989,7 +1989,7 @@ function extractVitePluginsToModule(viteConfigContent, projectRoot) {
 		generatedPluginsContent = `${`import type { ${[...new Set(vitePlusTypes)].join(", ")} } from 'vite-plus';\n`}${importLines}${functionsBlock}${variablesBlock}export const plugins: PluginOption[] = ${pluginsExprText};\n`;
 	} else if (projectRoot) {
 		const existingPluginsPath = path.resolve(projectRoot, "vite.plugins.ts");
-		if (fs.existsSync(existingPluginsPath)) generatedPluginsContent = updateExistingVitePluginsAst(fs.readFileSync(existingPluginsPath, "utf8"), movedFunctionStmts, movedVariableStmts, extraVitePlusTypes, pluginImportsForNewFile, pluginsExprText, sf);
+		if (fsSync.existsSync(existingPluginsPath)) generatedPluginsContent = updateExistingVitePluginsAst(fsSync.readFileSync(existingPluginsPath, "utf8"), movedFunctionStmts, movedVariableStmts, extraVitePlusTypes, pluginImportsForNewFile, pluginsExprText, sf);
 	}
 	const hasVitePluginsImportAlready = hasVitePluginsImportDeclaration(sf);
 	const newImportDecl = createVitePluginsImportDeclaration();

@@ -1,3 +1,18 @@
+/**
+ * packages/auditor/src/core/canonicalIgnoreRegistry.ts
+ *
+ * CANONICAL IGNORE & PATH EXEMPTION REGISTRY
+ * Single Source of Truth for immutable system directories, cache directories,
+ * scratch workspaces, and dynamic configuration-driven ignore/unignore resolutions.
+ *
+ * Rules:
+ * 1. Hardcoded folder exceptions are strictly restricted to:
+ *    - node_modules (Node package manager standard)
+ *    - scratch (ephemeral runtime and audit scratch directory)
+ *    - Caches, VCS, and build artifacts (.git, dist, coverage, tmp, etc.)
+ * 2. All other application code roots, documentation roots, and skills roots MUST resolve
+ *    dynamically from audit.config.ts (config.paths, config.documentation).
+ */
 import { BaseEntityRegistry, IBaseEntityRegistry } from "./baseRegistry.js";
 /**
  * Directories that must ALWAYS be ignored across all tools, runners, and static analyzers

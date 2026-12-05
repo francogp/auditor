@@ -1,6 +1,6 @@
+import { styleText } from "node:util";
 import { formatDurationMs, formatNumber } from "./durationFormatter.js";
 import { formatSampleErrorLine } from "./fileTreeRenderer.js";
-import { styleText } from "node:util";
 // src/core/executiveTheme.ts
 /**
 * src/core/executiveTheme.ts

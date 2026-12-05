@@ -1,3 +1,8 @@
+/**
+ * packages/auditor/src/analyzers/zIndexRules.ts
+ *
+ * Z-Index Design System Parity and isolated constant rules.
+ */
 import "../core/auditConfig.js";
 import { Z_LAYERS } from "../core/auditZLayers.js";
 import { CANONICAL_Z_LAYERS } from "../modals/modalZLayers.js";

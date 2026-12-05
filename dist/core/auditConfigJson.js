@@ -1,5 +1,5 @@
+import fsSync from "node:fs";
 import { safeJsonParse, safeReadFileSync, tryCatchSync } from "./safeUtils.js";
-import fs from "node:fs";
 // src/core/auditConfigJson.ts
 /**
 * src/core/auditConfigJson.ts
@@ -26,7 +26,7 @@ function appendMissingSectionsToJsonFile(configFilePath, sectionsToInsert) {
 	const json = safeJsonParse(code);
 	if (!isPlainRecord(json)) return;
 	if (deepMergeMissingJson(json, sectionsToInsert)) tryCatchSync(() => {
-		fs.writeFileSync(configFilePath, JSON.stringify(json, null, 2) + "\n", "utf8");
+		fsSync.writeFileSync(configFilePath, JSON.stringify(json, null, 2) + "\n", "utf8");
 	});
 }
 export { appendMissingSectionsToJsonFile, deepMergeMissingJson };

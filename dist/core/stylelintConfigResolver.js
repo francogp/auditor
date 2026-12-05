@@ -1,7 +1,7 @@
-import { safeJsonParse, safeReadFileSync, tryCatchAsync } from "./safeUtils.js";
+import fsSync from "node:fs";
 import path from "node:path";
-import fs from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { safeJsonParse, safeReadFileSync, tryCatchAsync } from "./safeUtils.js";
 // src/core/stylelintConfigResolver.ts
 /**
 * src/core/stylelintConfigResolver.ts
@@ -54,14 +54,14 @@ function resolvePackageEntry(pkgDir, subpath) {
 	const exportTarget = extractExportTarget(pkgJson.exports, subpath);
 	if (exportTarget) {
 		const candidate = path.resolve(pkgDir, exportTarget);
-		if (fs.existsSync(candidate)) return candidate;
+		if (fsSync.existsSync(candidate)) return candidate;
 	}
 	if (subpath === "." && typeof pkgJson.main === "string") {
 		const candidate = path.resolve(pkgDir, pkgJson.main);
-		if (fs.existsSync(candidate)) return candidate;
+		if (fsSync.existsSync(candidate)) return candidate;
 	}
 	const fallback = subpath === "." ? path.join(pkgDir, "index.js") : path.join(pkgDir, `${subpath}.js`);
-	return fs.existsSync(fallback) ? fallback : null;
+	return fsSync.existsSync(fallback) ? fallback : null;
 }
 function resolveStylelintModuleFromDir(specifier, baseDir, fallbackDir) {
 	if (specifier.startsWith(".") || path.isAbsolute(specifier)) return path.resolve(baseDir, specifier);
@@ -70,7 +70,7 @@ function resolveStylelintModuleFromDir(specifier, baseDir, fallbackDir) {
 		let current = path.resolve(startDir);
 		while (true) {
 			const pkgDir = path.join(current, "node_modules", pkgName);
-			if (fs.existsSync(path.join(pkgDir, "package.json"))) {
+			if (fsSync.existsSync(path.join(pkgDir, "package.json"))) {
 				const resolved = resolvePackageEntry(pkgDir, subpath);
 				if (resolved) return resolved;
 			}
@@ -84,7 +84,7 @@ function resolveStylelintModuleFromDir(specifier, baseDir, fallbackDir) {
 async function resolveCustomSyntaxValue(value, baseDir, fallbackDir) {
 	if (typeof value !== "string") return value;
 	const resolvedPath = path.isAbsolute(value) ? value : resolveStylelintModuleFromDir(value, baseDir, fallbackDir);
-	if (!fs.existsSync(resolvedPath)) return resolvedPath;
+	if (!fsSync.existsSync(resolvedPath)) return resolvedPath;
 	const loaded = await tryCatchAsync(async () => {
 		const mod = await import(pathToFileURL(resolvedPath).href);
 		return mod?.default ?? mod;
@@ -136,7 +136,7 @@ async function resolveStylelintOverrides(overrides, baseDir, fallbackDir, visite
 	return result;
 }
 async function loadStylelintConfigObject(filePath) {
-	if (!fs.existsSync(filePath)) return null;
+	if (!fsSync.existsSync(filePath)) return null;
 	if (filePath.endsWith(".json")) {
 		const raw = safeReadFileSync(filePath);
 		return raw ? safeJsonParse(raw) ?? null : null;

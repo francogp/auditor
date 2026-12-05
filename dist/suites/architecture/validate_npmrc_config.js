@@ -1,7 +1,7 @@
-import { BaseAuditor, createUniformRemediationPhases, createUniformRuleCapabilities } from "../../core/auditorBase.js";
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
+import { BaseAuditor, createUniformRemediationPhases, createUniformRuleCapabilities } from "../../core/auditorBase.js";
 // src/suites/architecture/validate_npmrc_config.ts
 /**
 * src/suites/architecture/validate_npmrc_config.ts
@@ -104,7 +104,7 @@ var ValidateNpmrcConfigAuditor = class extends BaseAuditor {
 		this.recordScanned(relPath);
 		let rawContent;
 		try {
-			rawContent = fs.readFileSync(resolvedPath, "utf8");
+			rawContent = fsSync.readFileSync(resolvedPath, "utf8");
 		} catch {
 			this.runSubAuditorSync("npmrc-config-missing", () => {
 				this.addViolation({
@@ -153,7 +153,7 @@ var ValidateNpmrcConfigAuditor = class extends BaseAuditor {
 		});
 		if (isFix && modified) {
 			const output = lines.join("\n").trimEnd() + "\n";
-			fs.writeFileSync(resolvedPath, output, "utf8");
+			fsSync.writeFileSync(resolvedPath, output, "utf8");
 		}
 	}
 };

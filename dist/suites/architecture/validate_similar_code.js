@@ -1,5 +1,11 @@
-import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
+import childProcess from "node:child_process";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { styleText } from "node:util";
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES, resolvePackageBin } from "../../cli/cliUtils.js";
+import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { isTestPath } from "../../core/auditTestPredicates.js";
 import "../../core/auditConfig.js";
@@ -10,12 +16,6 @@ import { isProductionEnvironment } from "../../core/auditorEnvironment.js";
 import { getProcessCliArgs } from "../../core/cli/cittyHarness.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { safeJsonParse, tryOrNull } from "../../core/safeUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
-import childProcess from "node:child_process";
-import os from "node:os";
 // src/suites/architecture/validate_similar_code.ts
 /**
 * packages/auditor/src/suites/architecture/validate_similar_code.ts
@@ -79,11 +79,11 @@ function resolveFallowUserCacheDir() {
 }
 function ensureSimilarCodeCacheDir(_projectRoot) {
 	const cacheDir = resolveFallowUserCacheDir();
-	if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir, { recursive: true });
+	if (!fsSync.existsSync(cacheDir)) fsSync.mkdirSync(cacheDir, { recursive: true });
 	const modelsDir = path.join(cacheDir, "models");
-	if (!fs.existsSync(modelsDir)) fs.mkdirSync(modelsDir, { recursive: true });
+	if (!fsSync.existsSync(modelsDir)) fsSync.mkdirSync(modelsDir, { recursive: true });
 	const vectorsDir = path.join(cacheDir, "vectors");
-	if (!fs.existsSync(vectorsDir)) fs.mkdirSync(vectorsDir, { recursive: true });
+	if (!fsSync.existsSync(vectorsDir)) fsSync.mkdirSync(vectorsDir, { recursive: true });
 	return cacheDir;
 }
 function checkOrInitializeModel(fallowBin, projectRoot, isFix = false) {
@@ -91,7 +91,7 @@ function checkOrInitializeModel(fallowBin, projectRoot, isFix = false) {
 	if (isFix && process.platform === "win32") {
 		const candidates = [path.resolve(projectRoot, "node_modules/@fallow-cli"), path.resolve(process.cwd(), "node_modules/@fallow-cli")];
 		tryOrNull(() => {
-			for (const dir of candidates) if (fs.existsSync(dir)) childProcess.execSync(`powershell.exe -NoProfile -Command "Get-ChildItem -Path '${dir}' -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue | Unblock-File"`, {
+			for (const dir of candidates) if (fsSync.existsSync(dir)) childProcess.execSync(`powershell.exe -NoProfile -Command "Get-ChildItem -Path '${dir}' -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue | Unblock-File"`, {
 				stdio: "ignore",
 				timeout: WINDOWS_UNBLOCK_TIMEOUT_MS
 			});
@@ -249,7 +249,7 @@ var ValidateSimilarCodeAuditor = class extends BaseAuditor {
 		const minLines = similarCfg.minLines ?? 3;
 		const ignoreSameFile = similarCfg.ignoreSameFile ?? true;
 		const rawOutputFile = path.resolve(this.projectRoot, "scratch/audits/architecture/similar-code-raw.json");
-		if (!fs.existsSync(path.dirname(rawOutputFile))) fs.mkdirSync(path.dirname(rawOutputFile), { recursive: true });
+		if (!fsSync.existsSync(path.dirname(rawOutputFile))) fsSync.mkdirSync(path.dirname(rawOutputFile), { recursive: true });
 		ensureSimilarCodeCacheDir(this.projectRoot);
 		const threads = os.availableParallelism?.() ?? os.cpus().length ?? 4;
 		try {
@@ -279,7 +279,7 @@ var ValidateSimilarCodeAuditor = class extends BaseAuditor {
 		}
 	}
 	processRawOutputFile(rawOutputFile, ignoreSameFile) {
-		if (!fs.existsSync(rawOutputFile)) {
+		if (!fsSync.existsSync(rawOutputFile)) {
 			this.addViolation({
 				ruleId: "fallow-similar-code-failed",
 				severity: "error",
@@ -290,7 +290,7 @@ var ValidateSimilarCodeAuditor = class extends BaseAuditor {
 			});
 			return;
 		}
-		const fileContent = fs.readFileSync(rawOutputFile, "utf8");
+		const fileContent = fsSync.readFileSync(rawOutputFile, "utf8");
 		const jsonStart = fileContent.indexOf("{");
 		if (jsonStart !== -1) try {
 			const parsed = JSON.parse(fileContent.substring(jsonStart));

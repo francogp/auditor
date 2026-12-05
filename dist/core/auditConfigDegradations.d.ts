@@ -1,3 +1,10 @@
+/**
+ * src/core/auditConfigDegradations.ts
+ *
+ * UNACKNOWLEDGED DEGRADATIONS DETECTOR & AUTO-FIX (Node.js 26+ Native)
+ * Scans configured exemption roots (scripts, data, cli, demo, exemptFiles) and ensures
+ * that any path containing code files is registered under coverage.acknowledgedDegradations.
+ */
 import { AcknowledgeableExemptionPolicy, AuditEngineConfig } from "./auditConfigTypes.js";
 import "./auditConfig.js";
 export interface UnacknowledgedDegradation {

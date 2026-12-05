@@ -1,7 +1,7 @@
-import { computeRawLineOffsets, getLineFromRawOffsets, getRawSpanFromAstNode, parseDomWithLocations, runScriptAstMagicStringPass } from "./modernDomAstUtils.js";
+import MagicString from "magic-string";
 import ts from "typescript";
 import { YAMLMap, isMap, isScalar, isSeq, parseDocument } from "yaml";
-import MagicString from "magic-string";
+import { computeRawLineOffsets, getLineFromRawOffsets, getRawSpanFromAstNode, parseDomWithLocations, runScriptAstMagicStringPass } from "./modernDomAstUtils.js";
 // src/analyzers/securityModernAstAnalyzer.ts
 /**
 * src/analyzers/securityModernAstAnalyzer.ts

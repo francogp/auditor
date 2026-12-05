@@ -1,3 +1,27 @@
+/**
+ * scripts/auditors/documentation/validate_markdown_code_references.ts
+ *
+ * MARKDOWN CODE & SCRIPT REFERENCES AUDITOR (Node.js 26+ Native)
+ *
+ * Validates that all inline source code paths, npm run commands, skill references,
+ * and runtime versions referenced across documentation and skills are completely accurate:
+ *   1. Broken Source Path References (`markdown-broken-source-ref`): Detects
+ *      mentions of `src/...`, `scripts/...`, `supabase/...`, or `tests/...` that
+ *      do not resolve to an existent file or directory on disk.
+ *   2. Unregistered NPM Scripts (`markdown-unregistered-npm-script`): Detects
+ *      mentions of `npm run <cmd>` where `<cmd>` is not registered in `package.json.scripts`.
+ *   3. Hardcoded Runtime Versions (`markdown-hardcoded-runtime-version`): Detects
+ *      hardcoded runtime version assertions (e.g. `Node >= 26.x`, `npm >= 12.x`)
+ *      instead of referencing `package.json` (`engines`) and `.node-version`.
+ *   4. Broken Skill References (`markdown-broken-skill-ref`): Detects mentions
+ *      of `@/<skill-name>` where `<skill-name>` is not a valid skill in `.agents/skills/`.
+ *   5. Case Mismatches (`markdown-case-mismatch`): Detects file path or filename
+ *      mentions that differ in casing from disk (Linux ext4 case sensitivity violation).
+ *
+ * Usage:
+ *   node --permission --experimental-strip-types --allow-fs-read=* scripts/auditors/documentation/validate_markdown_code_references.ts
+ *   npm run validate:markdown-code-references
+ */
 import { BaseAuditor, FileScanRootsOptions } from "../../core/auditorBase.js";
 import { AuditorTestsAuditor } from "../architecture/validate_auditor_tests.js";
 export type PeerAuditorTests = AuditorTestsAuditor;

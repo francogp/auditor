@@ -1,6 +1,24 @@
+/**
+ * packages/auditor/src/suites/architecture/validate_stylelint.ts
+ *
+ * STYLELINT CSS & SCSS HYGIENE AUDITOR (Node.js 26+ Native)
+ *
+ * Audits stylesheets, component styles, and Vue 3 SFCs (<style scoped lang="scss">)
+ * using the official Stylelint engine with stylelint-config-standard-scss,
+ * stylelint-config-standard-vue, and stylelint-order.
+ *
+ * Performance:
+ *   - Ephemeral content-hashed caching at scratch/cache/stylelint_cache.json
+ *   - Multithreaded orchestration via audit_full master runner
+ *   - Zero false positives on SCSS nesting, mixins, or scoped components
+ *
+ * Usage:
+ *   node --permission --experimental-strip-types --allow-fs-read=* --allow-fs-write=* src/suites/architecture/validate_stylelint.ts
+ *   npm run validate:stylelint
+ */
+import stylelint, { LintResult, LinterResult } from "stylelint";
 import { FindingSeverity, GitIgnoreRequirement } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
-import stylelint, { LintResult, LinterResult } from "stylelint";
 export declare const STYLELINT_RULES: readonly ["stylelint-issue", "css-duplicate-selectors", "css-duplicate-properties", "css-empty-blocks", "css-order-violation", "scss-syntax-issue", "scss-sass-collision-casing", "scss-strict-values"];
 export type StylelintRuleId = (typeof STYLELINT_RULES)[number];
 export declare function resolveStylelintConfigFile(projectRoot: string, configuredConfigFile?: string): string;

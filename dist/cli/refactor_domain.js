@@ -1,8 +1,8 @@
 #!/usr/bin/env node
+import { styleText } from "node:util";
 import { DomainRefactorEngine } from "../core/refactor/domainRefactorEngine.js";
 import { formatCliRelativeFilePath, runRefactorCliHarness } from "../core/refactor/refactorCliHarness.js";
 import { isMainModule } from "./cliUtils.js";
-import { styleText } from "node:util";
 // src/cli/refactor_domain.ts
 /**
 * src/cli/refactor_domain.ts

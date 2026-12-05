@@ -1,3 +1,11 @@
+/**
+ * src/cli/auditRatchet.ts
+ *
+ * Warning ratchet for full `audit` runs. Every warning is fingerprinted by content
+ * (suite, rule, file, normalized source line, occurrence index) and compared against the
+ * baseline committed at the configured production ref. Any fingerprint missing from the
+ * production baseline is a NEW warning and fails the run. The local baseline can only shrink.
+ */
 import { ResolvedRatchetConfig } from "../core/auditConfigTypes.js";
 import "../core/auditConfig.js";
 import { AuditFinding, StandardAuditResult } from "../core/auditContract.js";

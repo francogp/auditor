@@ -1,9 +1,9 @@
-import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
-import { isProductionEnvironment } from "../../core/auditorEnvironment.js";
+import { spawnSync } from "node:child_process";
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
-import { spawnSync } from "node:child_process";
+import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
+import { isProductionEnvironment } from "../../core/auditorEnvironment.js";
 // src/suites/architecture/validate_git_config.ts
 /**
 * src/suites/architecture/validate_git_config.ts
@@ -140,7 +140,7 @@ var ValidateGitConfigAuditor = class extends BaseAuditor {
 		}
 		this.recordScanned("package.json");
 		const gitPath = path.resolve(this.projectRoot, ".git");
-		if (!fs.existsSync(gitPath)) {
+		if (!fsSync.existsSync(gitPath)) {
 			for (const r of GIT_CONFIG_RULES) this.markRuleNotApplicable(r, "Not a Git repository (.git not found)");
 			return;
 		}

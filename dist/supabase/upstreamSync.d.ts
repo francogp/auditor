@@ -1,3 +1,8 @@
+/**
+ * src/supabase/upstreamSync.ts
+ *
+ * Upstream-first sparse clone and Compose metadata inspector for `github.com/supabase/supabase`.
+ */
 import { SupabaseDockerConfig, SupabaseUpstreamMetadata } from "./supabaseConfigTypes.js";
 /**
  * Extracts the leading major integer from Docker image tags (including 4-part tags like `17.6.1.136`).

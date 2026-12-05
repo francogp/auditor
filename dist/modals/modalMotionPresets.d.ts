@@ -1,3 +1,10 @@
+/**
+ * src/modals/modalMotionPresets.ts
+ *
+ * Customizable default motion presets, directional placement mappers, and
+ * structural layout style helpers for stackable modals.
+ * Zero hardcoded themes, colors, or external runtime dependencies.
+ */
 import { ModalStackEntry } from "./modalStackTypes.js";
 import { ModalCssVars } from "./modalZLayers.js";
 export declare const MODAL_MOTION_PRESET_NAMES: readonly ["scale-fade", "fade", "slide-up", "slide-down", "slide-left", "slide-right", "none"];

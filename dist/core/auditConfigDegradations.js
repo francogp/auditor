@@ -1,12 +1,12 @@
-import { AUDIT_CONFIG_FILE } from "./auditConfigTypes.js";
+import fsSync from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { dtoValueToTsExpression, extractExportedConfigObjectLiteral, formatTsNodeTwoSpaceIndent } from "./astContext.js";
 import { normalizePosixPath } from "./reportUtils.js";
 import "./auditConfig.js";
+import { AUDIT_CONFIG_FILE } from "./auditConfigTypes.js";
 import "./safePath.js";
 import { tryCatchSync } from "./safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/core/auditConfigDegradations.ts
 /**
 * src/core/auditConfigDegradations.ts
@@ -25,7 +25,7 @@ function insertBeforeClosingToken(code, endPos, closingChar, hasExistingItems, s
 }
 function parseAuditConfigFileAst(configFilePath) {
 	try {
-		const code = fs.readFileSync(configFilePath, "utf8");
+		const code = fsSync.readFileSync(configFilePath, "utf8");
 		const source = ts.createSourceFile(configFilePath, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 		return {
 			code,
@@ -39,19 +39,19 @@ function parseAuditConfigFileAst(configFilePath) {
 const POLICY_DEFINITIONS = [
 	{
 		policy: "scripts",
-		getRoots: (config, projectRoot) => config.paths?.scriptsRoots ?? (fs.existsSync(path.resolve(projectRoot, "scripts")) ? ["scripts"] : []),
+		getRoots: (config, projectRoot) => config.paths?.scriptsRoots ?? (fsSync.existsSync(path.resolve(projectRoot, "scripts")) ? ["scripts"] : []),
 		reason: "Build scripts, development tooling, and maintenance",
 		isRoot: true
 	},
 	{
 		policy: "data",
-		getRoots: (config, projectRoot) => config.paths?.dataRoots ?? (fs.existsSync(path.resolve(projectRoot, "src/data")) ? ["src/data"] : []),
+		getRoots: (config, projectRoot) => config.paths?.dataRoots ?? (fsSync.existsSync(path.resolve(projectRoot, "src/data")) ? ["src/data"] : []),
 		reason: "Static data tables, fixtures, and domain catalogs",
 		isRoot: true
 	},
 	{
 		policy: "cli",
-		getRoots: (config, projectRoot) => config.paths?.cliRoots ?? (fs.existsSync(path.resolve(projectRoot, "src/cli")) ? ["src/cli"] : []),
+		getRoots: (config, projectRoot) => config.paths?.cliRoots ?? (fsSync.existsSync(path.resolve(projectRoot, "src/cli")) ? ["src/cli"] : []),
 		reason: "Entry points and CLI terminal execution commands",
 		isRoot: true
 	},
@@ -70,9 +70,9 @@ const POLICY_DEFINITIONS = [
 ];
 function collectRelativeCodeFiles(projectRoot, rootRelPath, maxFiles = 20) {
 	const dirAbs = path.resolve(projectRoot, rootRelPath);
-	if (!fs.existsSync(dirAbs)) return [];
+	if (!fsSync.existsSync(dirAbs)) return [];
 	try {
-		if (!fs.statSync(dirAbs).isDirectory()) return [];
+		if (!fsSync.statSync(dirAbs).isDirectory()) return [];
 	} catch {
 		return [];
 	}
@@ -82,7 +82,7 @@ function collectRelativeCodeFiles(projectRoot, rootRelPath, maxFiles = 20) {
 		const current = queue.pop();
 		let entries;
 		try {
-			entries = fs.readdirSync(current, { withFileTypes: true });
+			entries = fsSync.readdirSync(current, { withFileTypes: true });
 		} catch {
 			continue;
 		}
@@ -118,7 +118,7 @@ function detectUnacknowledgedDegradations(config, projectRoot) {
 			});
 		} else {
 			const absPath = path.resolve(projectRoot, target);
-			if (!fs.existsSync(absPath)) continue;
+			if (!fsSync.existsSync(absPath)) continue;
 			const relPosix = normalizePosixPath(target);
 			if (!acknowledged.some((ack) => ack.policy === def.policy && (ack.glob === relPosix || path.posix.matchesGlob(relPosix, ack.glob)))) missing.push({
 				policy: def.policy,
@@ -134,7 +134,7 @@ function detectUnacknowledgedDegradations(config, projectRoot) {
 function applyAcknowledgedDegradationsFix(projectRoot, missing) {
 	const tsPath = path.resolve(projectRoot, AUDIT_CONFIG_FILE);
 	const jsonPath = path.resolve(projectRoot, ".auditor/audit.config.json");
-	const configFilePath = fs.existsSync(tsPath) ? tsPath : fs.existsSync(jsonPath) ? jsonPath : null;
+	const configFilePath = fsSync.existsSync(tsPath) ? tsPath : fsSync.existsSync(jsonPath) ? jsonPath : null;
 	if (!configFilePath) return;
 	const newEntries = missing.map((m) => ({
 		glob: m.suggestedGlob,
@@ -143,12 +143,12 @@ function applyAcknowledgedDegradationsFix(projectRoot, missing) {
 	}));
 	if (configFilePath.endsWith(".json")) {
 		tryCatchSync(() => {
-			const code = fs.readFileSync(configFilePath, "utf8");
+			const code = fsSync.readFileSync(configFilePath, "utf8");
 			const json = JSON.parse(code);
 			const coverage = json.coverage && typeof json.coverage === "object" ? json.coverage : {};
 			coverage.acknowledgedDegradations = [...Array.isArray(coverage.acknowledgedDegradations) ? coverage.acknowledgedDegradations : [], ...newEntries];
 			json.coverage = coverage;
-			fs.writeFileSync(configFilePath, JSON.stringify(json, null, 2) + "\n", "utf8");
+			fsSync.writeFileSync(configFilePath, JSON.stringify(json, null, 2) + "\n", "utf8");
 		});
 		return;
 	}
@@ -160,7 +160,7 @@ function applyAcknowledgedDegradationsFix(projectRoot, missing) {
 	if (!coverageProp || !ts.isObjectLiteralExpression(coverageProp.initializer)) {
 		const covStr = formatIndented({ acknowledgedDegradations: newEntries }, "  ");
 		const updated = insertBeforeClosingToken(code, configObj.getEnd(), "}", configObj.properties.length > 0, `\n  coverage: ${covStr}\n`);
-		if (updated) fs.writeFileSync(configFilePath, updated, "utf8");
+		if (updated) fsSync.writeFileSync(configFilePath, updated, "utf8");
 		return;
 	}
 	const coverageObj = coverageProp.initializer;
@@ -168,12 +168,12 @@ function applyAcknowledgedDegradationsFix(projectRoot, missing) {
 	if (!ackProp || !ts.isArrayLiteralExpression(ackProp.initializer)) {
 		const formattedArray = formatIndented(newEntries, "      ");
 		const updated = insertBeforeClosingToken(code, coverageObj.getEnd(), "}", coverageObj.properties.length > 0, `\n    acknowledgedDegradations: ${formattedArray}\n  `);
-		if (updated) fs.writeFileSync(configFilePath, updated, "utf8");
+		if (updated) fsSync.writeFileSync(configFilePath, updated, "utf8");
 		return;
 	}
 	const ackArray = ackProp.initializer;
 	const formattedItems = newEntries.map((entry) => formatIndented(entry, "  ").split("\n").map((l) => `      ${l}`).join("\n")).join(",\n");
 	const updated = insertBeforeClosingToken(code, ackArray.getEnd(), "]", ackArray.elements.length > 0, `\n${formattedItems}\n    `);
-	if (updated) fs.writeFileSync(configFilePath, updated, "utf8");
+	if (updated) fsSync.writeFileSync(configFilePath, updated, "utf8");
 }
 export { applyAcknowledgedDegradationsFix, collectRelativeCodeFiles, detectUnacknowledgedDegradations };

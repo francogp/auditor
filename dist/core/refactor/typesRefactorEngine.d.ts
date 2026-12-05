@@ -1,7 +1,18 @@
+/**
+ * src/core/refactor/typesRefactorEngine.ts
+ *
+ * TYPE ASSERTION & RETURN TYPE GOVERNANCE REFACTORING ENGINE (Node.js 26+ Native)
+ *
+ * Provides deterministic AST discovery, Dirac micro-context extraction,
+ * and automated plan-based remediation for:
+ *   1. `as any` and legacy `<any>` casts
+ *   2. Double assertions (`as unknown as Target`)
+ *   3. Missing explicit function return types (`@typescript-eslint/explicit-function-return-type`, TS7050)
+ */
+import ts from "typescript";
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
 import { BaseRefactorEngine, RefactorEngineOptions } from "./baseRefactorEngine.js";
 import { TypesFindingItem, TypesRefactorPlan } from "./refactorContracts.js";
-import ts from "typescript";
 export type TypesRefactorEngineOptions = RefactorEngineOptions<OxlintAuditor>;
 export declare class TypesRefactorEngine extends BaseRefactorEngine<TypesFindingItem, TypesRefactorPlan, OxlintAuditor> {
   readonly toolId = "auditor-types";

@@ -1,12 +1,12 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { assertNoDuplicateKeysInAuditConfigFile } from "./auditConfigAstValidator.js";
 import { defineAuditConfig } from "./auditConfigBuilders.js";
 import { DEFAULT_AUDIT_CONFIG } from "./auditConfigDefaults.js";
 import { assertNoLegacyRootConfig } from "./auditConfigLayout.js";
 import { AUDIT_CONFIG_JSON_FILE } from "./auditConfigTypes.js";
 import { safeJsonParse, safeReadFileSync, safeRmSync, tryCatchSync, tryOrNull } from "./safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { pathToFileURL } from "node:url";
 // src/core/auditConfigLoader.ts
 /**
 * packages/auditor/src/core/auditConfigLoader.ts
@@ -22,9 +22,9 @@ let cachedConfig = null;
 let cachedProjectRoot = null;
 const configCache = /* @__PURE__ */ new Map();
 function tryLoadJsonConfig(jsonConfigPath, projectRoot, logWarning = false) {
-	if (!fs.existsSync(jsonConfigPath)) return null;
+	if (!fsSync.existsSync(jsonConfigPath)) return null;
 	try {
-		const content = fs.readFileSync(jsonConfigPath, "utf-8");
+		const content = fsSync.readFileSync(jsonConfigPath, "utf-8");
 		const parsed = JSON.parse(content);
 		const config = defineAuditConfig(parsed);
 		const resolvedRoot = path.resolve(projectRoot);
@@ -48,9 +48,9 @@ function serializeAuditConfigToEnv(config, projectRoot = process.cwd()) {
 			return value;
 		});
 		const cacheDir = path.resolve(projectRoot, "scratch", "cache");
-		if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir, { recursive: true });
+		if (!fsSync.existsSync(cacheDir)) fsSync.mkdirSync(cacheDir, { recursive: true });
 		const ephemeralConfigFile = path.resolve(cacheDir, `active_audit_config_${process.pid}.json`);
-		fs.writeFileSync(ephemeralConfigFile, serialized, "utf-8");
+		fsSync.writeFileSync(ephemeralConfigFile, serialized, "utf-8");
 		process.env.AUDIT_ACTIVE_CONFIG_FILE = ephemeralConfigFile;
 		if (serialized.length < 16384) process.env.AUDIT_CONFIG_DATA = serialized;
 	});
@@ -61,7 +61,7 @@ function tryLoadConfigFromEnv(projectRoot) {
 	const rawEnvFile = process.env.AUDIT_ACTIVE_CONFIG_FILE;
 	if (rawEnvFile) {
 		const envFilePath = sanitizePath(rawEnvFile);
-		if (fs.existsSync(envFilePath)) {
+		if (fsSync.existsSync(envFilePath)) {
 			const raw = safeReadFileSync(envFilePath);
 			if (raw) {
 				const parsed = safeJsonParse(raw);
@@ -90,7 +90,7 @@ function resolveCurrentAuditorEntryUrl() {
 		const isTs = import.meta.url.endsWith(".ts");
 		const auditorRoot = path.resolve(import.meta.dirname, "..", "..");
 		const entryFile = isTs ? path.resolve(auditorRoot, "src", "index.ts") : path.resolve(auditorRoot, "dist", "index.js");
-		if (fs.existsSync(entryFile)) return pathToFileURL(entryFile).href;
+		if (fsSync.existsSync(entryFile)) return pathToFileURL(entryFile).href;
 		return null;
 	});
 }
@@ -99,13 +99,13 @@ function resolveConfigModuleUrl(configPath, projectRoot, auditorRoot = path.reso
 	const auditorEntryUrl = resolveCurrentAuditorEntryUrl();
 	if (isRemoteProject && auditorEntryUrl) {
 		const rewrittenConfig = tryOrNull(() => {
-			const rawContent = fs.readFileSync(configPath, "utf-8");
+			const rawContent = fsSync.readFileSync(configPath, "utf-8");
 			if (!rawContent.includes("@francogp/auditor")) return null;
 			const rewritten = rawContent.replace(/from\s+['"]@francogp\/auditor['"]/g, `from '${auditorEntryUrl}'`).replace(/import\s*\(\s*['"]@francogp\/auditor['"]\s*\)/g, `import('${auditorEntryUrl}')`);
 			const scratchDir = path.resolve(auditorRoot, "scratch");
-			if (!fs.existsSync(scratchDir)) fs.mkdirSync(scratchDir, { recursive: true });
+			if (!fsSync.existsSync(scratchDir)) fsSync.mkdirSync(scratchDir, { recursive: true });
 			const tempFilePath = path.resolve(scratchDir, `remote_config_${Temporal.Now.instant().epochMilliseconds}_${++dynamicImportCounter}.ts`);
-			fs.writeFileSync(tempFilePath, rewritten, "utf-8");
+			fsSync.writeFileSync(tempFilePath, rewritten, "utf-8");
 			const tempUrl = pathToFileURL(tempFilePath);
 			tempUrl.searchParams.set("t", `${performance.now()}_${dynamicImportCounter}`);
 			return {
@@ -132,7 +132,7 @@ async function loadAuditConfig(projectRoot = process.cwd()) {
 	const customConfig = process.env.AUDIT_CONFIG;
 	const configPath = path.resolve(projectRoot, customConfig ?? ".auditor/audit.config.ts");
 	const jsonConfigPath = path.resolve(projectRoot, AUDIT_CONFIG_JSON_FILE);
-	if (fs.existsSync(configPath)) {
+	if (fsSync.existsSync(configPath)) {
 		assertNoDuplicateKeysInAuditConfigFile(configPath);
 		const { importUrl, cleanupFilePath } = resolveConfigModuleUrl(configPath, projectRoot);
 		try {

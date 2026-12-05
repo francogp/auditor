@@ -1,11 +1,11 @@
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import "../../core/auditConfig.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, FileScanAuditor, createRuleCapabilities } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_file_encoding.ts
 /**
 * src/suites/architecture/validate_file_encoding.ts
@@ -285,7 +285,7 @@ var ValidateFileEncodingAuditor = class extends FileScanAuditor {
 			if (KNOWN_BINARY_EXTENSIONS.has(ext)) continue;
 			let buffer;
 			try {
-				buffer = fs.readFileSync(filePath);
+				buffer = fsSync.readFileSync(filePath);
 			} catch {
 				continue;
 			}
@@ -321,24 +321,24 @@ var ValidateFileEncodingAuditor = class extends FileScanAuditor {
 		try {
 			if (action === "strip-utf8-bom") {
 				const cleanBuffer = buffer.subarray(3);
-				fs.writeFileSync(filePath, cleanBuffer);
+				fsSync.writeFileSync(filePath, cleanBuffer);
 				return true;
 			}
 			if (action === "transcode-utf16le") {
 				const offset = buffer.length >= 2 && buffer[0] === 255 && buffer[1] === 254 ? 2 : 0;
 				const text = new TextDecoder("utf-16le").decode(buffer.subarray(offset));
-				fs.writeFileSync(filePath, text, "utf8");
+				fsSync.writeFileSync(filePath, text, "utf8");
 				return true;
 			}
 			if (action === "transcode-utf16be") {
 				const offset = buffer.length >= 2 && buffer[0] === 254 && buffer[1] === 255 ? 2 : 0;
 				const text = new TextDecoder("utf-16be").decode(buffer.subarray(offset));
-				fs.writeFileSync(filePath, text, "utf8");
+				fsSync.writeFileSync(filePath, text, "utf8");
 				return true;
 			}
 			if (action === "transcode-win1252") {
 				const text = new TextDecoder("windows-1252").decode(buffer);
-				fs.writeFileSync(filePath, text, "utf8");
+				fsSync.writeFileSync(filePath, text, "utf8");
 				return true;
 			}
 		} catch {

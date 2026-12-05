@@ -1,3 +1,9 @@
+/**
+ * src/supabase/runtimeOrchestrator.ts
+ *
+ * Docker lifecycle operations (`build`, `publish`, `up`, `down`, `restart`, `status`)
+ * and idempotent SQL migration synchronization via `supabase_migrations.schema_migrations`.
+ */
 import { SupabaseDockerConfig, SupabaseMigrationSyncResult } from "./supabaseConfigTypes.js";
 export interface SupabaseMigrationFile {
   readonly version: string;

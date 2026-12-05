@@ -1,14 +1,14 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import path from "node:path";
+import ts from "typescript";
 import { extractExportedConfigObjectLiteral } from "./astContext.js";
-import { createDomainSet } from "./domainCollections.js";
 import { normalizePosixPath } from "./reportUtils.js";
+import { createDomainSet } from "./domainCollections.js";
 import { isPatternContainedInGlobs } from "./globContainment.js";
 import "./safePath.js";
 import { safeReadFileSync } from "./safeUtils.js";
 import { verifyTranscriptAuthorization } from "./transcriptAuthorizationVerifier.js";
-import path from "node:path";
-import ts from "typescript";
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 // src/core/configRatchet.ts
 /**
 * src/core/configRatchet.ts

@@ -1,10 +1,10 @@
+import { execFileSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import semver from "semver";
 import { getPackageJson, writePackageJson } from "./packageJson.js";
 import { safeJsonParse, safeReadFileSync } from "./safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
-import semver from "semver";
 // src/core/auditorMinimums.ts
 /**
 * src/core/auditorMinimums.ts
@@ -31,8 +31,8 @@ function normalizeToCaretRange(range) {
 }
 function readAuditorPackageJsonSection(sectionKey) {
 	const auditorPackageJsonPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../package.json");
-	if (!fs.existsSync(auditorPackageJsonPath)) return null;
-	const section = JSON.parse(fs.readFileSync(auditorPackageJsonPath, "utf8"))[sectionKey];
+	if (!fsSync.existsSync(auditorPackageJsonPath)) return null;
+	const section = JSON.parse(fsSync.readFileSync(auditorPackageJsonPath, "utf8"))[sectionKey];
 	return section && Object.keys(section).length > 0 ? section : null;
 }
 function getAuditorMinimumVersions() {
@@ -66,7 +66,7 @@ function checkDirectOverrideFloorConflict(overrideName, overrideRange, managedFl
 }
 function checkInstalledOverridePeerConflict(projectRoot, overrideName, overrideRange, managedFloors) {
 	const installedPkgPath = path.join(path.resolve(projectRoot), "node_modules", ...overrideName.split("/"), "package.json");
-	if (!fs.existsSync(installedPkgPath)) return null;
+	if (!fsSync.existsSync(installedPkgPath)) return null;
 	const raw = safeReadFileSync(installedPkgPath);
 	const peers = (raw ? safeJsonParse(raw) : null)?.peerDependencies;
 	if (!peers) return null;
@@ -100,9 +100,9 @@ function evaluateConflictingOverrides(projectRoot, pkgOverrides) {
 }
 function readHostInstalledAuditorMinimums(projectRoot) {
 	const hostAuditorPkgPath = path.join(path.resolve(projectRoot), "node_modules/@francogp/auditor/package.json");
-	if (!fs.existsSync(hostAuditorPkgPath)) return null;
+	if (!fsSync.existsSync(hostAuditorPkgPath)) return null;
 	try {
-		const data = JSON.parse(fs.readFileSync(hostAuditorPkgPath, "utf8"));
+		const data = JSON.parse(fsSync.readFileSync(hostAuditorPkgPath, "utf8"));
 		return data.peerDependencies && Object.keys(data.peerDependencies).length > 0 ? data.peerDependencies : null;
 	} catch {
 		return null;
@@ -223,7 +223,7 @@ function defaultLockfileInstaller(projectRoot) {
 }
 function readLockfileInstalledVersion(projectRoot, name) {
 	const lockPath = path.resolve(projectRoot, "package-lock.json");
-	if (!fs.existsSync(lockPath)) return null;
+	if (!fsSync.existsSync(lockPath)) return null;
 	const raw = safeReadFileSync(lockPath);
 	if (!raw) return null;
 	const lock = safeJsonParse(raw);
@@ -394,7 +394,7 @@ function isVitestClusterLockKey(lockKey) {
 function pruneStaleVitestClusterFromLockfile(projectRoot) {
 	const root = path.resolve(projectRoot);
 	const lockPath = path.join(root, "package-lock.json");
-	if (!fs.existsSync(lockPath)) return false;
+	if (!fsSync.existsSync(lockPath)) return false;
 	const pkg = getPackageJson(root, true);
 	if (!pkg) return false;
 	const rawText = safeReadFileSync(lockPath);
@@ -425,7 +425,7 @@ function pruneStaleVitestClusterFromLockfile(projectRoot) {
 		rawLock.dependencies = nextDeps;
 	}
 	if (!removed) return false;
-	fs.writeFileSync(lockPath, JSON.stringify(rawLock, null, 2) + "\n", "utf8");
+	fsSync.writeFileSync(lockPath, JSON.stringify(rawLock, null, 2) + "\n", "utf8");
 	return true;
 }
 function classifyDependencyStatus(declaredRange, declaredMin, requiredMin, installedVersion, maxSpec) {

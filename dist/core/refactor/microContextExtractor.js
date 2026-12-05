@@ -1,9 +1,9 @@
+import crypto from "node:crypto";
+import fsSync from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { toPosixRelative } from "../safePath.js";
 import { ESTIMATED_TOKENS_PER_CHAR } from "./refactorContracts.js";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
-import crypto from "node:crypto";
 // src/core/refactor/microContextExtractor.ts
 /**
 * src/core/refactor/microContextExtractor.ts
@@ -30,8 +30,8 @@ var MicroContextExtractor = class {
 		const processedFiles = /* @__PURE__ */ new Set();
 		const instances = group.instances.map((inst) => {
 			const absPath = path.resolve(projectRoot, inst.file);
-			if (!fs.existsSync(absPath)) throw new Error(`Instance file does not exist: ${absPath}`);
-			const fileContent = fs.readFileSync(absPath, "utf8");
+			if (!fsSync.existsSync(absPath)) throw new Error(`Instance file does not exist: ${absPath}`);
+			const fileContent = fsSync.readFileSync(absPath, "utf8");
 			if (!processedFiles.has(absPath)) {
 				processedFiles.add(absPath);
 				fullFilesTotalChars += fileContent.length;

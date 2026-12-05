@@ -1,3 +1,9 @@
+/**
+ * src/cli/refactor_magic.ts
+ *
+ * CANONICAL MAGIC LITERAL & DESIGN TOKEN REFACTORING CLI (Node.js 26+ Native)
+ * Provides interactive discovery, Super-Dirac batch inspection, and safe worktree application.
+ */
 import { MagicNumberExtractor } from "../core/refactor/magicNumberExtractor.js";
 export declare const REFACTOR_MAGIC_CLI_COMMAND = "auditor:magic";
 export declare function handleMagicDiscover(projectRoot: string, extractor: MagicNumberExtractor): void;

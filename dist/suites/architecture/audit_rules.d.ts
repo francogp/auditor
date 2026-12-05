@@ -1,3 +1,8 @@
+/**
+ * scripts/maintenance/audit_rules.ts
+ *
+ * Centralized audit rules and checkers for the unified audit engine.
+ */
 import { AuditEngineConfig } from "../../core/auditConfigTypes.js";
 import "../../index.js";
 import { Z_LAYERS } from "../../core/auditZLayers.js";

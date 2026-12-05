@@ -1,3 +1,16 @@
+/**
+ * src/suites/architecture/validate_tsconfig.ts
+ *
+ * TSCONFIG CONFIGURATION & MANDATORY STRICT BASELINE AUDITOR (Node.js 26+ Native)
+ *
+ * Enforces strict, uncompromised TypeScript compiler configuration:
+ *   1. Guarantees tsconfig.json exists on disk; auto-scaffolds in --fix mode.
+ *   2. Guarantees valid JSON syntax without corruption.
+ *   3. Enforces the Anti-Castration Mandate: strict: true, noImplicitAny: true,
+ *      noUncheckedIndexedAccess: true, and moduleResolution: "bundler" | "node16" | "nodenext".
+ *   4. Barred permissive or deprecated options (suppressImplicitAnyIndexErrors, noImplicitThis: false).
+ *   5. Guarantees that include covers the primary source directory (src).
+ */
 import { AuditorConfigFileRequirement } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
 export declare const TSCONFIG_RULES: readonly ["tsconfig-missing", "tsconfig-syntax", "tsconfig-missing-strict-compiler-option", "tsconfig-banned-option", "tsconfig-missing-source-include", "tsconfig-dead-include-entry", "tsconfig-undeclared-config-entry"];

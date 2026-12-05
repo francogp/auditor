@@ -1,3 +1,21 @@
+/**
+ * scripts/auditors/documentation/validate_markdown_links.ts
+ *
+ * RELATIVE MARKDOWN LINK & DOX INTEGRITY AUDITOR (Node.js 26+ Native)
+ *
+ * Scans all documentation (.md), skill manuals (SKILL.md), reference guides,
+ * and DOX index files (AGENTS.md) across the codebase.
+ *
+ * Validates that:
+ *   1. All relative links point to existent files/directories on disk.
+ *   2. No broken links, miscalculated folder depths, or nonexistent targets exist.
+ *   3. No forbidden absolute paths (file://, /home/...) or stale environment references.
+ *   4. No links target git-ignored resources (.gitignore).
+ *
+ * Usage:
+ *   node --permission --experimental-strip-types --allow-fs-read=* scripts/auditors/documentation/validate_markdown_links.ts
+ *   npm run validate:markdown-links
+ */
 import { BaseAuditor, FileScanRootsOptions } from "../../core/auditorBase.js";
 import { GitIgnoreMatcher } from "../../core/gitignoreMatcher.js";
 import { resolveMarkdownScanDirectories, stripCodeBlocks } from "./validate_markdown_code_references.js";

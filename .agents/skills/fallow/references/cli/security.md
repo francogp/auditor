@@ -57,18 +57,18 @@ The second rule family is a data-driven `tainted-sink` catalogue: syntactic dang
 | `llm-call-injection` | 1427 | an untrusted source reaching the prompt/messages argument of a known LLM-call sink (taint-path gated, pinned to distinctive LLM SDK call shapes) |
 | `xpath-injection` | 643 | `xpath.select` / `select1` with a non-literal expression |
 
-Build-config and test files are excluded from candidate generation. Security rule families default to `off` and are surfaced only by `fallow security`, never under bare `fallow` or the `audit` gate. Scope which catalogue categories run with `security.categories` include / exclude lists in config. Add project-local request object names with `security.requestReceivers`; it extends the built-in `req` / `request` / `ctx` / `context` / `event` allowlist for HTTP `query`, `params`, and `body` reads. The setting is additive only and does not gate `*.searchParams`. `hardcoded-secret` and `secret-to-network` are intentionally include-required and only run when listed in `security.categories.include` (`secret-to-network` is opt-in because legitimate auth is also a secret reaching a network call). Public-by-convention env vars (`NEXT_PUBLIC_`, `VITE_`, ...) are never treated as secrets.
+Build-config and test files are excluded from candidate generation. The open-redirect categories skip a target that starts with `/` and a literal character other than `/` or `\`, for example `` `/o/${id}` ``, because the target stays on the current origin. Security rule families default to `off` and are surfaced only by `fallow security`, never under bare `fallow` or the `audit` gate. Scope which catalogue categories run with `security.categories` include / exclude lists in config. Add project-local request object names with `security.requestReceivers`; it extends the built-in `req` / `request` / `ctx` / `context` / `event` allowlist for HTTP `query`, `params`, and `body` reads. The setting is additive only and does not gate `*.searchParams`. `hardcoded-secret` and `secret-to-network` are intentionally include-required and only run when listed in `security.categories.include` (`secret-to-network` is opt-in because legitimate auth is also a secret reaching a network call). Public-by-convention env vars (`NEXT_PUBLIC_`, `VITE_`, ...) are never treated as secrets.
 
 ## Flags
 
 <!-- generated:flags:security:start -->
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--runtime-coverage` | `string` | - | Runtime coverage input. Accepts a V8 directory, a single V8 JSON file, or an Istanbul coverage map JSON. When set, `fallow security` adds production runtime state to tainted-sink candidates and uses that state as an extra ranking signal. A single local capture is free. Continuous or multi-capture monitoring needs a license (see `fallow license`) |
-| `--min-invocations-hot` | `string` | `100` | Threshold for hot-path classification, forwarded to the sidecar when `--runtime-coverage` is set |
-| `--file` | `string` | - | Scope output to candidates whose finding anchor or trace hop matches the selected file. The full graph is still analyzed |
-| `--gate` | `new\|newly-reachable` | - | `new` fails (exit code **8**) only when the change introduces a NEW security-sink candidate in the changed lines. It requires a diff source (`--changed-since`, `--diff-file`, or `--diff-stdin`). `newly-reachable` fails when an existing candidate becomes reachable from entry points compared with `--changed-since <ref>`; diff-only inputs exit 2 because this mode analyzes the base tree. Human output says `REVIEW REQUIRED` (not `FAIL`); SARIF keeps every result at `level: note` with the verdict in `run.properties.fallowGate`; `--format json` carries an additive `gate` block (`mode` / `verdict` / `new_count`) |
-| `--surface` | `bool` | `false` | Include the agent-facing `attack_surface[]` inventory in JSON output |
+| `--runtime-coverage` | `string` | - | Path to runtime coverage input (a V8 directory, a single V8 JSON file, or an Istanbul `coverage-final.json`). Adds runtime execution state to `tainted-sink` candidates as a ranking signal. A single local capture is free; continuous or multi-capture monitoring requires a license (see `fallow license`) |
+| `--min-invocations-hot` | `string` | `100` | Minimum invocation count to classify a function as a hot path when `--runtime-coverage` is set |
+| `--file` | `string` | - | Only report security candidates in or reachable from the specified files (repeatable). Fallow still builds the full project graph and scopes output to matching anchors or trace hops |
+| `--gate` | `new\|newly-reachable` | - | Opt-in regression gate: exit with code 8 when the change adds a security-sink candidate (`new`) or makes one reachable from an entry point (`newly-reachable`). `new` needs a diff source (`--changed-since`, `--diff-file`, or `--diff-stdin`) and checks changed lines only. `newly-reachable` compares with the base tree of `--changed-since <ref>`; a diff-only input exits with code 2. On a failed verdict, human output says `REVIEW REQUIRED`. JSON output adds a `gate` block (`mode`, `verdict`, `new_count`), and SARIF output holds the verdict in `run.properties.fallowGate`. |
+| `--surface` | `bool` | `false` | Include the attack-surface inventory in JSON output |
 
 Common global flags for this command: [`--format`](global-flags.md), [`--quiet`](global-flags.md), [`--changed-since`](global-flags.md), [`--diff-file`](global-flags.md), [`--diff-stdin`](global-flags.md), [`--workspace`](global-flags.md), [`--changed-workspaces`](global-flags.md).
 <!-- generated:flags:security:end -->
@@ -91,8 +91,8 @@ fallow security --gate newly-reachable --changed-since origin/main
 ```json
 {
   "kind": "security",
-  "schema_version": "4",
-  "version": "3.52.0",
+  "schema_version": "8",
+  "version": "3.53.0",
   "elapsed_ms": 42,
   "config": {
     "rules": {
@@ -120,8 +120,8 @@ fallow security --gate newly-reachable --changed-since origin/main
 ```json
 {
   "kind": "security",
-  "schema_version": "4",
-  "version": "3.52.0",
+  "schema_version": "8",
+  "version": "3.53.0",
   "elapsed_ms": 42,
   "config": {
     "rules": {
@@ -183,3 +183,72 @@ Every finding also carries an agent-actionable `candidate { source_kind, sink, b
 - `taint_flow`: present only when an untrusted source is import-reachable to the sink. `path` is the compact `{ intra_module, cross_module_hops }` shape; the full ordered hops stay in `reachability.untrusted_source_trace`.
 - `finding_id`: a location id, identical across runs for the same rule/path/line/column and identical to SARIF `partialFingerprints["fallowSecurity/v2"]`. Use it to join JSON with SARIF. An edit above the sink changes it. On upgrading from line-only IDs, regenerate candidates and their verdicts together, including ID-based evaluation labels. Saved candidate/verdict pairs from the same version remain usable; old review history does not transfer automatically to the new IDs.
 - `stable_finding_id`: a line-independent id of the form `sec1:<16 hex digits>`. It hashes the rule, the project-relative path and the exact text of the full sink expression (the full assignment, or the full call with all arguments), so whitespace, comments, line breaks, trailing commas and an edit above the sink do not change it. A new quote style changes the text of a string literal and gives a new id. A hard-coded secret hashes its binding name and provider family, never the value. A client-server leak hashes the paths of its first and last trace hop and the names of the env secrets that it reads. Identical sinks in one file get the suffix `~1`, `~2` and so on; an inline suppression does not move these suffixes. Key stored verdicts by this id. `fallow security survivors` accepts it or `finding_id` in a verdict. The field is absent for a sink in Vue, Svelte or Angular template markup and when fallow cannot read the anchor file; use `finding_id` then.
+
+## Verify candidates: `security survivors`
+
+`fallow security` reports candidates, not verified vulnerabilities. A verifier (a person or an agent) reads each candidate and writes one verdict for it. `fallow security survivors` then joins the candidates with the verdicts and reports the candidates that the verifier kept. Fallow does not write verdicts.
+
+1. Save the candidates:
+
+   ```bash
+   fallow security --format json --surface --quiet > fallow-security.json
+   ```
+
+2. Write a verdict file. Each verdict needs `schema_version` with the exact value `"fallow-security-verdict/v1"`, `finding_id` and `verdict`. A missing or different `schema_version` makes the command exit 2.
+
+   ```json
+   [
+     {
+       "schema_version": "fallow-security-verdict/v1",
+       "finding_id": "sec1:0123456789abcdef",
+       "verdict": "survivor",
+       "reason": "The request query value reaches execSync without validation.",
+       "impact": "Command injection through the id query parameter.",
+       "fix_direction": "avoid-shell"
+     }
+   ]
+   ```
+
+   - `finding_id` accepts the candidate `finding_id` or its `stable_finding_id`. Use `stable_finding_id` when the file must stay valid after an edit or a rebase.
+   - `verdict` is `survivor`, `dismissed` or `needs-human-review`.
+   - The optional fields `reason`, `rationale`, `confidence`, `impact` and `fix_direction` go into the survivor output. The command accepts other fields, such as `evidence_checked` and `dismissal_reason`, but does not show them.
+   - The file can also be a wrapper object: `{ "schema_version": "fallow-security-verdicts/v1", "verdicts": [ ... ] }`.
+   - The command rejects an unknown `verdict` value, two verdicts for one candidate (also when each uses a different id), an unsupported `schema_version`, and a verdict that matches no candidate.
+
+3. Render the survivors:
+
+   ```bash
+   fallow security survivors --candidates fallow-security.json \
+     --verdicts verdicts.json --require-verdict-for-each-candidate --format json
+   ```
+
+| Flag | Description |
+|---|---|
+| `--candidates <PATH>` | The saved `fallow security --format json` output (required) |
+| `--verdicts <PATH>` | The verdict file (required) |
+| `--require-verdict-for-each-candidate` | Exit 2 when a candidate has no verdict. Use it in CI |
+| `--format human\|json` | Output format, default `human` |
+| `-o, --output-file <PATH>` | Write the report to a file |
+
+The JSON output has `kind: "security-survivors"`. `survivors` and `needs_human_review` are objects keyed by the candidate `finding_id`. `summary.unverdicted` counts the candidates without a verdict:
+
+```json
+{
+  "kind": "security-survivors",
+  "schema_version": "2",
+  "version": "3.53.0",
+  "elapsed_ms": 3,
+  "summary": {
+    "candidates": 4,
+    "verdicts": 4,
+    "survivors": 1,
+    "dismissed": 2,
+    "needs_human_review": 1,
+    "unverdicted": 0
+  },
+  "survivors": { "5add87d1f71ac657": { "...": "..." } },
+  "needs_human_review": { "9c04e2b7a1d3f580": { "...": "..." } }
+}
+```
+
+The [Security agent verification](https://fallow.tools/docs/cli/security-agent-verification/) page gives the verifier packet, the prompt contract and the full verdict schema.

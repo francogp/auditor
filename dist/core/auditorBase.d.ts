@@ -1,3 +1,12 @@
+/**
+ * scripts/lib/auditorBase.ts
+ *
+ * BASE AUDITOR FRAMEWORK (Node.js 26+ Native)
+ * Mandatory base orchestrator for all sub-auditors in scripts/auditors/.
+ * Enforces the StandardAuditResult contract:
+ *   1. Always outputs the clean Box-Drawing summary table to console.
+ *   2. Always writes 100% complete structured JSON to scratch/audits/<family>/<id>.json.
+ */
 import { AUDITOR_DIR, AUDIT_CONFIG_FILE, AuditConfig, AuditEngineConfig, BaseAuditSubsystemConfig } from "./auditConfigTypes.js";
 import { AnyRuleFixerFn, AuditExecutionSpeed, AuditFamily, AuditFinding, AuditorComputedCapabilities, AuditorConfigFileRequirement, AuditorCoverageDeclaration, AuditorCriticalConfig, AuditorExecutable, AuditorExecutionTier, AuditorManifestDTO, AuditorPackageScriptRequirement, AuditorRuleCapabilities, DualCommandProfile, FindingSeverity, FixableFindingCounts, FixableViolationsSummary, GitIgnoreRequirement, ICompositeAuditor, RuleFixContext, RuleFixerFn, RuleFixersMap, SatelliteConfigExplanationFn, SatelliteConfigFileExplanation, StandardAuditResult, SubAuditorReport, SubAuditorStep, ThirdPartyToolFailurePolicy, TieredCommandProfile, deriveCanonicalAuditorScript, normalizeSpeeds, resolveEffectiveSpeed } from "./auditContract.js";
 import { COMMON_CLI_ARGS, CittyArgsDef, getProcessCliArgs, parseCittyArgs } from "./cli/cittyHarness.js";
@@ -7,6 +16,7 @@ import { Z_LAYERS, getEffectiveZLayers, resolveZLayersScssPath } from "./auditZL
 import { isExemptFile } from "./auditPathPredicates.js";
 import { REMEDIATION_PHASE_IDS, RemediationPhaseId } from "./remediationPhases.js";
 import { safeReadFileSync, tryOrDefault, tryOrNull } from "./safeUtils.js";
+import ts from "typescript";
 import { SharedAstContext } from "./astContext.js";
 import "./auditConfig.js";
 import { DEFAULT_AUDIT_CONFIG } from "./auditConfigDefaults.js";
@@ -15,7 +25,6 @@ import { AuditedDocument, DocumentReplacement, LineColumnPosition } from "./audi
 import { toPosixRelative } from "./safePath.js";
 import { normalizePosixPath } from "./reportUtils.js";
 import { SKILLS_LOCK_CANDIDATE_PATHS, clearLockedSkillsCache, isLockedSkillPath, loadLockedSkills } from "./lockedSkills.js";
-import ts from "typescript";
 export interface FixableAuditorInstance {
   fix(...args: readonly unknown[]): Promise<unknown>;
 }

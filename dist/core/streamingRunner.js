@@ -1,6 +1,6 @@
+import { spawn } from "node:child_process";
 import "./auditContract.js";
 import { tryOrNull } from "./safeUtils.js";
-import { spawn } from "node:child_process";
 // src/core/streamingRunner.ts
 /**
 * scripts/lib/streamingRunner.ts

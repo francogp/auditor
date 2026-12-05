@@ -1,3 +1,9 @@
+/**
+ * packages/auditor/src/core/taskStreamCoordinator.ts
+ *
+ * Thread-safe serial console stream coordinator for multi-task auditor runners.
+ * Encapsulates print locking, progress percentages, and formatted box output.
+ */
 import { ConsoleOutputMode, TaskStreamProgressParams } from "./streamingFormat.js";
 export interface TaskStreamCoordinatorOptions {
   indent?: string;

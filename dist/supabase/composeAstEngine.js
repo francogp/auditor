@@ -1,8 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import { tryCatchSync } from "../core/safeUtils.js";
 import { stampSupabaseSchemaHeader } from "./supabaseConfigTypes.js";
 import { inspectUpstreamCompose } from "./upstreamSync.js";
-import { execFileSync } from "node:child_process";
-import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 // src/supabase/composeAstEngine.ts
 /**
 * src/supabase/composeAstEngine.ts

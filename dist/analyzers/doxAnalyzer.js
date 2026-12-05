@@ -1,3 +1,4 @@
+import path from "node:path";
 import "../core/auditConfig.js";
 import { normalizePosixPath } from "../core/reportUtils.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
@@ -6,7 +7,6 @@ import { collectRepositoryFiles } from "../core/auditorBase.js";
 import { GitIgnoreMatcher } from "../core/gitignoreMatcher.js";
 import "../core/safePath.js";
 import { safeReadFileAsync, safeReaddirAsync } from "../core/safeUtils.js";
-import path from "node:path";
 // src/analyzers/doxAnalyzer.ts
 /**
 * scripts/maintenance/analyzers/doxAnalyzer.ts

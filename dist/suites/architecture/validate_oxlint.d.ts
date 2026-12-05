@@ -1,3 +1,31 @@
+/**
+ * src/suites/architecture/validate_oxlint.ts
+ *
+ * LINT & VITE+ CODE HYGIENE AUDITOR (Node.js 26+ Native)
+ *
+ * UNIFIED TYPESCRIPT TYPECHECK & LINT ARCHITECTURAL MANDATE:
+ * Vite+ Oxlint (`vp lint`) with `typeAware: true` and `typeCheck: true` is the
+ * SOLE, CANONICAL, AND EXCLUSIVE engine responsible for TypeScript type-checking
+ * and code linting across this repository and all consumer host projects.
+ *
+ * IMPORTANT ARCHITECTURAL INVARIANT:
+ * Developers and AI agents are STRICTLY AND CATEGORICALLY PROHIBITED from creating,
+ * registering, or executing secondary/redundant TypeScript type-check suites (such
+ * as the obsolete `validate_type_check` or standalone `vue-tsc`/`tsc` sub-auditors).
+ * All TypeScript diagnostics, type mismatches, compiler errors (TSxxxx), syntax
+ * errors, and linter violations MUST be captured, parsed, and reported exclusively
+ * through this suite (`validate_oxlint`, Category: 'Lint') to eliminate duplicate
+ * diagnostic reporting across quality gates.
+ *
+ * Runs Vite+ Oxlint (`vp lint`) across the repository with JSON formatter,
+ * maps errors and warnings to StandardAuditResult findings with severity 'error'
+ * (enforcing the strict Zero-Warning Policy), and persists structured reports.
+ * Supports auto-fix when `fix` is passed (`vp lint --fix`).
+ *
+ * Usage:
+ *   node src/suites/architecture/validate_oxlint.ts
+ *   vp check
+ */
 import { AuditFinding } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
 import { RawLintFileReport, RawLintMessage } from "../../core/reportUtils.js";

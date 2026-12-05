@@ -1,5 +1,5 @@
+import fsSync from "node:fs";
 import path from "node:path";
-import fs from "node:fs";
 import ts from "typescript";
 // src/core/auditedDocument.ts
 /**
@@ -403,7 +403,7 @@ var AuditedDocument = class {
 	applyFixesToFile() {
 		if (!this.hasFixes()) return false;
 		const newContent = this.getTransformedContent();
-		fs.writeFileSync(this.filePath, newContent, "utf-8");
+		fsSync.writeFileSync(this.filePath, newContent, "utf-8");
 		return true;
 	}
 };

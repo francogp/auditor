@@ -1,3 +1,14 @@
+/**
+ * src/core/refactor/baseRefactorEngine.ts
+ *
+ * CANONICAL BASE REFACTOR ENGINE (Node.js 26+ Native)
+ * Enforces pure configuration-driven resolution and strict sub-auditor inheritance
+ * across all refactoring CLI tools (auditor-magic, auditor-domain, auditor-motion, auditor-o1, auditor-types, auditor-dupes).
+ *
+ * Mandate: Every refactoring engine constructor requires a canonical sub-auditor instance.
+ * File discovery, roots, allowed extensions, and exclusions are delegated 100% to the sub-auditor,
+ * guaranteeing absolute 1:1 parity between audit findings and refactoring tool targets.
+ */
 import { AuditEngineConfig } from "../auditConfigTypes.js";
 import { Brand } from "../auditContract.js";
 import { BaseAuditor } from "../auditorBase.js";

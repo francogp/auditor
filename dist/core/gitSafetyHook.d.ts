@@ -1,3 +1,15 @@
+/**
+ * src/core/gitSafetyHook.ts
+ *
+ * CANONICAL GIT SAFETY GATE GENERATOR & INSPECTOR (Node.js 26+ Native)
+ *
+ * Manages the Antigravity PreToolUse lifecycle hook in `.agents/hooks.json`
+ * and `.agents/scripts/prevent_destructive_git.js`.
+ *
+ * Hard-blocks destructive git commands (git checkout --, git restore, git reset --hard,
+ * git clean -f, git push --force, etc.) executed by AI agents without human confirmation.
+ * Instructs the AI agent to inform the human user and provide the exact command for manual execution.
+ */
 import { AuditEngineConfig } from "./auditConfigTypes.js";
 /**
  * Destructive Git Command Regular Expression Patterns.

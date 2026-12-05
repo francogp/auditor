@@ -1,3 +1,9 @@
+/**
+ * packages/auditor/src/core/fileTreeRenderer.ts
+ *
+ * Renders audit findings structured by file and ordered by line number
+ * in a hierarchical Box-Drawing tree format.
+ */
 import { AuditFileSummary, AuditFinding } from "./auditContract.js";
 export declare function groupFindingsByFile(findings: readonly AuditFinding[]): Map<string, AuditFinding[]>;
 export declare function formatFindingEntry(item: AuditFinding): string;

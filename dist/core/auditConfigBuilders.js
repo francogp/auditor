@@ -1,10 +1,10 @@
+import path from "node:path";
 import { DEFAULT_SUPABASE_DOCKER_CONFIG } from "../supabase/supabaseConfigTypes.js";
 import { assertCoverageReason, assertNarrowCoverageGlob, filterOutExemptRoots, getExemptRootsForPolicy } from "./auditConfigAntiAbuse.js";
 import { DEFAULT_AUDIT_CONFIG, DEFAULT_DOCKER_AUDIT_CONFIG, DEFAULT_SQLITE_MIGRATIONS_DIR, collectDeclaredSubsystems } from "./auditConfigDefaults.js";
 import { ACKNOWLEDGEABLE_EXEMPTION_POLICIES, CANONICAL_RULE_SEVERITY_LEVELS } from "./auditConfigTypes.js";
 import { createDomainSet } from "./domainCollections.js";
 import { normalizePosixPath } from "./reportUtils.js";
-import path from "node:path";
 // src/core/auditConfigBuilders.ts
 /**
 * packages/auditor/src/core/auditConfigBuilders.ts
@@ -300,8 +300,7 @@ function buildPackageHygieneConfig(raw) {
 	};
 }
 function buildEnvironmentConfig(raw) {
-	const def = DEFAULT_AUDIT_CONFIG.environment;
-	return buildBaseSubsystemConfig(raw, def?.enabled ?? true);
+	return buildBaseSubsystemConfig(raw, DEFAULT_AUDIT_CONFIG.environment?.enabled ?? true);
 }
 function buildAuditorHygieneConfig(raw) {
 	const def = DEFAULT_AUDIT_CONFIG.auditorHygiene;
@@ -684,8 +683,7 @@ function buildQueryPerformanceConfig(raw) {
 	};
 }
 function buildSecurityHardeningConfig(raw) {
-	const def = DEFAULT_AUDIT_CONFIG.securityHardening;
-	return buildBaseSubsystemConfig(raw, def.enabled ?? true);
+	return buildBaseSubsystemConfig(raw, DEFAULT_AUDIT_CONFIG.securityHardening.enabled ?? true);
 }
 function buildCodeSimplificationConfig(raw) {
 	const def = DEFAULT_AUDIT_CONFIG.codeSimplification;

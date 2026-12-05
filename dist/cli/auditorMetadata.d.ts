@@ -1,3 +1,8 @@
+/**
+ * packages/auditor/src/cli/auditorMetadata.ts
+ *
+ * Dedicated metadata extractor for auditor suites and tasks.
+ */
 import { AuditorCapabilities, AuditorCriticalConfig, AuditorManifestDTO, AuditorPackageScriptRequirement, GitIgnoreRequirement } from "../core/auditContract.js";
 export interface ExtractedAuditorMetadata {
   readonly capabilities: AuditorCapabilities;

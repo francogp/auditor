@@ -1,5 +1,5 @@
-import { SharedAstContext } from "../../../core/astContext.js";
 import ts from "typescript";
+import { SharedAstContext } from "../../../core/astContext.js";
 // src/analyzers/homebrew/detectors/ruleMeasurementScan.ts
 /**
 * src/analyzers/homebrew/detectors/ruleMeasurementScan.ts

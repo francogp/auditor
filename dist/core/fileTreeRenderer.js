@@ -1,9 +1,9 @@
+import path from "node:path";
+import { styleText } from "node:util";
 import "./auditContract.js";
 import { formatNumber } from "./durationFormatter.js";
 import { toPosixRelative } from "./safePath.js";
 import { padVisual } from "./terminalVisuals.js";
-import path from "node:path";
-import { styleText } from "node:util";
 // src/core/fileTreeRenderer.ts
 /**
 * packages/auditor/src/core/fileTreeRenderer.ts

@@ -1,3 +1,10 @@
+/**
+ * src/core/refactor/classHierarchyHoister.ts
+ *
+ * CANONICAL CLASS HIERARCHY HOISTING ENGINE (Node.js 26+ Native)
+ * Discovers common base classes across clone instances and hoists shared methods
+ * to the base class instead of external utility modules when inheritance applies.
+ */
 import { Project, SourceFile } from "ts-morph";
 export interface HoistingTarget {
   readonly baseClassName: string;

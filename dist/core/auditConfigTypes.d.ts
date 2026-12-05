@@ -1,3 +1,8 @@
+/**
+ * packages/auditor/src/core/auditConfigTypes.ts
+ *
+ * TypeScript types and interfaces for the audit configuration contract.
+ */
 import { SupabaseDockerConfig } from "../supabase/supabaseConfigTypes.js";
 export declare const AUDITOR_DIR = ".auditor";
 export declare const AUDIT_CONFIG_FILE = ".auditor/audit.config.ts";
@@ -316,11 +321,17 @@ export interface AuditFallowIgnoreExportEntry {
   readonly file: string;
   readonly exports: readonly string[];
 }
+export interface AuditFallowBaselinesConfig {
+  readonly deadCode?: string;
+  readonly health?: string;
+  readonly dupes?: string;
+}
 export interface AuditFallowConfig extends BaseAuditSubsystemConfig {
   readonly minimumVersion?: string;
   readonly entry?: readonly string[];
   readonly ignoreExports?: readonly AuditFallowIgnoreExportEntry[];
   readonly architecture?: AuditFallowArchitectureConfig;
+  readonly baselines?: AuditFallowBaselinesConfig;
   readonly mutation?: AuditFallowMutationConfig;
   readonly security?: AuditSecurityConfig;
   readonly enforceTargets?: boolean;

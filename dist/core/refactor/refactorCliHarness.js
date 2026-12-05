@@ -1,12 +1,12 @@
 import { loadAuditConfig } from "../auditConfigLoader.js";
+import fsSync from "node:fs";
+import path from "node:path";
+import { styleText } from "node:util";
 import "../auditConfig.js";
 import { COMMON_CLI_ARGS, defineCommand, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../cli/cittyHarness.js";
 import { renderBanner, renderBoxTable } from "../unifiedTheme.js";
 import { scanProjectSourceFiles } from "./refactorFileScanner.js";
 import { applyPlanFileWithWorktreeVerification } from "./worktreeSandbox.js";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
 // src/core/refactor/refactorCliHarness.ts
 /**
 * src/core/refactor/refactorCliHarness.ts
@@ -129,7 +129,7 @@ function handleDiscoverCommand(def, projectRoot, engine, isHuman = false) {
 }
 function resolveTargetFileOrExit(projectRoot, targetFile) {
 	const fullPath = path.isAbsolute(targetFile) ? path.normalize(targetFile) : path.resolve(projectRoot, targetFile);
-	if (!fs.existsSync(fullPath)) {
+	if (!fsSync.existsSync(fullPath)) {
 		console.error(styleText("red", `[Error] File not found: ${fullPath}`));
 		process.exit(1);
 	}
@@ -184,8 +184,8 @@ function handlePlanCommand(def, projectRoot, engine, targetFile, outputPath) {
 	const plan = resolvePlan(def, `${def.toolName.replace(/^auditor[-:]/, "")}-plan-${Temporal.Now.instant().epochMilliseconds}`, allFindings, engine);
 	if (outputPath) {
 		const resolvedOutput = path.isAbsolute(outputPath) ? outputPath : path.resolve(projectRoot, outputPath);
-		fs.mkdirSync(path.dirname(resolvedOutput), { recursive: true });
-		fs.writeFileSync(resolvedOutput, JSON.stringify(plan, null, 2), "utf-8");
+		fsSync.mkdirSync(path.dirname(resolvedOutput), { recursive: true });
+		fsSync.writeFileSync(resolvedOutput, JSON.stringify(plan, null, 2), "utf-8");
 		console.log(styleText("green", `[OK] Plan written to ${resolvedOutput} (${allFindings.length} finding(s) across ${filesScanned.length} file(s)).`));
 	} else console.log(JSON.stringify(plan, null, 2));
 }

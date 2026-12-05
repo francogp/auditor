@@ -1,3 +1,10 @@
+/**
+ * src/core/satelliteGlobMatcher.ts
+ *
+ * Satellite configuration sovereignty validation and allowed excludes resolution.
+ * Verifies that path exclusions in satellite config files (.fallowrc.json, .stylelintrc.json, etc.)
+ * are legitimately declared in the central SSoT audit configuration.
+ */
 import { AuditConfig } from "./auditConfigTypes.js";
 import { stripGlobSuffix } from "./safePath.js";
 import { SatelliteGlobMatcherContext, isPatternContainedInGlobs } from "./globContainment.js";

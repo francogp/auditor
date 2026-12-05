@@ -1,12 +1,12 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { BaseAuditor, collectDocumentationFiles, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs, getEffectiveUnignoreDirs } from "../../core/canonicalIgnoreRegistry.js";
 import { GitIgnoreMatcher } from "../../core/gitignoreMatcher.js";
 import { buildRepositoryFileIndex, toPosixRelative } from "../../core/safePath.js";
 import { tryOrDefault } from "../../core/safeUtils.js";
 import { resolveMarkdownScanDirectories, stripCodeBlocks } from "./validate_markdown_code_references.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/documentation/validate_markdown_links.ts
 /**
 * scripts/auditors/documentation/validate_markdown_links.ts
@@ -99,7 +99,7 @@ function checkTargetExistence(params) {
 		ruleId: "markdown-gitignored-target",
 		line: params.line
 	};
-	if (!fs.existsSync(resolvedTarget)) {
+	if (!fsSync.existsSync(resolvedTarget)) {
 		const basename = path.basename(resolvedTarget);
 		const error = formatCandidateMatchError(resolvedRelPath, (getRepoFileIndex(params.rootDir, matcher).get(basename) ?? []).filter((cand) => !matcher.isIgnored(cand)), path.dirname(params.filePath), params.rootDir);
 		return {
@@ -182,7 +182,7 @@ function checkPackageMatchViolation(match, relSourceFile, filePath, rootDir, lin
 	const candidateRel = path.join("packages", pkgSubpath);
 	const rootTarget = path.resolve(rootDir, candidateRel);
 	const localTarget = path.resolve(path.dirname(filePath), candidateRel);
-	if (!fs.existsSync(rootTarget) && !fs.existsSync(localTarget)) return {
+	if (!fsSync.existsSync(rootTarget) && !fsSync.existsSync(localTarget)) return {
 		sourceFile: relSourceFile,
 		linkText: "",
 		rawUrl: `packages/${pkgSubpath}`,
@@ -276,7 +276,7 @@ function auditMarkdownLinks(options = {}) {
 	let totalLinks = 0;
 	const violations = [];
 	for (const filePath of allFiles) {
-		const { linksChecked, brokenLinks } = checkMarkdownLinksInContent(fs.readFileSync(filePath, "utf-8"), filePath, root);
+		const { linksChecked, brokenLinks } = checkMarkdownLinksInContent(fsSync.readFileSync(filePath, "utf-8"), filePath, root);
 		totalLinks += linksChecked;
 		violations.push(...brokenLinks);
 	}
@@ -348,7 +348,7 @@ var MarkdownLinkAuditor = class extends BaseAuditor {
 		const docs = [];
 		let totalLinks = 0;
 		for (const filePath of mdFiles) {
-			const content = fs.readFileSync(filePath, "utf-8");
+			const content = fsSync.readFileSync(filePath, "utf-8");
 			const cleanContent = stripCodeBlocks(content);
 			const links = extractMarkdownLinks(content);
 			totalLinks += links.length;
@@ -421,7 +421,7 @@ var MarkdownLinkAuditor = class extends BaseAuditor {
 			const repoIndex = getRepoFileIndex(this.projectRoot, matcher);
 			forEachResolvedLocalLink((doc, link, resolvedTarget) => {
 				if (matcher.isIgnored(resolvedTarget)) return;
-				if (!fs.existsSync(resolvedTarget)) {
+				if (!fsSync.existsSync(resolvedTarget)) {
 					const resolvedRelPath = toPosixRelative(this.projectRoot, resolvedTarget);
 					const basename = path.basename(resolvedTarget);
 					const errorMsg = formatCandidateMatchError(resolvedRelPath, (repoIndex.get(basename) ?? []).filter((cand) => !matcher.isIgnored(cand)), path.dirname(doc.file), this.projectRoot);

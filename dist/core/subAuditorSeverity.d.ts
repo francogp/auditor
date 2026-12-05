@@ -1,3 +1,8 @@
+/**
+ * packages/auditor/src/core/subAuditorSeverity.ts
+ *
+ * Severity evaluation and effective counts resolution for sub-auditors and task streams.
+ */
 import { SubAuditorStatus } from "./auditContract.js";
 export interface SubAuditorSeverityTarget {
   readonly status?: SubAuditorStatus | 'skipped';

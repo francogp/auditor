@@ -1,3 +1,9 @@
+/**
+ * @file testCoverageCore.ts
+ * @description Core engine for test execution coverage analysis and verification.
+ * Parses Istanbul/V8 coverage JSON, derives line ranges, identifies untracked source files,
+ * aggregates subsystem directory metrics, and correlates complexity hotspots.
+ */
 import { ResolvedTestCoverageConfig } from "./auditConfigTypes.js";
 import "./auditConfig.js";
 export type CoverageStatus = 'excellent' | 'acceptable' | 'low' | 'untested';

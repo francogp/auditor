@@ -1,14 +1,14 @@
 import { normalizePosixPath } from "../../core/reportUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import "stylelint-declaration-strict-value";
 import "../../core/auditConfig.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { getAllowedSatellitePathExcludes, validateSatelliteUndeclaredEntries } from "../../core/satelliteGlobMatcher.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import "stylelint-declaration-strict-value";
 // src/suites/architecture/validate_stylelint_config.ts
 /**
 * src/suites/architecture/validate_stylelint_config.ts
@@ -309,8 +309,7 @@ var ValidateStylelintConfigAuditor = class extends BaseAuditor {
 	auditOrderRule(parsedConfig, targetFile) {
 		if (extendsAuditorConfig(parsedConfig)) return false;
 		const rules = typeof parsedConfig.rules === "object" && parsedConfig.rules !== null ? { ...parsedConfig.rules } : {};
-		const orderRule = rules[REQUIRED_ORDER_RULE];
-		const validation = validateOrderHasBlockPartitioning(orderRule);
+		const validation = validateOrderHasBlockPartitioning(rules[REQUIRED_ORDER_RULE]);
 		if (validation.valid) return false;
 		if (this.isFixActive()) {
 			rules[REQUIRED_ORDER_RULE] = CANONICAL_ORDER_CONFIG;
@@ -486,7 +485,7 @@ var ValidateStylelintConfigAuditor = class extends BaseAuditor {
 		this.recordScanned(toPosixRelative(this.projectRoot, targetFile));
 		let parsedConfig;
 		try {
-			const content = fs.readFileSync(targetFile, "utf-8");
+			const content = fsSync.readFileSync(targetFile, "utf-8");
 			parsedConfig = JSON.parse(content);
 		} catch {
 			for (const r of [
@@ -519,7 +518,7 @@ var ValidateStylelintConfigAuditor = class extends BaseAuditor {
 		else this.runSubAuditorSync("stylelint-config-missing-order", () => {
 			this.markRuleNotApplicable("stylelint-config-missing-order", "Order of mixins disabled in config");
 		});
-		if ((pluginModified || strictModified || orderModified || removedModified) && this.isFixActive()) fs.writeFileSync(targetFile, JSON.stringify(parsedConfig, null, 2) + "\n", "utf-8");
+		if ((pluginModified || strictModified || orderModified || removedModified) && this.isFixActive()) fsSync.writeFileSync(targetFile, JSON.stringify(parsedConfig, null, 2) + "\n", "utf-8");
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateStylelintConfigAuditor());

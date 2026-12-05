@@ -1,6 +1,14 @@
+/**
+ * src/core/auditorContractConformance.ts
+ *
+ * DYNAMIC AUDITOR CONTRACT & TESTING CONFORMANCE ENGINE (Node.js 26+ Native)
+ * Automatically discovers all sub-auditors across core suites and extensions,
+ * validating live BaseAuditor instantiation, metadata integrity, and the strict
+ * 5-point test contract (Construction, Clean Path, Violation Path, Warnings, and 100% Rule Coverage).
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { AuditTaskDefinition } from "./auditContract.js";
 import { BaseAuditor } from "./auditorBase.js";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 export interface DiscoveredAuditorTask extends AuditTaskDefinition {
   isExtension?: boolean;
 }

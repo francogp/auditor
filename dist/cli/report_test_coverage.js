@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+import { execSync, spawnSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { parseJsonObjectOutput } from "../core/reportUtils.js";
@@ -11,10 +15,6 @@ import { renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
 import { AUDITOR_VERSION } from "../core/version.js";
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES, isHumanConsoleMode, isMainModule, resolvePackageBin } from "./cliUtils.js";
 import "../core/permissionGuard.js";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
-import { execSync, spawnSync } from "node:child_process";
 // src/cli/report_test_coverage.ts
 /**
 * @file report_test_coverage.ts
@@ -439,7 +439,7 @@ function loadCoveragePayloadOrExit(projectRoot, configPath) {
 		console.log(styleText("bold", `   npm run auditor:test-coverage -- --run\n`));
 		process.exit(1);
 	}
-	return JSON.parse(fs.readFileSync(coverageFile, "utf8"));
+	return JSON.parse(fsSync.readFileSync(coverageFile, "utf8"));
 }
 function renderSpecificCoverageView(report, args, effectiveThreshold, projectRoot = process.env.AUDIT_PROJECT_ROOT || process.cwd()) {
 	if (args.fileFilter) {

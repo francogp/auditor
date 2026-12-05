@@ -1,3 +1,15 @@
+/**
+ * src/suites/architecture/validate_docker_config.ts
+ *
+ * DOCKER CONFIGURATION & CONTAINER ISOLATION AUDITOR (Node.js 26+ Native)
+ *
+ * Enforces standardized Docker ignore patterns, Dockerfile build/runtime hygiene,
+ * distroless compatibility, and Compose healthcheck/secret isolation:
+ *   1. Conditionally active only when Dockerfile, compose files, .dockerignore, or supabaseDocker exist.
+ *   2. Guarantees .dockerignore exists on disk with mandatory exclusions (including .npmrc).
+ *   3. Validates Dockerfile stages, BuildKit syntax/cache mounts, non-root runtime, and exec entrypoints.
+ *   4. Validates Compose YAML images, environment/build secrets, and healthcheck dependencies.
+ */
 import { AuditDockerConfig, AuditPathsConfig } from "../../core/auditConfigTypes.js";
 import { AuditorConfigFileRequirement } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";

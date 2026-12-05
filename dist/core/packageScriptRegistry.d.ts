@@ -1,3 +1,10 @@
+/**
+ * packages/auditor/src/core/packageScriptRegistry.ts
+ *
+ * CENTRALIZED PACKAGE SCRIPTS REGISTRY (Node.js 26+ Native)
+ * Allows the core framework, built-in sub-auditors, and user-extended modules
+ * to dynamically register recommended package.json scripts and CLI invocations.
+ */
 import { AuditorPackageScriptRequirement } from "./auditContract.js";
 import { BaseEntityRegistry, IBaseEntityRegistry } from "./baseRegistry.js";
 export declare const CORE_PACKAGE_SCRIPT_REQUIREMENTS: readonly AuditorPackageScriptRequirement[];

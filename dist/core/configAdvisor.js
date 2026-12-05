@@ -1,11 +1,11 @@
+import fsSync from "node:fs";
+import path from "node:path";
 import { discoverAuditors } from "../cli/auditScanner.js";
 import { buildUnifiedExpectedConfigTree } from "../suites/architecture/validate_audit_config.js";
 import { validateAuditConfigAst } from "./auditConfigAstValidator.js";
 import { isSupabaseExclusivePersistenceKey } from "./auditConfigTypes.js";
 import { parseAuditConfigTextToRecord } from "./configRatchet.js";
 import { safeReadFileSync } from "./safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/core/configAdvisor.ts
 /**
 * packages/auditor/src/core/configAdvisor.ts
@@ -56,9 +56,9 @@ function handleMissingProperty(subsystem, currentPath, expectedVal, recommendati
 	let valToRecommend = expectedVal;
 	if (isPathProperty && projectRoot) {
 		if (typeof expectedVal === "string") {
-			if (!fs.existsSync(path.resolve(projectRoot, expectedVal))) return;
+			if (!fsSync.existsSync(path.resolve(projectRoot, expectedVal))) return;
 		} else if (Array.isArray(expectedVal)) {
-			const existingItems = expectedVal.filter((p) => typeof p === "string" && fs.existsSync(path.resolve(projectRoot, p)));
+			const existingItems = expectedVal.filter((p) => typeof p === "string" && fsSync.existsSync(path.resolve(projectRoot, p)));
 			if (existingItems.length === 0) return;
 			valToRecommend = existingItems;
 		}
@@ -353,7 +353,7 @@ function evaluateProjectConfigFromData(projectRoot, configFile, rawLocalConfig, 
 		if (typeof localSection === "object" && localSection !== null && !Array.isArray(localSection)) evaluateExistingSectionProperties(sectionKey, sectionExpected, localSection, recommendations, hardenedSettings, projectRoot);
 	}
 	const optimalCount = Math.max(0, totalChecked - recommendations.length - hardenedSettings.length);
-	const astViolations = fs.existsSync(configFile) ? validateAuditConfigAst(safeReadFileSync(configFile) ?? "", ".auditor/audit.config.ts") : [];
+	const astViolations = fsSync.existsSync(configFile) ? validateAuditConfigAst(safeReadFileSync(configFile) ?? "", ".auditor/audit.config.ts") : [];
 	return {
 		projectRoot,
 		configFile,

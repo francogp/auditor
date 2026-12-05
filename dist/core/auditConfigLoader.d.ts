@@ -1,3 +1,8 @@
+/**
+ * packages/auditor/src/core/auditConfigLoader.ts
+ *
+ * Config loader, in-memory cache, and child process environment serialization.
+ */
 import { AuditEngineConfig } from "./auditConfigTypes.js";
 export declare const MAX_INLINE_ENV_CONFIG_CHARS = 16384;
 export declare function sanitizePath(inputPath: string): string;

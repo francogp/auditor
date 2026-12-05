@@ -1,3 +1,9 @@
+/**
+ * packages/auditor/src/core/auditConfigAntiAbuse.ts
+ *
+ * Anti-abuse assertions, glob constraints, and root exemptions
+ * for the audit configuration engine.
+ */
 import { AuditEngineConfig } from "./auditConfigTypes.js";
 export declare const FORBIDDEN_PRODUCTION_ROOTS: readonly string[];
 export declare const MAX_CONSTANTS_EXEMPT_GLOBS = 15;

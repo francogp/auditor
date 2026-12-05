@@ -1,10 +1,10 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import "../../core/auditConfig.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { isConfigRuleDisabled } from "../../core/auditConfigLayout.js";
 import { BaseAuditor, createUniformRemediationPhases, createUniformRuleCapabilities } from "../../core/auditorBase.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/documentation/validate_markdown_lint_config.ts
 /**
 * src/suites/documentation/validate_markdown_lint_config.ts
@@ -120,7 +120,7 @@ var ValidateMarkdownLintConfigAuditor = class extends BaseAuditor {
 		this.recordScanned(relPath);
 		let rawContent;
 		try {
-			rawContent = fs.readFileSync(resolvedPath, "utf8");
+			rawContent = fsSync.readFileSync(resolvedPath, "utf8");
 		} catch {
 			this.markRuleNotApplicable("markdownlint-config-syntax", "Could not read configuration file");
 			this.markRuleNotApplicable("markdownlint-config-missing-strict-rule", "Could not read configuration file");
@@ -232,7 +232,7 @@ var ValidateMarkdownLintConfigAuditor = class extends BaseAuditor {
 				}
 			}
 		});
-		if (isFix && modified) fs.writeFileSync(resolvedPath, JSON.stringify(parsedConfig, null, 2) + "\n", "utf8");
+		if (isFix && modified) fsSync.writeFileSync(resolvedPath, JSON.stringify(parsedConfig, null, 2) + "\n", "utf8");
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateMarkdownLintConfigAuditor());

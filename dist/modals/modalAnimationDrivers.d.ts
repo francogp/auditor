@@ -1,3 +1,10 @@
+/**
+ * src/modals/modalAnimationDrivers.ts
+ *
+ * Pluggable browser-safe animation drivers (Web Animations API default and
+ * dependency-injected GSAP adapter with `gsap.context()` cleanup) plus the
+ * `ModalAnimationController` lifecycle bridge.
+ */
 import { ModalMotionInput, ModalMotionPreset } from "./modalMotionPresets.js";
 import { ModalEntryPatch, ModalStackController } from "./modalStackTypes.js";
 export declare const MODAL_WAAPI_FILL_MODES: readonly ["forwards", "none"];

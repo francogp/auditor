@@ -1,3 +1,17 @@
+/**
+ * packages/auditor/src/suites/architecture/validate_similar_code.ts
+ *
+ * FALLOW SIMILAR-CODE SEMANTIC DUPLICATION AUDITOR (Node.js 26+)
+ *
+ * Detects semantically similar functions across the repository using Fallow's
+ * local vector embeddings model (jina-embeddings-v2-base-code).
+ *
+ * Key Architectural Guards:
+ *   1. Zero Fast-Preset Impact: Completely excluded from fast presets (speed=light, preset=md).
+ *   2. Strict High Threshold: Defaults to 0.95 threshold to eliminate cognitive noise and false positives.
+ *   3. Intra-File Filtering: Skips pairs within the same file (e.g. sync/async pairs like safeWriteFileSync/safeWriteFile).
+ *   4. Auto-Initialization: If the companion model is not ready, automatically downloads and sets up the local model with clear console notification.
+ */
 import { AuditorRuleCapabilities } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
 export declare const SIMILAR_CODE_RULES: readonly ["fallow-similar-code", "fallow-similar-code-failed"];

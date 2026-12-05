@@ -84,8 +84,30 @@ const FALLOW_REPORT_ARGS = {
   repo: {
     type: 'string',
     description: 'Target GitHub repository slug (e.g. owner/repo) for Cloud inspection'
+  },
+  mutant: {
+    type: 'string',
+    description: 'Mutant ID to inspect (fallow mutation inspect <id>)'
+  },
+  base: {
+    type: 'string',
+    description: 'Base git ref for mutation plan/run (e.g. main)'
+  },
+  'allow-dirty': {
+    type: 'boolean',
+    default: false,
+    description: 'Pass --allow-dirty to fallow mutation run/recheck'
   }
 } as const satisfies CittyArgsDef;
+
+const FALLOW_MUTATION_MODES = ['plan', 'tasks', 'inspect', 'recheck', 'run', 'export'] as const;
+type FallowMutationMode = (typeof FALLOW_MUTATION_MODES)[number];
+
+interface FallowMutationOptions {
+  readonly mutant?: string;
+  readonly base?: string;
+  readonly allowDirty: boolean;
+}
 
 interface ParsedFallowCliArgs {
   readonly category: string;
@@ -95,7 +117,12 @@ interface ParsedFallowCliArgs {
   readonly retirement: boolean;
   readonly cloud: boolean;
   readonly repo?: string;
+  readonly mutation: FallowMutationOptions;
   readonly positionals: readonly string[];
+}
+
+function parseOptionalTrimmedString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
 
 function parseCommandLineArgs(): ParsedFallowCliArgs {
@@ -135,10 +162,12 @@ function parseCommandLineArgs(): ParsedFallowCliArgs {
     human,
     retirement: Boolean(parsed.retirement),
     cloud: Boolean(parsed.cloud),
-    repo:
-      typeof parsed.repo === 'string' && parsed.repo.trim().length > 0
-        ? parsed.repo.trim()
-        : undefined,
+    repo: parseOptionalTrimmedString(parsed.repo),
+    mutation: {
+      mutant: parseOptionalTrimmedString(parsed.mutant),
+      base: parseOptionalTrimmedString(parsed.base),
+      allowDirty: Boolean(parsed['allow-dirty'])
+    },
     positionals
   };
 }
@@ -161,34 +190,40 @@ function runFallowCommand<T = Record<string, unknown>>(
   if (customFallowRunner) {
     return customFallowRunner<T>(command, extraArgs);
   }
-  // open-record: Generic key-value data dictionary container
-  try {
-    const effectiveExtra = [...extraArgs];
-    if (command.startsWith('health')) {
-      if (!effectiveExtra.includes('--report-only')) {
-        effectiveExtra.push('--report-only');
-      }
-      if (!effectiveExtra.includes('--coverage')) {
-        const covArgs = resolveCoverageArgs();
-        if (covArgs.length > 0) {
-          effectiveExtra.push(...covArgs);
-        }
+  const effectiveExtra = [...extraArgs];
+  if (command.startsWith('health')) {
+    if (!effectiveExtra.includes('--report-only')) {
+      effectiveExtra.push('--report-only');
+    }
+    if (!effectiveExtra.includes('--coverage')) {
+      const covArgs = resolveCoverageArgs();
+      if (covArgs.length > 0) {
+        effectiveExtra.push(...covArgs);
       }
     }
-    const args = ['--format', 'json', ...effectiveExtra]; // no-domain: Non-domain utility collection or data structure
-    const fallowBin =
-      resolveFallowBinary(process.cwd()) ??
-      path.resolve(process.cwd(), 'node_modules/fallow/bin/fallow');
-    const cmd = `node "${fallowBin}" ${command} ${args.join(' ')}`;
-    const stdout = execSync(cmd, {
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'ignore'],
-      maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES
-    });
-    return parseJsonObjectOutput<T>(stdout);
-  } catch (e: unknown) {
-    return parseJsonObjectOutput<T>(e);
   }
+  const args = ['--format', 'json', ...effectiveExtra]; // no-domain: Non-domain utility collection or data structure
+  const fallowBin =
+    resolveFallowBinary(process.cwd()) ??
+    path.resolve(process.cwd(), 'node_modules/fallow/bin/fallow');
+  const result = spawnSync(process.execPath, [fallowBin, command, ...args], {
+    encoding: 'utf8',
+    stdio: ['pipe', 'pipe', 'pipe'],
+    maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES
+  });
+  if (result.error) {
+    console.error(`[Fallow] ${result.error.message}`);
+    return null;
+  }
+  const parsed = parseJsonObjectOutput<T>(result.stdout ?? '');
+  if (result.status !== 0 && parsed === null) {
+    const stderrText = (result.stderr ?? '').trim();
+    if (stderrText.length > 0) {
+      console.error(`[Fallow] ${stderrText}`);
+    }
+    return null;
+  }
+  return parsed;
 }
 
 function reportDupes(top: number, json: boolean, human = false): void {
@@ -1254,33 +1289,139 @@ function reportSharedState(options: FallowSharedStateReportOptions): void {
   console.log('');
 }
 
+interface FallowMutationCountsDto {
+  readonly planned?: number;
+  readonly total?: number;
+  readonly pending?: number;
+  readonly killed?: number;
+  readonly survived?: number;
+}
+
+interface FallowMutationSummaryDto {
+  readonly score?: number;
+  readonly counts?: FallowMutationCountsDto;
+  readonly tasks?: number;
+  readonly survived?: number;
+  readonly no_coverage?: number;
+  readonly stale?: number;
+}
+
+interface FallowMutationMutantDto {
+  readonly id?: string;
+  readonly mutant_id?: string;
+  readonly operator?: string;
+  readonly file?: string;
+  readonly line?: number;
+  readonly disposition?: string;
+  readonly report_status?: string;
+  readonly status?: string;
+}
+
+interface FallowMutationData extends FallowMutationMutantDto {
+  readonly kind?: string;
+  readonly error?: boolean;
+  readonly message?: string;
+  readonly counts?: FallowMutationCountsDto;
+  readonly summary?: FallowMutationSummaryDto;
+  readonly score?: number;
+  readonly mutants?: readonly FallowMutationMutantDto[];
+  readonly tasks?: readonly FallowMutationMutantDto[];
+}
+
 interface FallowMutationReportOptions {
   readonly json: boolean;
   readonly human?: boolean;
   readonly positionals?: readonly string[];
+  readonly mutation?: FallowMutationOptions;
 }
 
-function reportMutation(category: string, options: FallowMutationReportOptions): void {
+const FALLOW_MUTATION_CATEGORIES = ['mutation', 'mutation-tasks'] as const;
+type FallowMutationCategory = (typeof FALLOW_MUTATION_CATEGORIES)[number];
+
+function resolveMutationMode(
+  category: FallowMutationCategory,
+  options: FallowMutationReportOptions
+): FallowMutationMode {
+  const pos = options.positionals ?? [];
+  if (category === 'mutation-tasks' || pos.includes('tasks')) return 'tasks';
+  if (pos.includes('inspect') || options.mutation?.mutant) return 'inspect';
+  if (pos.includes('recheck')) return 'recheck';
+  if (pos.includes('run')) return 'run';
+  if (pos.includes('export')) return 'export';
+  return 'plan';
+}
+
+function buildMutationSubArgs(
+  mode: FallowMutationMode,
+  mutationOptions?: FallowMutationOptions
+): string[] {
+  if (mode === 'tasks') return ['tasks'];
+  if (mode === 'export') return ['export'];
+  if (mode === 'inspect' && mutationOptions?.mutant) {
+    return ['inspect', mutationOptions.mutant];
+  }
+  if (mode === 'recheck') {
+    return mutationOptions?.allowDirty ? ['--recheck', '--allow-dirty'] : ['--recheck'];
+  }
+  if (mode === 'run') {
+    const args: string[] = [];
+    if (mutationOptions?.base) args.push('--base', mutationOptions.base);
+    if (mutationOptions?.allowDirty) args.push('--allow-dirty');
+    return args;
+  }
+  return mutationOptions?.base ? ['--plan', '--base', mutationOptions.base] : ['--plan'];
+}
+
+function emitMutationError(
+  errorMessage: string,
+  json: boolean,
+  data?: FallowMutationData | null
+): void {
+  if (json) {
+    console.log(JSON.stringify(data ?? { error: true, message: errorMessage }, null, 2));
+  } else {
+    console.error(`[Error] ${errorMessage}`);
+  }
+  process.exitCode = 1;
+}
+
+function reportMutation(
+  category: FallowMutationCategory,
+  options: FallowMutationReportOptions
+): void {
   const json = options.json;
   const human = options.human ?? false;
-  const pos = options.positionals ?? [];
-  const isTasks = category === 'mutation-tasks' || pos.includes('tasks');
-  const isExport = pos.includes('export');
-  const subArgs = isTasks ? ['tasks'] : isExport ? ['export'] : ['--plan'];
+  const mode = resolveMutationMode(category, options);
+  if (mode === 'inspect' && !options.mutation?.mutant) {
+    emitMutationError('Missing required mutant=<id> for mutation inspect mode.', json);
+    return;
+  }
+  if ((mode === 'recheck' || mode === 'run') && !json) {
+    console.log(
+      `[Warning] Running fallow mutation (${mode}) executes the project test suite against mutants.`
+    );
+  }
+  const subArgs = buildMutationSubArgs(mode, options.mutation);
 
-  const data = runFallowCommand('mutation', subArgs);
+  const data = runFallowCommand<FallowMutationData>('mutation', subArgs);
+  if (!data || data.error) {
+    emitMutationError(data?.message ?? 'Fallow mutation command failed.', json, data);
+    return;
+  }
   if (json) {
-    console.log(JSON.stringify(data ?? {}, null, 2));
+    console.log(JSON.stringify(data, null, 2));
     return;
   }
 
-  const kind = (data?.kind as string) || (isTasks ? 'mutation-tasks' : 'mutation-plan');
-  const counts = (data?.counts as Record<string, number>) || {};
-  const totalPlanned = counts.planned ?? counts.total ?? 0;
+  const kind = data.kind ?? `mutation-${mode}`;
+  const counts = data.counts ?? data.summary?.counts;
+  const totalPlanned =
+    counts?.planned ?? counts?.total ?? data.summary?.tasks ?? (data.mutant_id ? 1 : 0);
+  const scoreValue = data.summary?.score ?? data.score;
 
   if (!human) {
     console.log(
-      `[Fallow] Mutation mode: ${kind} | Planned: ${totalPlanned} | Pending: ${counts.pending ?? 0}`
+      `[Fallow] Mutation mode: ${kind} | Planned: ${totalPlanned} | Pending: ${counts?.pending ?? data.summary?.tasks ?? 0}`
     );
     return;
   }
@@ -1289,18 +1430,13 @@ function reportMutation(category: string, options: FallowMutationReportOptions):
     '\n' +
       renderBanner(
         'TEST MUTATION ANALYSIS (FALLOW)',
-        `Mode: ${kind} | Planned: ${totalPlanned} | Score: ${(data?.score as number) ?? 'N/A'}`
+        `Mode: ${kind} | Planned: ${totalPlanned} | Score: ${scoreValue ?? 'N/A'}`
       )
   );
 
-  const mutants =
-    (data?.mutants as Array<{
-      id?: string;
-      operator?: string;
-      file?: string;
-      line?: number;
-      status?: string;
-    }>) || [];
+  const listMutants = data.mutants ?? data.tasks ?? [];
+  const flatInspectMutant: readonly FallowMutationMutantDto[] = data.mutant_id ? [data] : [];
+  const mutants = listMutants.length > 0 ? listMutants : flatInspectMutant;
   if (mutants.length === 0) {
     console.log(
       '\n  ' +
@@ -1326,11 +1462,11 @@ function reportMutation(category: string, options: FallowMutationReportOptions):
     { header: 'STATUS', width: 14, align: 'center', key: 'status' }
   ];
 
-  const mutRows: MutationRow[] = mutants.slice(0, 20).map((m, idx) => ({
+  const mutRows: MutationRow[] = mutants.slice(0, DEFAULT_TOP_LIMIT).map((m, idx) => ({
     index: String(idx + 1),
     operator: m.operator || 'unknown',
     location: `${m.file || 'unknown'}:${m.line ?? 0}`,
-    status: m.status || 'planned'
+    status: m.report_status ?? m.disposition ?? m.status ?? 'planned'
   }));
 
   console.log(renderBoxTable(mutCols, mutRows));
@@ -2084,12 +2220,27 @@ function reportDoctor(json: boolean, human = false): number {
   return overallStatus === 'fail' ? 2 : 0;
 }
 
+interface FallowReportExtraOptions {
+  readonly retirement: boolean;
+  readonly positionals: readonly string[];
+  readonly repo?: string;
+  readonly mutation?: FallowMutationOptions;
+}
+
 type FallowReportHandler = (
   top: number,
   jsonOutput: boolean,
   human: boolean,
-  extra: { retirement: boolean; positionals: readonly string[]; repo?: string }
+  extra: FallowReportExtraOptions
 ) => number | void;
+
+const handleMutationReport: FallowReportHandler = (_top, json, human, extra) =>
+  reportMutation('mutation', {
+    json,
+    human,
+    positionals: extra.positionals,
+    mutation: extra.mutation
+  });
 
 const REPORT_DISPATCH_MAP: Record<string, FallowReportHandler> = {
   doctor: (_top, json, human) => reportDoctor(json, human),
@@ -2110,12 +2261,15 @@ const REPORT_DISPATCH_MAP: Record<string, FallowReportHandler> = {
   boundary: (_top, json, human) => reportBoundaries(json, human),
   'shared-state': (_top, json, human) => reportSharedState({ json, human }),
   sharedstate: (_top, json, human) => reportSharedState({ json, human }),
-  mutation: (_top, json, human, extra) =>
-    reportMutation('mutation', { json, human, positionals: extra.positionals }),
+  mutation: handleMutationReport,
   'mutation-tasks': (_top, json, human, extra) =>
-    reportMutation('mutation-tasks', { json, human, positionals: extra.positionals }),
-  mutants: (_top, json, human, extra) =>
-    reportMutation('mutation', { json, human, positionals: extra.positionals }),
+    reportMutation('mutation-tasks', {
+      json,
+      human,
+      positionals: extra.positionals,
+      mutation: extra.mutation
+    }),
+  mutants: handleMutationReport,
   'coverage-gaps': (top, json, human) => reportCoverageGaps(top, json, human),
   coverage_gaps: (top, json, human) => reportCoverageGaps(top, json, human),
   gaps: (top, json, human) => reportCoverageGaps(top, json, human),
@@ -2138,11 +2292,13 @@ const REPORT_DISPATCH_MAP: Record<string, FallowReportHandler> = {
 };
 
 export function runFallowReportCli(): void {
-  const { category, top, jsonOutput, human, retirement, positionals, repo } =
+  const { category, top, jsonOutput, human, retirement, positionals, repo, mutation } =
     parseCommandLineArgs();
   const handler = REPORT_DISPATCH_MAP[category];
   const exitCode = handler
-    ? (handler(top, jsonOutput, human, { retirement, positionals, repo }) ?? process.exitCode ?? 0)
+    ? (handler(top, jsonOutput, human, { retirement, positionals, repo, mutation }) ??
+      process.exitCode ??
+      0)
     : (reportAllSummary(jsonOutput, human), process.exitCode ?? 0);
 
   if (exitCode !== 0) {

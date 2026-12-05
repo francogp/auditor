@@ -1,3 +1,9 @@
+/**
+ * src/modals/modalStackTypes.ts
+ *
+ * Canonical domain types for framework-agnostic LIFO modal stack governance,
+ * customizable z-index allocation, dismissal policies, and animation handshakes.
+ */
 import { ModalMotionInput, ModalMotionPreset } from "./modalMotionPresets.js";
 import { CustomModalZLayers, ModalZLayerScale } from "./modalZLayers.js";
 export declare const MODAL_PHASES: readonly ["opening", "open", "closing"];

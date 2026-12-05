@@ -1,3 +1,12 @@
+/**
+ * scripts/lib/astContext.ts
+ *
+ * SHARED AST ENGINE & REPOSITORY (Node.js 26+)
+ * Provides centralized, memoized TypeScript AST creation and caching across all sub-auditors:
+ *   1. Eliminates duplicate file parsing across concurrent or sequential audit suites.
+ *   2. Provides O(1) in-memory retrieval of pre-compiled ts.SourceFile objects.
+ *   3. Supports Vue Single File Components (SFC) script block extraction with line offset preservation.
+ */
 import ts from "typescript";
 export interface ExtractedScript {
   readonly scriptContent: string;

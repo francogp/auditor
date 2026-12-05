@@ -1,8 +1,8 @@
+import fsSync from "node:fs";
+import ts from "typescript";
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
 import { applyAstReplacementsAcrossFiles, createUnifiedAstSourceFile } from "../astScriptExtractor.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
-import fs from "node:fs";
-import ts from "typescript";
 // src/core/refactor/typesRefactorEngine.ts
 /**
 * src/core/refactor/typesRefactorEngine.ts
@@ -80,8 +80,8 @@ var TypesRefactorEngine = class TypesRefactorEngine extends BaseRefactorEngine {
 	* Scans a file to discover type assertions and untyped functions using TypeScript AST.
 	*/
 	static discoverInFile(filePath) {
-		if (!fs.existsSync(filePath)) return [];
-		const sourceText = fs.readFileSync(filePath, "utf-8");
+		if (!fsSync.existsSync(filePath)) return [];
+		const sourceText = fsSync.readFileSync(filePath, "utf-8");
 		const { sourceFile } = createUnifiedAstSourceFile(filePath, sourceText);
 		const findings = [];
 		const skippedInnerAsNodes = /* @__PURE__ */ new Set();

@@ -1,4 +1,11 @@
-import fs from "node:fs";
+/**
+ * packages/auditor/src/core/safeUtils.ts
+ *
+ * CANONICAL SAFE EXECUTION & IO UTILITIES
+ * Provides robust, typed, functional helpers to execute potentially failing operations
+ * and optional IO without boilerplate, silent catch blocks, or suppressed errors.
+ */
+import fsSync from "node:fs";
 export type SafeOperationStatus = 'success' | 'failure';
 export interface SafeOperationSuccess<T> {
   readonly status: 'success';
@@ -43,7 +50,7 @@ export declare function safeJsonParse<T = unknown>(text: string, fallback?: T): 
 /**
  * Safely checks if a file or directory exists and returns its fs.Stats, or null if it cannot be accessed.
  */
-export declare function safeStatSync(filePath: string): fs.Stats | null;
+export declare function safeStatSync(filePath: string): fsSync.Stats | null;
 /**
  * Safely reads a file to string. Returns null if the file does not exist or cannot be read.
  */
@@ -75,4 +82,4 @@ export declare function safeReadFileAsync(filePath: string, options?: SafeReadOp
 /**
  * Safely reads directory entries asynchronously. Returns null if reading fails.
  */
-export declare function safeReaddirAsync(dirPath: string): Promise<fs.Dirent[] | null>;
+export declare function safeReaddirAsync(dirPath: string): Promise<fsSync.Dirent[] | null>;

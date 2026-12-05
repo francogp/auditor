@@ -1,6 +1,10 @@
-import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import ts from "typescript";
 import { executeCliAndReadJson, resolvePackageBin } from "../../cli/cliUtils.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
+import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases, getEffectiveScannableRoots } from "../../core/auditorBase.js";
@@ -8,10 +12,6 @@ import { getPackageJson } from "../../core/packageJson.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { safeJsonParse, safeReadFileSync, safeRmSync, tryOrNull } from "../../core/safeUtils.js";
 import { FALLOW_RUNTIME_COMPANIONS } from "./validate_fallow.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/suites/architecture/validate_package_hygiene.ts
 enableCompileCache();
 const PACKAGE_HYGIENE_RULES = [
@@ -124,8 +124,8 @@ function verifyLockfileIntegrity(projectRoot, isFixMode = false) {
 	const findings = [];
 	const lockfilePath = path.resolve(projectRoot, "package-lock.json");
 	const pkgJsonPath = path.resolve(projectRoot, "package.json");
-	if (!fs.existsSync(pkgJsonPath)) return findings;
-	if (!fs.existsSync(lockfilePath)) {
+	if (!fsSync.existsSync(pkgJsonPath)) return findings;
+	if (!fsSync.existsSync(lockfilePath)) {
 		findings.push({
 			suiteId: "validate_package_hygiene",
 			suiteName: "Package & Dependency Hygiene Auditor",
@@ -141,7 +141,7 @@ function verifyLockfileIntegrity(projectRoot, isFixMode = false) {
 	}
 	let rawContent;
 	try {
-		rawContent = fs.readFileSync(lockfilePath, "utf-8");
+		rawContent = fsSync.readFileSync(lockfilePath, "utf-8");
 	} catch (err) {
 		findings.push({
 			suiteId: "validate_package_hygiene",
@@ -262,8 +262,8 @@ function auditFloatingGitDependencies(pkgJson, rootPackage, lockfileJson, pkgJso
 			});
 		}
 	}
-	if (pkgModified) fs.writeFileSync(pkgJsonPath, JSON.stringify(pkgJson, null, 2) + "\n", "utf-8");
-	if (lockModified) fs.writeFileSync(lockfilePath, JSON.stringify(lockfileJson, null, 2) + "\n", "utf-8");
+	if (pkgModified) fsSync.writeFileSync(pkgJsonPath, JSON.stringify(pkgJson, null, 2) + "\n", "utf-8");
+	if (lockModified) fsSync.writeFileSync(lockfilePath, JSON.stringify(lockfileJson, null, 2) + "\n", "utf-8");
 }
 function verifyLockfileRootDepsSync(rootPackage, allDeclaredDeps, findings) {
 	if (!rootPackage || typeof rootPackage !== "object") return;
@@ -353,7 +353,7 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 	async runAudit() {
 		if (this.isSuiteGatingDisabled("Package hygiene disabled in config")) return;
 		this.recordScanned("package.json");
-		if (fs.existsSync(path.resolve(this.projectRoot, "package-lock.json"))) this.recordScanned("package-lock.json");
+		if (fsSync.existsSync(path.resolve(this.projectRoot, "package-lock.json"))) this.recordScanned("package-lock.json");
 		this.runSubAuditorSync("package-lockfile-integrity", () => {
 			const lockFindings = verifyLockfileIntegrity(this.projectRoot, this.isFixActive());
 			for (const lf of lockFindings) this.addViolation({
@@ -369,8 +369,8 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 		const config = getAuditConfig(this.projectRoot);
 		const scratchDir = path.resolve(this.projectRoot, "scratch/audits/architecture");
 		const cacheDir = path.resolve(this.projectRoot, "scratch/cache");
-		fs.mkdirSync(scratchDir, { recursive: true });
-		fs.mkdirSync(cacheDir, { recursive: true });
+		fsSync.mkdirSync(scratchDir, { recursive: true });
+		fsSync.mkdirSync(cacheDir, { recursive: true });
 		const rawOutPath = path.resolve(scratchDir, "knip-raw.json");
 		const cachePath = path.resolve(cacheDir, "knip");
 		safeRmSync(rawOutPath, { force: true });
@@ -404,9 +404,9 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 	}
 	resolveFallowIgnoredDependencies() {
 		const fallowConfigPath = path.resolve(this.projectRoot, ".fallowrc.json");
-		if (!fs.existsSync(fallowConfigPath)) return [];
+		if (!fsSync.existsSync(fallowConfigPath)) return [];
 		try {
-			const rawFallow = fs.readFileSync(fallowConfigPath, "utf-8");
+			const rawFallow = fsSync.readFileSync(fallowConfigPath, "utf-8");
 			const parsedFallow = JSON.parse(rawFallow);
 			return Array.isArray(parsedFallow.ignoreDependencies) ? parsedFallow.ignoreDependencies : [];
 		} catch {
@@ -416,7 +416,7 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 	resolveImplicitCoverageDependencies() {
 		const deps = [];
 		const viteConfigPath = path.resolve(this.projectRoot, "vite.config.ts");
-		if (!fs.existsSync(viteConfigPath)) return deps;
+		if (!fsSync.existsSync(viteConfigPath)) return deps;
 		const viteContent = safeReadFileSync(viteConfigPath);
 		if (viteContent) {
 			if (viteContent.includes("'v8'") || viteContent.includes("\"v8\"")) deps.push("@vitest/coverage-v8");
@@ -425,7 +425,7 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 		return deps;
 	}
 	hasVitePlusDependencyOrConfig() {
-		if (fs.existsSync(path.resolve(this.projectRoot, "vite.config.ts"))) return true;
+		if (fsSync.existsSync(path.resolve(this.projectRoot, "vite.config.ts"))) return true;
 		const pkgJsonPath = path.resolve(this.projectRoot, "package.json");
 		const pkgRaw = safeReadFileSync(pkgJsonPath);
 		if (!pkgRaw) return false;
@@ -491,7 +491,7 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 			ignoreBinaries: allIgnoredBinaries
 		};
 		const ephemeralConfigPath = path.resolve(scratchDir, "knip-ephemeral.json");
-		fs.writeFileSync(ephemeralConfigPath, JSON.stringify(ephemeralConfig, null, 2), "utf-8");
+		fsSync.writeFileSync(ephemeralConfigPath, JSON.stringify(ephemeralConfig, null, 2), "utf-8");
 		return ephemeralConfigPath;
 	}
 	executeKnip(ephemeralConfigPath, cachePath, rawOutPath) {
@@ -527,8 +527,8 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 */
 function tsconfigHasReferences(projectRoot) {
 	const tsconfigPath = path.resolve(projectRoot, "tsconfig.json");
-	if (!fs.existsSync(tsconfigPath)) return false;
-	const references = ts.parseConfigFileTextToJson(tsconfigPath, fs.readFileSync(tsconfigPath, "utf-8")).config?.references;
+	if (!fsSync.existsSync(tsconfigPath)) return false;
+	const references = ts.parseConfigFileTextToJson(tsconfigPath, fsSync.readFileSync(tsconfigPath, "utf-8")).config?.references;
 	return Array.isArray(references) && references.length > 0;
 }
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidatePackageHygieneAuditor());

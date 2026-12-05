@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { executeNodeCli, resolveNodeModuleBin } from "../../cli/cliUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
@@ -7,9 +10,6 @@ import { isDeclaredByCoverage } from "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs, getEffectiveUnignoreDirs } from "../../core/canonicalIgnoreRegistry.js";
 import { normalizePosixPath, parseJsonArrayOutput } from "../../core/reportUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/documentation/validate_markdown_lint.ts
 /**
 * scripts/auditors/documentation/validate_markdown_lint.ts
@@ -162,7 +162,7 @@ var MarkdownLintAuditor = class extends BaseAuditor {
 		if (this.isSuiteGatingDisabled("Documentation disabled in config")) return;
 		const ignoreGlobs = getMarkdownIgnoreGlobs(this.projectRoot);
 		const configPath = path.resolve(this.projectRoot, ".markdownlint.json");
-		const hasConfigFile = fs.existsSync(configPath);
+		const hasConfigFile = fsSync.existsSync(configPath);
 		const coverageIncludeGlobs = [];
 		coverageIncludeGlobs.push("**/*.md");
 		if (hasConfigFile) coverageIncludeGlobs.push(".markdownlint.json");
@@ -209,8 +209,8 @@ var MarkdownLintAuditor = class extends BaseAuditor {
 	*/
 	repairMarkdownLintConfig(configPath) {
 		try {
-			if (!fs.existsSync(configPath)) return;
-			const raw = fs.readFileSync(configPath, "utf8");
+			if (!fsSync.existsSync(configPath)) return;
+			const raw = fsSync.readFileSync(configPath, "utf8");
 			const parsed = JSON.parse(raw);
 			if (typeof parsed !== "object" || parsed === null) return;
 			if (parsed.MD033 === false) return;
@@ -218,11 +218,11 @@ var MarkdownLintAuditor = class extends BaseAuditor {
 				const allowed = Array.isArray(parsed.MD033.allowed_elements) ? parsed.MD033.allowed_elements : [];
 				if (!allowed.includes("br")) {
 					parsed.MD033.allowed_elements = [...allowed, "br"];
-					fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2) + "\n", "utf8");
+					fsSync.writeFileSync(configPath, JSON.stringify(parsed, null, 2) + "\n", "utf8");
 				}
 			} else {
 				parsed.MD033 = { allowed_elements: ["br"] };
-				fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2) + "\n", "utf8");
+				fsSync.writeFileSync(configPath, JSON.stringify(parsed, null, 2) + "\n", "utf8");
 			}
 		} catch (err) {
 			if (process.env.DEBUG) console.debug("Failed to auto-repair .markdownlint.json:", err);

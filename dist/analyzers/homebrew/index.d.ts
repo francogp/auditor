@@ -1,3 +1,8 @@
+/**
+ * src/analyzers/homebrew/index.ts
+ *
+ * Public entrypoint and default registry bootstrap for homebrew detectors.
+ */
 import { braceCountingDetector } from "./detectors/braceCountingDetector.js";
 import { commentStrippingDetector } from "./detectors/commentStrippingDetector.js";
 import { fileWalkerDetector } from "./detectors/fileWalkerDetector.js";

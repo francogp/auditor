@@ -1,4 +1,5 @@
 import { normalizePosixPath } from "../core/reportUtils.js";
+import path from "node:path";
 import "../core/auditConfig.js";
 import { resolveEffectiveSpeed, resolveFamilyMetadata } from "../core/auditContract.js";
 import { GitIgnoreRegistry } from "../core/gitIgnoreRegistry.js";
@@ -7,7 +8,6 @@ import { DEFAULT_PERMISSIONS } from "../core/permissionGuard.js";
 import { toPosixRelative } from "../core/safePath.js";
 import { SIGKILL_ESCALATION_DELAY_MS } from "../core/streamingRunner.js";
 import { extractAuditorMetadataFromFile } from "./auditorMetadata.js";
-import path from "node:path";
 // src/cli/auditTaskFactory.ts
 /**
 * packages/auditor/src/cli/auditTaskFactory.ts

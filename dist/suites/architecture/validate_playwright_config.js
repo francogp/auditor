@@ -1,12 +1,12 @@
+import fsSync from "node:fs";
+import { createRequire, enableCompileCache } from "node:module";
+import path from "node:path";
+import ts from "typescript";
 import { executeNodeCli, resolvePackageBin } from "../../cli/cliUtils.js";
 import { BaseAuditor, createUniformRemediationPhases, createUniformRuleCapabilities } from "../../core/auditorBase.js";
 import { isProductionEnvironment } from "../../core/auditorEnvironment.js";
 import { getPackageJson } from "../../core/packageJson.js";
 import { findConfigRootObject, findPropertyAssignment, getPropertyKeyName, parseTsSourceFile, printTransformedSourceFile, valueToAstExpression } from "../../core/viteConfigAst.js";
-import { createRequire, enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/suites/architecture/validate_playwright_config.ts
 /**
 * src/suites/architecture/validate_playwright_config.ts
@@ -52,7 +52,7 @@ const CANONICAL_PLAYWRIGHT_CONFIG_CONTENT = CANONICAL_PLAYWRIGHT_CONFIG_LINES.jo
 function isPlaywrightProjectContext(projectRoot) {
 	const pkg = getPackageJson(projectRoot);
 	if (pkg && (pkg.dependencies?.["@playwright/test"] || pkg.devDependencies?.["@playwright/test"] || pkg.dependencies?.["playwright"] || pkg.devDependencies?.["playwright"])) return true;
-	return fs.existsSync(path.join(projectRoot, "e2e")) || fs.existsSync(path.join(projectRoot, "tests/e2e"));
+	return fsSync.existsSync(path.join(projectRoot, "e2e")) || fsSync.existsSync(path.join(projectRoot, "tests/e2e"));
 }
 const PLAYWRIGHT_CONFIG_REQUIREMENT = {
 	id: "playwright-config",
@@ -171,7 +171,7 @@ var ValidatePlaywrightConfigAuditor = class extends BaseAuditor {
 		this.recordScanned(relPath);
 		let rawContent;
 		try {
-			rawContent = fs.readFileSync(resolvedPath, "utf8");
+			rawContent = fsSync.readFileSync(resolvedPath, "utf8");
 		} catch {
 			this.runSubAuditorSync("playwright-config-missing", () => {
 				this.addViolation({
@@ -255,7 +255,7 @@ var ValidatePlaywrightConfigAuditor = class extends BaseAuditor {
 		});
 		if (isFix && modified) {
 			if (!rootObj) {
-				fs.writeFileSync(resolvedPath, CANONICAL_PLAYWRIGHT_CONFIG_CONTENT, "utf8");
+				fsSync.writeFileSync(resolvedPath, CANONICAL_PLAYWRIGHT_CONFIG_CONTENT, "utf8");
 				return;
 			}
 			const updatedRootObj = ts.factory.createObjectLiteralExpression(rootProps, true);
@@ -268,7 +268,7 @@ var ValidatePlaywrightConfigAuditor = class extends BaseAuditor {
 				return (source) => ts.visitNode(source, visit);
 			};
 			const printed = printTransformedSourceFile(sf, transformer);
-			fs.writeFileSync(resolvedPath, printed, "utf8");
+			fsSync.writeFileSync(resolvedPath, printed, "utf8");
 		}
 		this.runSubAuditorSync("playwright-browser-missing", () => {
 			if (isProductionEnvironment()) {
@@ -276,10 +276,10 @@ var ValidatePlaywrightConfigAuditor = class extends BaseAuditor {
 				return;
 			}
 			const execPath = this.browserExecutableResolver(this.projectRoot);
-			if (!execPath || fs.existsSync(execPath)) return;
+			if (!execPath || fsSync.existsSync(execPath)) return;
 			if (isFix) {
 				this.browserInstaller(this.projectRoot);
-				if (fs.existsSync(execPath)) return;
+				if (fsSync.existsSync(execPath)) return;
 			}
 			this.addViolation({
 				ruleId: "playwright-browser-missing",

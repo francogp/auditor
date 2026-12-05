@@ -1,3 +1,13 @@
+/**
+ * src/suites/documentation/validate_agents_config_mandate.ts
+ *
+ * ROOT AGENTS.MD CONFIGURATION & ARCHITECTURE GOVERNANCE AUDITOR (Node.js 26+ Native)
+ * Verifies that the root AGENTS.md strictly contains mandatory architectural clauses:
+ * 1. Prohibition on modifying or disabling configurations without prior programmer consultation.
+ * 2. Absolute prohibition on backward-compatible code & loud failure mandate.
+ * 3. Absolute prohibition on suppressing or silencing rules for fake passes.
+ * Supports automated injection and in-place modernization in fix mode.
+ */
 import { DocumentationLanguage } from "../../core/auditConfigTypes.js";
 import { RuleFixContext } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";

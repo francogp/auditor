@@ -1,8 +1,8 @@
+import fsSync from "node:fs";
+import ts from "typescript";
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
 import { applyAstReplacementsAcrossFiles, createUnifiedAstSourceFile } from "../astScriptExtractor.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
-import fs from "node:fs";
-import ts from "typescript";
 // src/core/refactor/hygieneRefactorEngine.ts
 /**
 * src/core/refactor/hygieneRefactorEngine.ts
@@ -216,8 +216,8 @@ var HygieneRefactorEngine = class HygieneRefactorEngine extends BaseRefactorEngi
 	* Scans a file to discover accessibility, globalThis, and void violations using TypeScript AST.
 	*/
 	static discoverInFile(filePath) {
-		if (!fs.existsSync(filePath)) return [];
-		const { findings } = inspectHygieneFile(filePath, fs.readFileSync(filePath, "utf-8"));
+		if (!fsSync.existsSync(filePath)) return [];
+		const { findings } = inspectHygieneFile(filePath, fsSync.readFileSync(filePath, "utf-8"));
 		return findings;
 	}
 	/**

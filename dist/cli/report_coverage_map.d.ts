@@ -1,3 +1,10 @@
+/**
+ * src/cli/report_coverage_map.ts
+ *
+ * AUDITOR COVERAGE MAP CLI (Node.js 26+)
+ * Renders the full coverage map across versioned files and executed audit suites.
+ * Identifies uncovered files (blind spots) and degraded files (rules silenced by configuration).
+ */
 import { ExemptionPolicy } from "../core/exemptionPolicies.js";
 export type FileCoverageStatus = 'covered' | 'degraded' | 'uncovered' | 'exempt';
 export interface FileCoverageEntry {

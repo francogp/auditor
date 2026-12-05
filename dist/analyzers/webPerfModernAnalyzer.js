@@ -1,6 +1,6 @@
+import MagicString from "magic-string";
 import { computeRawLineOffsets, getAttrLocation, parseDomWithLocations } from "./modernDomAstUtils.js";
 import { parseScssBlockNodes } from "./scssModernAnalyzer.js";
-import MagicString from "magic-string";
 // src/analyzers/webPerfModernAnalyzer.ts
 const MODERN_WEB_PERF_RULES = [
 	"perf-lcp-lazy-conflict",

@@ -1,3 +1,15 @@
+/**
+ * src/suites/architecture/validate_dependency_vulnerabilities.ts
+ *
+ * DEPENDENCY VULNERABILITIES & CVE AUDITOR (Node.js 26+ Native)
+ * Scans installed dependency tree for known security advisories and CVEs
+ * via npm audit --json, with graceful offline handling and configurable severity gating.
+ *
+ * Rules:
+ *   - dependency-cve-critical: Critical security vulnerabilities detected in package dependencies.
+ *   - dependency-cve-high: High security vulnerabilities detected in package dependencies.
+ *   - dependency-cve-moderate: Moderate security vulnerabilities detected in package dependencies.
+ */
 import { NpmAuditSeverityLevel } from "../../core/auditConfigTypes.js";
 import { AuditFinding } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";

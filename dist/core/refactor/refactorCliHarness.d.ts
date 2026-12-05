@@ -1,3 +1,10 @@
+/**
+ * src/core/refactor/refactorCliHarness.ts
+ *
+ * Generic CLI execution harness for Auditor interactive refactoring tools.
+ * Powered by Citty (`cittyHarness.ts`) for declarative argument parsing,
+ * Dirac micro-context rendering, Box-Drawing tables, and safe Git Worktree application.
+ */
 import { CommandDef } from "../cli/cittyHarness.js";
 import { TableColumn, renderBanner, renderBoxTable } from "../unifiedTheme.js";
 import { BaseRefactorEngine } from "./baseRefactorEngine.js";

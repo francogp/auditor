@@ -1,3 +1,9 @@
+/**
+ * src/analyzers/homebrew/homebrewRegistry.ts
+ *
+ * Dynamic registry and runner coordinator for homebrew detectors.
+ * Inherits directly from BaseEntityRegistry to unify in-memory lifecycle and isolation.
+ */
 import { BaseEntityRegistry, IBaseEntityRegistry } from "../../core/baseRegistry.js";
 import { AuditorHomebrewRuleId, HomebrewDetector, HomebrewFinding, HomebrewInspectionContext } from "./homebrewTypes.js";
 export interface IHomebrewDetectorRegistry extends IBaseEntityRegistry<HomebrewDetector> {

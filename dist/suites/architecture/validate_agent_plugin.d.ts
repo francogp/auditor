@@ -1,3 +1,12 @@
+/**
+ * src/suites/architecture/validate_agent_plugin.ts
+ *
+ * AGENT PLUGIN & SKILL INTEGRATION AUDITOR (Node.js 26+ Native)
+ *
+ * Verifies that the host project has properly integrated the official @francogp/auditor
+ * AI agent plugin in `.agents/plugins.json` (via `auditor-init-agent` / `npm run init-agent`).
+ * In --fix mode, automatically registers the plugin into `.agents/plugins.json`.
+ */
 import { SharedAstContext } from "../../core/astContext.js";
 import { RuleFixContext } from "../../core/auditContract.js";
 import { AuditorOptions, BaseAuditor } from "../../core/auditorBase.js";

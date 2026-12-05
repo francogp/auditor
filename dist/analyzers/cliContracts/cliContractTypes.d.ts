@@ -1,5 +1,11 @@
-import { FindingSeverity } from "../../core/auditContract.js";
+/**
+ * src/analyzers/cliContracts/cliContractTypes.ts
+ *
+ * Canonical rule catalog and shared contracts for the CLI contracts AST analyzer
+ * consumed by validate_cli_contracts.
+ */
 import ts from "typescript";
+import { FindingSeverity } from "../../core/auditContract.js";
 export declare const CLI_CONTRACT_RULES: readonly ["cli-contracts-direct-argv-access", "cli-contracts-banned-parser-library", "cli-contracts-homebrew-flag-parsing", "cli-contracts-dynamic-eval-bypass", "cli-contracts-missing-citty-contract", "cli-contracts-missing-citty-dependency", "cli-contracts-unregistered-script"];
 export type CliContractRuleId = (typeof CLI_CONTRACT_RULES)[number];
 export interface CliContractViolation {

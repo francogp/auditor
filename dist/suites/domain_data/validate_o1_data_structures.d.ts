@@ -1,3 +1,15 @@
+/**
+ * scripts/auditors/domain_data/validate_o1_data_structures.ts
+ *
+ * O(1) DATA STRUCTURE & LINEAR SEARCH AUDITOR (Node.js 26+ Native)
+ * Scans codebase to detect anti-patterns of linear search O(N) and nested loops O(N^2)
+ * where an O(1) indexed data structure (Record, ReadonlySet, Map) is available.
+ *
+ * Rules:
+ *   1. o1-catalog-lookup: Linear scan (.find, .filter, .some, .findLast) on static catalogs
+ *   2. o1-linear-membership: Array constant .includes() instead of ReadonlySet.has().
+ *   3. o1-object-scan: Object.keys() / Object.values() linear search instead of key index.
+ */
 import { SharedAstContext } from "../../core/astContext.js";
 import { FileScanAuditor, FileScanRootsOptions } from "../../core/auditorBase.js";
 export declare const DEFAULT_O1_CATALOG_PATTERNS: Array<{

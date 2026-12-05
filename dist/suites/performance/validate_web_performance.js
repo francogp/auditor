@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { MODERN_WEB_PERF_RULES, analyzeModernWebPerfMarkup, analyzeModernWebPerfStyles } from "../../analyzers/webPerfModernAnalyzer.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
@@ -5,9 +8,6 @@ import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, FileScanAuditor, LIGHT_RULE_CAPABILITIES, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
 import { isPathExempt } from "../../core/reportUtils.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/performance/validate_web_performance.ts
 enableCompileCache();
 const WEB_PERFORMANCE_RULES = [
@@ -197,7 +197,7 @@ var ValidateWebPerformanceAuditor = class extends FileScanAuditor {
 				});
 			}
 		});
-		if (isFix && fileMutated && fs.existsSync(absFile)) fs.writeFileSync(absFile, updatedFileContent, "utf-8");
+		if (isFix && fileMutated && fsSync.existsSync(absFile)) fsSync.writeFileSync(absFile, updatedFileContent, "utf-8");
 	}
 	auditUnoptimizedImages(relPath, content) {
 		const imgRegex = /<img\s+([^>]*)>/gi;

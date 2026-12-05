@@ -1,3 +1,14 @@
+/**
+ * src/cli/bump_version.ts
+ *
+ * CLI tool for inspecting, analyzing, and applying intelligent SemVer version bumps
+ * with build timestamp metadata (@francogp/auditor).
+ *
+ * Commands:
+ *   auditor-version               Print current version and build timestamp
+ *   auditor-version analyze       Analyze diff and recommend Major/Minor/Patch
+ *   auditor-version bump [type]   Apply version bump (auto|major|minor|patch)
+ */
 import { AuditVersionTargetConfig } from "../core/auditConfigTypes.js";
 import "../core/auditConfig.js";
 import { VERSION_BUMP_TYPES, VersionBumpType } from "../core/versionAnalyzer.js";

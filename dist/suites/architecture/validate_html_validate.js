@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { executeNodeCli, resolveNodeModuleBin } from "../../cli/cliUtils.js";
 import "../../core/auditConfig.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
@@ -6,9 +9,6 @@ import { BaseAuditor, collectRepositoryFiles, createRuleCapabilities, createUnif
 import { extractJsonReportFilePaths, normalizePosixPath, parseLintResultsToFindings } from "../../core/reportUtils.js";
 import "../../core/safePath.js";
 import { tryCatchSync } from "../../core/safeUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_html_validate.ts
 /**
 * packages/auditor/src/suites/architecture/validate_html_validate.ts
@@ -45,9 +45,9 @@ function parseHtmlValidateResults(input, cwd = process.cwd()) {
 }
 function resolveHtmlValidateConfig(projectRoot) {
 	const hostConfig = path.resolve(projectRoot, ".htmlvalidate.json");
-	if (fs.existsSync(hostConfig)) return hostConfig;
+	if (fsSync.existsSync(hostConfig)) return hostConfig;
 	const packageConfig = path.resolve(import.meta.dirname, "../../../.htmlvalidate.json");
-	if (fs.existsSync(packageConfig)) return packageConfig;
+	if (fsSync.existsSync(packageConfig)) return packageConfig;
 	return ".htmlvalidate.json";
 }
 function collectRootHtmlTargets(projectRoot, root, targets, filesToScan, extraIgnorePatterns = []) {
@@ -60,7 +60,7 @@ function collectRootHtmlTargets(projectRoot, root, targets, filesToScan, extraIg
 }
 function collectTopLevelHtmlTargets(projectRoot, targets, filesToScan, extraIgnorePatterns = []) {
 	tryCatchSync(() => {
-		const rootEntries = fs.readdirSync(projectRoot, { withFileTypes: true });
+		const rootEntries = fsSync.readdirSync(projectRoot, { withFileTypes: true });
 		for (const entry of rootEntries) if (entry.isFile() && entry.name.endsWith(".html")) {
 			if (!isPathIgnored(entry.name, extraIgnorePatterns, [], projectRoot)) {
 				targets.push(entry.name);
@@ -82,8 +82,8 @@ function collectHtmlTargets(projectRoot, roots, extraIgnorePatterns = []) {
 function readAndParseHtmlValidateOutput(reportFile, combinedOutput, projectRoot) {
 	let findings;
 	let rawJson = combinedOutput;
-	if (fs.existsSync(reportFile)) try {
-		rawJson = fs.readFileSync(reportFile, "utf-8");
+	if (fsSync.existsSync(reportFile)) try {
+		rawJson = fsSync.readFileSync(reportFile, "utf-8");
 		findings = parseHtmlValidateResults(rawJson, projectRoot);
 	} catch {
 		findings = parseHtmlValidateResults(combinedOutput, projectRoot);
@@ -153,14 +153,14 @@ var HtmlValidateAuditor = class extends BaseAuditor {
 		const binPath = resolveNodeModuleBin(this.projectRoot, "html-validate/bin/html-validate.mjs");
 		const configFile = resolveHtmlValidateConfig(this.projectRoot);
 		const reportFile = path.resolve(this.projectRoot, "scratch/audits/architecture/html-validate-raw.json");
-		fs.mkdirSync(path.dirname(reportFile), { recursive: true });
+		fsSync.mkdirSync(path.dirname(reportFile), { recursive: true });
 		const scannableRoots = Array.from(/* @__PURE__ */ new Set([
 			...config.paths.srcRoots,
 			...config.paths.codeRoots ?? [],
 			...config.paths.demoRoots ?? []
-		])).filter((r) => fs.existsSync(path.resolve(this.projectRoot, r)));
+		])).filter((r) => fsSync.existsSync(path.resolve(this.projectRoot, r)));
 		const localConfigPath = path.resolve(this.projectRoot, ".htmlvalidate.json");
-		const hasLocalConfig = fs.existsSync(localConfigPath);
+		const hasLocalConfig = fsSync.existsSync(localConfigPath);
 		const coverageIncludeGlobs = scannableRoots.map((r) => `${r}/**/*.{html,vue}`);
 		coverageIncludeGlobs.push("*.html");
 		if (hasLocalConfig) {

@@ -2,18 +2,18 @@ import { normalizePosixPath } from "../../core/reportUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { isTestPath } from "../../core/auditTestPredicates.js";
 import "../../core/auditConfig.js";
+import { CANONICAL_INFRA_ID_WHITELIST } from "../../core/domainTypeOxlintPlugin.js";
 import { isInCodeRoots, isScriptPath } from "../../core/auditCodeRoots.js";
 import { CANONICAL_Z_LAYERS } from "../../modals/modalZLayers.js";
 import { Z_LAYERS } from "../../core/auditZLayers.js";
 import { isDataPath, isExemptFile } from "../../core/auditPathPredicates.js";
-import { CANONICAL_INFRA_ID_WHITELIST } from "../../core/domainTypeOxlintPlugin.js";
 import "../../core/safePath.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
 import { AUDIT_SEVERITIES, getLineAtMatch, isCommentLine, isTestOrNodeModules, matchesRule, normalizeFilePath } from "../../analyzers/auditRuleTypes.js";
 import { Z_INDEX_CONSISTENCY_DESCRIPTOR, Z_SORTED_ENTRIES, Z_VALUE_MAP, resolveZLayer, zIndexAudit, zIndexConstantDeclaration } from "../../analyzers/zIndexRules.js";
-import { DEFAULT_ALLOWED_NUMERIC_CONSTANT_PREFIXES, badConstantNames, isAuditableCodeFile, isConstantNameExemptFromNumericSuffixCheck, noAliasConstants, noLiteralSuffixInConstantName } from "../../analyzers/constantRules.js";
+import fsSync from "node:fs";
 import path from "node:path";
-import fs from "node:fs";
+import { DEFAULT_ALLOWED_NUMERIC_CONSTANT_PREFIXES, badConstantNames, isAuditableCodeFile, isConstantNameExemptFromNumericSuffixCheck, noAliasConstants, noLiteralSuffixInConstantName } from "../../analyzers/constantRules.js";
 // src/suites/architecture/audit_rules.ts
 /**
 * scripts/maintenance/audit_rules.ts
@@ -238,21 +238,21 @@ function resolveRelativeTargetExtension(importSpec, importerFile) {
 	if (/\.jsx$/i.test(importSpec)) return importSpec.replace(/\.jsx$/i, ".tsx");
 	if (/\.(?:js|mjs|cjs)$/i.test(importSpec)) return importSpec.replace(/\.(?:js|mjs|cjs)$/i, ".ts");
 	if (/\.css$/i.test(importSpec)) {
-		if (importerFile && fs.existsSync(importerFile)) {
+		if (importerFile && fsSync.existsSync(importerFile)) {
 			const scssTarget = path.resolve(path.dirname(importerFile), importSpec.replace(/\.css$/i, ".scss"));
-			if (!fs.existsSync(scssTarget)) return null;
+			if (!fsSync.existsSync(scssTarget)) return null;
 		}
 		return importSpec.replace(/\.css$/i, ".scss");
 	}
-	if (importerFile && fs.existsSync(importerFile)) {
+	if (importerFile && fsSync.existsSync(importerFile)) {
 		const baseDir = path.dirname(importerFile);
 		for (const ext of [
 			".ts",
 			".tsx",
 			".vue",
 			".json"
-		]) if (fs.existsSync(path.resolve(baseDir, `${importSpec}${ext}`))) return `${importSpec}${ext}`;
-		for (const idx of ["/index.ts", "/index.tsx"]) if (fs.existsSync(path.resolve(baseDir, `${importSpec}${idx}`))) return `${importSpec}${idx}`;
+		]) if (fsSync.existsSync(path.resolve(baseDir, `${importSpec}${ext}`))) return `${importSpec}${ext}`;
+		for (const idx of ["/index.ts", "/index.tsx"]) if (fsSync.existsSync(path.resolve(baseDir, `${importSpec}${idx}`))) return `${importSpec}${idx}`;
 		return null;
 	}
 	return `${importSpec}.ts`;

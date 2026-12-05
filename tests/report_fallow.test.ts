@@ -4,6 +4,11 @@
  * Unit tests for report_fallow CLI tool (categories, formats, and fallow report integration).
  */
 
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 
 import { runFallowReportCli, setFallowCommandRunner } from '../src/cli/report_fallow.ts';
@@ -114,16 +119,41 @@ describe('report_fallow CLI Tool', () => {
         if (extraArgs.includes('tasks')) {
           result = {
             kind: 'mutation-tasks',
-            counts: { planned: 2, pending: 2 },
-            mutants: [
+            summary: { tasks: 2, survived: 1, no_coverage: 1, stale: 0 },
+            tasks: [
               {
-                id: 'mut-1',
+                mutant_id: 'mut-1',
                 operator: 'BinaryExpression',
                 file: 'src/core/calc.ts',
                 line: 15,
-                status: 'planned'
+                status: 'survived'
               }
             ]
+          };
+        } else if (extraArgs.includes('inspect')) {
+          result = {
+            kind: 'mutation-inspect',
+            mutant_id: extraArgs[1] ?? 'mut-1',
+            operator: 'Equality',
+            file: 'src/core/auth.ts',
+            line: 30,
+            status: 'fresh',
+            report_status: 'survived',
+            receivedArgs: extraArgs
+          };
+        } else if (extraArgs.includes('--recheck')) {
+          result = {
+            kind: 'mutation-recheck',
+            summary: { score: 1, counts: { total: 1, killed: 1 } },
+            mutants: [],
+            receivedArgs: extraArgs
+          };
+        } else if (!extraArgs.includes('--plan')) {
+          result = {
+            kind: 'mutation-run',
+            summary: { score: 0.8, counts: { total: 5, pending: 1, killed: 4, survived: 1 } },
+            mutants: [],
+            receivedArgs: extraArgs
           };
         } else {
           result = {
@@ -138,7 +168,8 @@ describe('report_fallow CLI Tool', () => {
                 line: 30,
                 status: 'planned'
               }
-            ]
+            ],
+            receivedArgs: extraArgs
           };
         }
       } else if (command === 'suppressions') {
@@ -383,8 +414,8 @@ describe('report_fallow CLI Tool', () => {
       const output = consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n');
       const parsed = JSON.parse(output);
       expect(parsed.kind).toBe('mutation-tasks');
-      expect(parsed.counts.planned).toBe(2);
-      expect(parsed.mutants[0].operator).toBe('BinaryExpression');
+      expect(parsed.summary.tasks).toBe(2);
+      expect(parsed.tasks[0].operator).toBe('BinaryExpression');
 
       consoleLogSpy.mockClear();
       process.argv = ['node', 'report_fallow.ts', 'category=mutation-tasks', 'human'];
@@ -393,6 +424,185 @@ describe('report_fallow CLI Tool', () => {
       expect(humanOutput).toContain('TEST MUTATION ANALYSIS (FALLOW)');
       expect(humanOutput).toContain('BinaryExpression');
       expect(humanOutput).toContain('src/core/calc.ts:15');
+    });
+
+    it('canary: supports mutation inspect, recheck, run, and base ref options', () => {
+      const cases = [
+        {
+          argv: [
+            'node',
+            'report_fallow.ts',
+            'category=mutation',
+            'inspect',
+            'mutant=mut-42',
+            '--json'
+          ],
+          expectedKind: 'mutation-inspect',
+          expectedArgs: ['inspect', 'mut-42']
+        },
+        {
+          argv: [
+            'node',
+            'report_fallow.ts',
+            'category=mutation',
+            'recheck',
+            '--allow-dirty',
+            '--json'
+          ],
+          expectedKind: 'mutation-recheck',
+          expectedArgs: ['--recheck', '--allow-dirty']
+        },
+        {
+          argv: ['node', 'report_fallow.ts', 'category=mutation', 'run', 'base=main', '--json'],
+          expectedKind: 'mutation-run',
+          expectedArgs: ['--base', 'main']
+        },
+        {
+          argv: ['node', 'report_fallow.ts', 'category=mutation', 'base=main', '--json'],
+          expectedKind: 'mutation-plan',
+          expectedArgs: ['--plan', '--base', 'main']
+        }
+      ];
+
+      for (const testCase of cases) {
+        consoleLogSpy.mockClear();
+        process.argv = testCase.argv;
+        expect(() => runFallowReportCli()).not.toThrow();
+        const parsed = JSON.parse(consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n'));
+        expect(parsed.kind).toBe(testCase.expectedKind);
+        expect(parsed.receivedArgs).toEqual(testCase.expectedArgs);
+      }
+
+      consoleLogSpy.mockClear();
+      process.argv = ['node', 'report_fallow.ts', 'category=mutation', 'run', 'base=main'];
+      expect(() => runFallowReportCli()).not.toThrow();
+      const compactRun = consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n');
+      expect(compactRun).toContain('Planned: 5');
+
+      consoleLogSpy.mockClear();
+      process.argv = [
+        'node',
+        'report_fallow.ts',
+        'category=mutation',
+        'inspect',
+        'mutant=mut-42',
+        'human'
+      ];
+      expect(() => runFallowReportCli()).not.toThrow();
+      const humanInspect = consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n');
+      expect(humanInspect).toContain('Equality');
+      expect(humanInspect).toContain('src/core/auth.ts:30');
+      expect(humanInspect).toContain('survived');
+      expect(humanInspect).not.toContain('fresh');
+    });
+
+    it('canary: executes real node --permission subprocess for category=mutation --json', () => {
+      const cliPath = path.resolve(process.cwd(), 'src/cli/report_fallow.ts');
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-mutation-canary-'));
+      try {
+        fs.writeFileSync(
+          path.join(tmpDir, 'package.json'),
+          JSON.stringify({ name: 'mutation-canary', type: 'module' }),
+          'utf8'
+        );
+        fs.symlinkSync(
+          path.join(process.cwd(), 'node_modules'),
+          path.join(tmpDir, 'node_modules'),
+          'junction'
+        );
+        fs.mkdirSync(path.join(tmpDir, 'src'), { recursive: true });
+        fs.writeFileSync(
+          path.join(tmpDir, 'src', 'math.ts'),
+          'export function add(a: number, b: number): number { return a + b; }\n',
+          'utf8'
+        );
+        const res = spawnSync(
+          process.execPath,
+          [
+            '--disable-warning=PERM0002',
+            '--permission',
+            '--allow-fs-read=*',
+            '--allow-fs-write=*',
+            '--allow-child-process',
+            cliPath,
+            'category=mutation',
+            '--json'
+          ],
+          {
+            cwd: tmpDir,
+            encoding: 'utf8'
+          }
+        );
+        expect([0, 1]).toContain(res.status);
+        const parsed = JSON.parse(res.stdout.trim());
+        expect(parsed).toBeTypeOf('object');
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('canary: fails loud when fallow mutation returns null or error payload', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => {}) as never);
+      try {
+        const failureCases = [
+          {
+            runner: () => null,
+            argv: ['node', 'report_fallow.ts', 'category=mutation', 'human'],
+            assertOutput: (): void => {
+              expect(consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n')).not.toContain(
+                '[OK] 0 open mutation tasks'
+              );
+            }
+          },
+          {
+            runner: () => ({ error: true, message: 'No mutation report found' }) as never,
+            argv: ['node', 'report_fallow.ts', 'category=mutation-tasks'],
+            assertOutput: (): void => {
+              expect(errorSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n')).toContain(
+                'No mutation report found'
+              );
+            }
+          },
+          {
+            runner: () => null,
+            argv: ['node', 'report_fallow.ts', 'category=mutation', 'inspect'],
+            assertOutput: (): void => {
+              expect(errorSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n')).toContain(
+                'Missing required mutant=<id>'
+              );
+            }
+          },
+          {
+            runner: () => null,
+            argv: ['node', 'report_fallow.ts', 'category=mutation', 'inspect', '--json'],
+            assertOutput: (): void => {
+              const missingMutantJson = JSON.parse(
+                consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n')
+              );
+              expect(missingMutantJson.error).toBe(true);
+              expect(missingMutantJson.message).toContain('Missing required mutant=<id>');
+            }
+          }
+        ];
+
+        for (const failureCase of failureCases) {
+          consoleLogSpy.mockClear();
+          errorSpy.mockClear();
+          exitSpy.mockClear();
+          setFallowCommandRunner(failureCase.runner);
+          process.exitCode = 0;
+          process.argv = failureCase.argv;
+          runFallowReportCli();
+          expect(process.exitCode).toBe(1);
+          expect(exitSpy).toHaveBeenCalledWith(1);
+          failureCase.assertOutput();
+        }
+      } finally {
+        process.exitCode = 0;
+        errorSpy.mockRestore();
+        exitSpy.mockRestore();
+      }
     });
 
     it('canary: runs report for category=architecture querying fallow architecture command', () => {

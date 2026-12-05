@@ -1,7 +1,7 @@
-import { tryOrNull, tryOrNullAsync } from "./safeUtils.js";
-import fs from "node:fs";
-import fs$1 from "node:fs/promises";
+import fsSync from "node:fs";
+import fs from "node:fs/promises";
 import { styleText } from "node:util";
+import { tryOrNull, tryOrNullAsync } from "./safeUtils.js";
 // src/core/permissionGuard.ts
 /**
 * Polyfills fs.fsync / fs.fsyncSync / FileHandle.prototype.sync as safe no-ops under Node.js --permission model.
@@ -12,15 +12,15 @@ function polyfillPermissionModelFsync() {
 	const permission = process.permission;
 	if (!permission || typeof permission.has !== "function") return;
 	tryOrNull(() => {
-		Reflect.set(fs, "fsyncSync", () => {});
+		Reflect.set(fsSync, "fsyncSync", () => {});
 		const noopCallback = (_fd, callback) => {
 			if (typeof callback === "function") callback(null);
 		};
-		Reflect.set(fs, "fsync", noopCallback);
-		Reflect.set(fs$1, "fsync", async () => {});
+		Reflect.set(fsSync, "fsync", noopCallback);
+		Reflect.set(fs, "fsync", async () => {});
 	});
 	tryOrNullAsync(async () => {
-		const handle = await fs$1.open(process.execPath, "r");
+		const handle = await fs.open(process.execPath, "r");
 		const proto = Object.getPrototypeOf(handle);
 		if (proto && typeof proto.sync === "function") proto.sync = async () => {};
 		await handle.close();

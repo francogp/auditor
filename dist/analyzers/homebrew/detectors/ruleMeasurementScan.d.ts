@@ -1,3 +1,19 @@
+/**
+ * src/analyzers/homebrew/detectors/ruleMeasurementScan.ts
+ *
+ * Shared AST scan used by the rule-measurement detectors (`auditor-unmeasured-rule`,
+ * `auditor-redundant-rule-evaluated`). Parses each inspected file once (cached per
+ * inspection context) through the canonical SharedAstContext and cross-references:
+ *   - violation sites:  `this.addViolation({ ruleId: 'literal', ... })`
+ *   - evaluation wrappers (mark the rule evaluated AND time it): runSubAuditor(Sync),
+ *     evaluateRule(Sync), declareSubAuditor, declareFileSubAuditor, declarePatternSubAuditor
+ *   - other measurement sources: reportRuleDuration, recordRuleDuration, markRuleNotApplicable
+ *   - explicit stamps: `this.markRuleEvaluated('literal')`
+ *
+ * Only string-literal rule ids are reasoned about. Whenever a measurement call receives a
+ * non-literal rule id (e.g. a `for (const r of this.ruleIds)` loop) the scan reports
+ * `hasDynamicMeasurement` so detectors abstain instead of guessing.
+ */
 import { HomebrewInspectionContext } from "../homebrewTypes.js";
 export interface RuleSite {
   readonly ruleId: string;

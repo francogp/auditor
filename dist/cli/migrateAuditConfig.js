@@ -1,9 +1,9 @@
 import { AUDITOR_DIR, LEGACY_ROOT_CONFIG_FILES } from "../core/auditConfigTypes.js";
+import fsSync from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import "../core/auditConfig.js";
 import { toPosixRelative } from "../core/safePath.js";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/cli/migrateAuditConfig.ts
 /**
 * src/cli/migrateAuditConfig.ts
@@ -40,14 +40,14 @@ function migrateLegacyAuditConfig(projectRoot) {
 	const moved = [];
 	for (const fileName of LEGACY_ROOT_CONFIG_FILES) {
 		const legacyPath = path.resolve(projectRoot, fileName);
-		if (!fs.existsSync(legacyPath)) continue;
+		if (!fsSync.existsSync(legacyPath)) continue;
 		const targetPath = path.join(targetDir, fileName);
-		if (fs.existsSync(targetPath)) throw new Error(`[AuditConfig] Both '${fileName}' and '${AUDITOR_DIR}/${fileName}' exist. Remove the stale copy manually before running 'auditor fix'.`);
-		const code = fs.readFileSync(legacyPath, "utf-8");
+		if (fsSync.existsSync(targetPath)) throw new Error(`[AuditConfig] Both '${fileName}' and '${AUDITOR_DIR}/${fileName}' exist. Remove the stale copy manually before running 'auditor fix'.`);
+		const code = fsSync.readFileSync(legacyPath, "utf-8");
 		const migrated = fileName.endsWith(".ts") ? rewriteRelativeImports(code, fileName, projectRoot, targetDir) : code;
-		fs.mkdirSync(targetDir, { recursive: true });
-		fs.writeFileSync(targetPath, migrated, "utf-8");
-		fs.rmSync(legacyPath);
+		fsSync.mkdirSync(targetDir, { recursive: true });
+		fsSync.writeFileSync(targetPath, migrated, "utf-8");
+		fsSync.rmSync(legacyPath);
 		moved.push(fileName);
 	}
 	return moved;

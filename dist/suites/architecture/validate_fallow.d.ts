@@ -1,8 +1,19 @@
+/**
+ * packages/auditor/src/suites/architecture/validate_fallow.ts
+ *
+ * OFFICIAL FALLOW STATIC INTELLIGENCE & REFACTORING TARGETS AUDITOR
+ *
+ * Dedicated standalone auditor for Fallow intelligence engine:
+ *   1. Duplicate and triplicate code detection.
+ *   2. Static security vulnerability analysis (CWE sinks).
+ *   3. Dead code, unused exports, files, dependencies, and circular dependencies.
+ *   4. Structural complexity and refactoring targets enforcement.
+ */
+import { AuditFindingAttribution } from "fallow/types";
 import { FallowTargetPriority, FallowTargetPriorityNamed } from "../../core/auditConfigTypes.js";
 import { RemediationPhaseId } from "../../core/remediationPhases.js";
 import { AuditorRuleCapabilities, FindingSeverity } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
-import { AuditFindingAttribution } from "fallow/types";
 export declare const DEFAULT_FALLOW_HEALTH_MAX_COGNITIVE = 20;
 export declare const DEFAULT_FALLOW_HEALTH_MAX_CYCLOMATIC = 25;
 export declare const FALLOW_RULES: readonly ["fallow-refactoring-targets", "fallow-duplicate-code", "fallow-triplicate-code", "fallow-unused-exports", "fallow-unused-files", "fallow-unused-dependencies", "fallow-circular-dependencies", "fallow-boundary-violations", "fallow-stale-suppressions", "fallow-workspace-diagnostic", "fallow-security-cwe"];

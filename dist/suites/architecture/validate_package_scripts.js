@@ -1,14 +1,14 @@
 import { buildRatchetConfig } from "../../core/auditConfigBuilders.js";
 import { loadAuditConfig } from "../../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { describeBaselineDefect, isBootstrapableUnresolvedRef, resolveGitCommit } from "../../cli/auditRatchet.js";
 import { collectAllPackageScriptRequirements } from "../../cli/auditScanner.js";
 import "../../core/auditConfig.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getPackageJson, writePackageJson } from "../../core/packageJson.js";
 import { DEFAULT_PERMISSIONS } from "../../core/permissionGuard.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_package_scripts.ts
 /**
 * src/suites/architecture/validate_package_scripts.ts
@@ -135,7 +135,7 @@ var ValidatePackageScriptsAuditor = class extends BaseAuditor {
 		let pkg = null;
 		this.runSubAuditorSync("package-scripts-missing-file", () => {
 			const pkgPath = path.resolve(this.projectRoot, "package.json");
-			if (fs.existsSync(pkgPath)) this.recordScanned("package.json");
+			if (fsSync.existsSync(pkgPath)) this.recordScanned("package.json");
 			pkg = this.loadPackageJson(pkgPath);
 		});
 		if (!pkg) {
@@ -173,7 +173,7 @@ var ValidatePackageScriptsAuditor = class extends BaseAuditor {
 		});
 	}
 	loadPackageJson(pkgPath) {
-		if (!fs.existsSync(pkgPath)) {
+		if (!fsSync.existsSync(pkgPath)) {
 			this.addViolation({
 				ruleId: "package-scripts-missing-file",
 				severity: "error",
@@ -313,7 +313,7 @@ var ValidatePackageScriptsAuditor = class extends BaseAuditor {
 		return migrated;
 	}
 	verifyVitePlusScripts(scripts, pkg, isFix = this.isFixActive()) {
-		if (!(fs.existsSync(path.resolve(this.projectRoot, "vite.config.ts")) || Boolean(pkg.dependencies?.["vite-plus"] || pkg.devDependencies?.["vite-plus"]))) return false;
+		if (!(fsSync.existsSync(path.resolve(this.projectRoot, "vite.config.ts")) || Boolean(pkg.dependencies?.["vite-plus"] || pkg.devDependencies?.["vite-plus"]))) return false;
 		let modified = false;
 		for (const [name, command] of Object.entries(scripts)) {
 			const migrated = this.migrateVitePlusScriptCommand(name, command);
@@ -389,10 +389,10 @@ var ValidatePackageScriptsAuditor = class extends BaseAuditor {
 	}
 	verifyCiWorkflows(isFix = this.isFixActive()) {
 		const workflowsDir = path.resolve(this.projectRoot, ".github", "workflows");
-		if (!fs.existsSync(workflowsDir)) return false;
+		if (!fsSync.existsSync(workflowsDir)) return false;
 		let entries;
 		try {
-			entries = fs.readdirSync(workflowsDir, { withFileTypes: true });
+			entries = fsSync.readdirSync(workflowsDir, { withFileTypes: true });
 		} catch {
 			return false;
 		}
@@ -403,12 +403,12 @@ var ValidatePackageScriptsAuditor = class extends BaseAuditor {
 			const fullPath = path.join(workflowsDir, entry.name);
 			const relPath = path.posix.join(".github/workflows", entry.name);
 			this.recordScanned(relPath);
-			const content = fs.readFileSync(fullPath, "utf8");
+			const content = fsSync.readFileSync(fullPath, "utf8");
 			if (!LEGACY_WORKFLOW_TOKEN.test(content)) continue;
 			if (isFix) {
 				const updated = content.replaceAll(/\bbuild:prod\b/g, "build:deploy").replaceAll(/\bauditor-build-prod\b/g, "auditor-build-deploy").replaceAll(/\bauditor:build\b/g, "auditor:post-build").replaceAll(/\bauditor:precommit\b/g, "auditor:full");
 				if (updated !== content) {
-					fs.writeFileSync(fullPath, updated, "utf8");
+					fsSync.writeFileSync(fullPath, updated, "utf8");
 					modified = true;
 				}
 			} else this.addViolation({
@@ -525,7 +525,7 @@ var ValidatePackageScriptsAuditor = class extends BaseAuditor {
 	}
 	verifyRatchetBaseline(config) {
 		const ratchet = buildRatchetConfig(config.ratchet);
-		if (!ratchet.enabled || !fs.existsSync(path.resolve(this.projectRoot, ratchet.baselineFile))) return;
+		if (!ratchet.enabled || !fsSync.existsSync(path.resolve(this.projectRoot, ratchet.baselineFile))) return;
 		this.recordScanned(ratchet.baselineFile);
 		const defect = describeBaselineDefect(this.projectRoot, ratchet.baselineFile);
 		if (defect === null) return;

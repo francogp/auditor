@@ -1,3 +1,13 @@
+/**
+ * src/cli/report_dependencies.ts
+ *
+ * STANDALONE AUDITOR DEPENDENCY MINIMUMS CLI REPORTER (Node.js 26+ Native)
+ *
+ * Inspects, evaluates, and reports the status of mandatory minimum library versions
+ * governed by @francogp/auditor against the target host project's package.json
+ * and package-lock.json. Operates hermetically without loading auditor suites
+ * or executing host extensions.
+ */
 import { ProjectDependenciesReport } from "../core/auditorMinimums.js";
 export interface DependencyReportCliOptions {
   readonly project?: string;

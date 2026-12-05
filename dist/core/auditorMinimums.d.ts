@@ -1,5 +1,12 @@
-import { PackageJsonDTO } from "./packageJson.js";
+/**
+ * src/core/auditorMinimums.ts
+ *
+ * SSoT for mandatory minimum library versions exposed to host projects.
+ * The floor of every library is the range declared in the `peerDependencies`
+ * of `@francogp/auditor/package.json`. Zero hardcoded versions in code.
+ */
 import { DependencyLocation } from "fallow/types";
+import { PackageJsonDTO } from "./packageJson.js";
 export type AuditorMinimumVersions = Readonly<Record<string, string>>;
 export interface DependencyMaximumSpec {
   readonly ceiling: string;

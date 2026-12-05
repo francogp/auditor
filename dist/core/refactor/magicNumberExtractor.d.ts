@@ -1,3 +1,10 @@
+/**
+ * src/core/refactor/magicNumberExtractor.ts
+ *
+ * CANONICAL POLYGLOT MAGIC LITERAL EXTRACTOR & SUPER-DIRAC BATCH COMPRESSOR
+ * Scans TS, Vue SFC (<script> & <style>), and SCSS files.
+ * Provides Zero-Token semantic AST inference, design token mapping, and compact batch clustering.
+ */
 import { MagicNumbersAuditor as ValidateMagicNumbersAuditor } from "../../suites/architecture/validate_magic_numbers.js";
 import { BaseRefactorEngine, RefactorEngineOptions } from "./baseRefactorEngine.js";
 import { DiscoveredMagicItem, MagicRefactorPlan, SuperDiracClusterPacket } from "./magicContracts.js";

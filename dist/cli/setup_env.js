@@ -1,9 +1,9 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { isMainModule } from "./cliUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { spawnSync } from "node:child_process";
 // src/cli/setup_env.ts
 /**
 * src/cli/setup_env.ts
@@ -38,11 +38,11 @@ function runSetup(rawInputArgs = getProcessCliArgs(), targetDir = process.cwd())
 	if (isWindows) {
 		const targetScript = isUpdate ? "update-windows.ps1" : "setup-windows.ps1";
 		let scriptPath = path.resolve(targetDir, targetScript);
-		if (!fs.existsSync(scriptPath)) {
+		if (!fsSync.existsSync(scriptPath)) {
 			scriptPath = path.resolve(targetDir, "setup-windows.ps1");
 			if (isUpdate && !forwardedArgs.includes("-UpdateVersion")) forwardedArgs.unshift("-UpdateVersion");
 		}
-		if (!fs.existsSync(scriptPath)) {
+		if (!fsSync.existsSync(scriptPath)) {
 			console.error(`[auditor-setup-env] Script not found: ${scriptPath}`);
 			return 1;
 		}
@@ -60,11 +60,11 @@ function runSetup(rawInputArgs = getProcessCliArgs(), targetDir = process.cwd())
 	}
 	const targetScript = isUpdate ? "update-linux.sh" : "setup-linux.sh";
 	let scriptPath = path.resolve(targetDir, targetScript);
-	if (!fs.existsSync(scriptPath)) {
+	if (!fsSync.existsSync(scriptPath)) {
 		scriptPath = path.resolve(targetDir, "setup-linux.sh");
 		if (isUpdate && !forwardedArgs.includes("--update-version")) forwardedArgs.unshift("--update-version");
 	}
-	if (!fs.existsSync(scriptPath)) {
+	if (!fsSync.existsSync(scriptPath)) {
 		console.error(`[auditor-setup-env] Script not found: ${scriptPath}`);
 		return 1;
 	}

@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { executeCliAndReadJson, resolvePackageBin } from "../../cli/cliUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
@@ -6,9 +9,6 @@ import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { safeRmSync } from "../../core/safeUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_type_coverage.ts
 enableCompileCache();
 const DEFAULT_MIN_TYPE_COVERAGE_PERCENT = 95;
@@ -113,8 +113,8 @@ var ValidateTypeCoverageAuditor = class extends BaseAuditor {
 		const config = getAuditConfig(this.projectRoot);
 		const scratchDir = path.resolve(this.projectRoot, "scratch/audits/architecture");
 		const cacheDir = path.resolve(this.projectRoot, "scratch/cache/type-coverage");
-		fs.mkdirSync(scratchDir, { recursive: true });
-		fs.mkdirSync(cacheDir, { recursive: true });
+		fsSync.mkdirSync(scratchDir, { recursive: true });
+		fsSync.mkdirSync(cacheDir, { recursive: true });
 		const rawOutPath = path.resolve(scratchDir, "type-coverage-raw.json");
 		safeRmSync(rawOutPath, { force: true });
 		const threshold = config.typeCoverage?.atLeast ?? 95;

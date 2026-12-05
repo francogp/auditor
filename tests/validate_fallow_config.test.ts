@@ -722,5 +722,82 @@ describe('ValidateFallowConfigAuditor', () => {
       expect(diagnostics).toHaveLength(1);
       expect(diagnostics[0]?.context).toBe('node-modules-missing');
     });
+
+    it('projects, detects undeclared, prunes stale, and validates fallow.baselines', async () => {
+      fs.mkdirSync(path.join(scratchDir, '.auditor'), { recursive: true });
+      fs.writeFileSync(
+        path.join(scratchDir, '.auditor', 'audit.config.ts'),
+        `export default {
+  fallow: {
+    baselines: {
+      deadCode: '.fallow/dead-code-baseline.json',
+      health: '.fallow/health-baseline.json'
+    }
+  }
+};
+`,
+        'utf-8'
+      );
+
+      resetAuditConfig();
+      await loadAuditConfig(scratchDir);
+
+      const satelliteConfig: Record<string, unknown> = {
+        baselines: {
+          deadCode: '.fallow/stale.json'
+        }
+      };
+
+      const checkAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      validateUndeclaredFallowEntries(satelliteConfig, checkAuditor);
+      const checkResult = await checkAuditor.finishAudit();
+      expect(
+        checkResult.findings.some(
+          (f) => f.ruleId === 'fallow-undeclared-config-entry' && f.context?.startsWith('baselines')
+        )
+      ).toBe(true);
+
+      const fixAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      Reflect.set(fixAuditor, 'currentFixActive', true);
+      const modified = validateUndeclaredFallowEntries(satelliteConfig, fixAuditor);
+      expect(modified).toBe(true);
+      expect(satelliteConfig.baselines).toEqual({
+        deadCode: '.fallow/dead-code-baseline.json',
+        health: '.fallow/health-baseline.json'
+      });
+
+      // Removing baselines from SSoT prunes stale baselines during fix
+      fs.writeFileSync(
+        path.join(scratchDir, '.auditor', 'audit.config.ts'),
+        `export default { fallow: {} };\n`,
+        'utf-8'
+      );
+      resetAuditConfig();
+      await loadAuditConfig(scratchDir);
+      const pruneAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      Reflect.set(pruneAuditor, 'currentFixActive', true);
+      const pruned = validateUndeclaredFallowEntries(satelliteConfig, pruneAuditor);
+      expect(pruned).toBe(true);
+      expect(satelliteConfig.baselines).toBeUndefined();
+
+      // Invalid baselines (null or absolute path) reports fallow-config-syntax without crashing
+      fs.writeFileSync(
+        path.join(scratchDir, '.fallowrc.json'),
+        JSON.stringify({ baselines: null }),
+        'utf-8'
+      );
+      const nullAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      const nullResult = await nullAuditor.audit();
+      expect(nullResult.findings.some((f) => f.ruleId === 'fallow-config-syntax')).toBe(true);
+
+      fs.writeFileSync(
+        path.join(scratchDir, '.fallowrc.json'),
+        JSON.stringify({ baselines: { deadCode: '/abs/path.json' } }),
+        'utf-8'
+      );
+      const absAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      const absResult = await absAuditor.audit();
+      expect(absResult.findings.some((f) => f.ruleId === 'fallow-config-syntax')).toBe(true);
+    });
   });
 });

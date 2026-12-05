@@ -1,8 +1,8 @@
 import { AuditConfig } from "./auditConfigTypes.js";
+import ts from "typescript";
 import "./auditConfig.js";
 import { resolveDynamicTestExemptGlobs, resolveEffectiveLintOverrides, toCanonicalLintRuleName } from "./lintOverridesResolver.js";
 import { DEFAULT_CANONICAL_LINT_RULES } from "./auditConfigDefaults.js";
-import ts from "typescript";
 export declare function parseTsSourceFile(fileContent: string, fileName?: string): ts.SourceFile;
 export declare function getPropertyKeyName(name: ts.PropertyName, sf: ts.SourceFile): string;
 export declare function createPropertyNameNode(key: string, forceQuote?: boolean): ts.PropertyName;

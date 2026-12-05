@@ -1,3 +1,8 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import "typescript";
+import yaml from "yaml";
 import { initAgentSkill } from "../../cli/init_agent.js";
 import { SharedAstContext } from "../../core/astContext.js";
 import "../../core/auditConfig.js";
@@ -10,11 +15,6 @@ import { inspectGitSafetyHook, isGitSafetyHookActive, syncGitSafetyHook } from "
 import { SKILLS_LOCK_CANDIDATE_PATHS, isLockedSkillPath, loadAuditorOwnedSkills } from "../../core/lockedSkills.js";
 import { isPathContained, toPosixRelative } from "../../core/safePath.js";
 import { safeJsonParse, safeReadFileSync, tryOrNull } from "../../core/safeUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import "typescript";
-import yaml from "yaml";
 // src/suites/architecture/validate_agent_plugin.ts
 /**
 * src/suites/architecture/validate_agent_plugin.ts
@@ -55,7 +55,7 @@ function isPluginRegisteredInAgents(projectRoot, primaryAgentDir = ".agents") {
 	const pluginsJsonPath = path.join(projectRoot, primaryAgentDir, "plugins.json");
 	const skillsJsonPath = path.join(projectRoot, primaryAgentDir, "skills.json");
 	const checkFile = (filePath) => {
-		if (!fs.existsSync(filePath)) return false;
+		if (!fsSync.existsSync(filePath)) return false;
 		const raw = safeReadFileSync(filePath);
 		if (!raw) return false;
 		const data = safeJsonParse(raw);
@@ -181,8 +181,8 @@ var AgentPluginAuditor = class extends BaseAuditor {
 		const pluginsJsonPath = path.join(this.projectRoot, pluginsJsonRel);
 		const skillsJsonPath = path.join(this.projectRoot, skillsJsonRel);
 		const missingFiles = [];
-		if (!fs.existsSync(pluginsJsonPath)) missingFiles.push(pluginsJsonRel);
-		if (!fs.existsSync(skillsJsonPath)) missingFiles.push(skillsJsonRel);
+		if (!fsSync.existsSync(pluginsJsonPath)) missingFiles.push(pluginsJsonRel);
+		if (!fsSync.existsSync(skillsJsonPath)) missingFiles.push(skillsJsonRel);
 		const targetFile = missingFiles[0] || pluginsJsonRel;
 		this.addViolation({
 			ruleId: "missing-agent-plugin-registration",
@@ -266,7 +266,7 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			fmLines.splice(bounds.startLineIdx, bounds.endLineIdx - bounds.startLineIdx + 1, formatted);
 			const updatedFm = fmLines.join("\n");
 			const updated = fmMatch[1] + updatedFm + fmMatch[3] + content.slice(fmMatch[0].length);
-			fs.writeFileSync(skillMdPath, updated, "utf8");
+			fsSync.writeFileSync(skillMdPath, updated, "utf8");
 			const targetLabel = path.posix.join(path.basename(path.dirname(skillMdPath)), "SKILL.md");
 			this.context.logProgress(`Auto-formatted 'description: >-' in ${targetLabel}`);
 			return true;
@@ -506,8 +506,8 @@ var AgentPluginAuditor = class extends BaseAuditor {
 		if (offendingKeys.length === 0) return;
 		if (this.isFixActive()) {
 			for (const key of offendingKeys) delete data.skills[key];
-			if (Object.keys(data.skills).length === 0) fs.rmSync(absLockPath, { force: true });
-			else fs.writeFileSync(absLockPath, JSON.stringify(data, null, 2) + "\n", "utf8");
+			if (Object.keys(data.skills).length === 0) fsSync.rmSync(absLockPath, { force: true });
+			else fsSync.writeFileSync(absLockPath, JSON.stringify(data, null, 2) + "\n", "utf8");
 			this.context.logProgress(`Removed auditor-owned skill lock entries (${offendingKeys.join(", ")}) from ${relLockPath}`);
 			return;
 		}
@@ -525,8 +525,8 @@ var AgentPluginAuditor = class extends BaseAuditor {
 		const skillsJsonRel = path.posix.join(this.primaryAgentDir, "skills.json");
 		for (const root of this.skillsRoots) {
 			const absRoot = path.resolve(this.projectRoot, root);
-			if (!fs.existsSync(absRoot)) continue;
-			const entries = tryOrNull(() => fs.readdirSync(absRoot, { withFileTypes: true })) ?? [];
+			if (!fsSync.existsSync(absRoot)) continue;
+			const entries = tryOrNull(() => fsSync.readdirSync(absRoot, { withFileTypes: true })) ?? [];
 			for (const entry of entries) {
 				if (!entry.isDirectory()) continue;
 				const skillName = entry.name;
@@ -534,7 +534,7 @@ var AgentPluginAuditor = class extends BaseAuditor {
 				removedOrDuplicateSkills.add(skillName);
 				const skillDir = path.join(absRoot, skillName);
 				if (this.isFixActive()) {
-					fs.rmSync(skillDir, {
+					fsSync.rmSync(skillDir, {
 						recursive: true,
 						force: true
 					});
@@ -558,7 +558,7 @@ var AgentPluginAuditor = class extends BaseAuditor {
 		this.validateHostDuplicateSkillDirs(auditorOwnedSkills, removedOrDuplicateSkills);
 		for (const relLockPath of SKILLS_LOCK_CANDIDATE_PATHS) {
 			const absLockPath = path.resolve(this.projectRoot, relLockPath);
-			if (!fs.existsSync(absLockPath)) continue;
+			if (!fsSync.existsSync(absLockPath)) continue;
 			this.recordScanned(relLockPath);
 			this.validateHostLockFileOwnership(relLockPath, absLockPath, auditorOwnedSkills);
 		}
@@ -583,7 +583,7 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			hooksJsonRel,
 			hookScriptRel,
 			...SKILLS_LOCK_CANDIDATE_PATHS
-		]) if (fs.existsSync(path.join(this.projectRoot, registryFile))) this.recordScanned(registryFile);
+		]) if (fsSync.existsSync(path.join(this.projectRoot, registryFile))) this.recordScanned(registryFile);
 		const config = this.projectRoot !== process.cwd() ? await loadAuditConfig(this.projectRoot) : getAuditConfig();
 		if (!isGitSafetyHookActive(config)) this.markRuleNotApplicable("missing-agent-git-safety-hook", "Git safety gate disabled in configuration");
 		else this.runSubAuditorSync("missing-agent-git-safety-hook", () => {

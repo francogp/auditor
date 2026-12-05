@@ -1,8 +1,8 @@
 import { getAuditConfig } from "../core/auditConfigLoader.js";
 import "../core/auditConfig.js";
+import { CANONICAL_Z_LAYERS } from "../modals/modalZLayers.js";
 import { Z_LAYERS, getEffectiveZLayers } from "../core/auditZLayers.js";
 import { isExemptFile } from "../core/auditPathPredicates.js";
-import { CANONICAL_Z_LAYERS } from "../modals/modalZLayers.js";
 import { normalizeFilePath } from "./auditRuleTypes.js";
 // src/analyzers/zIndexRules.ts
 /**

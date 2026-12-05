@@ -1,6 +1,14 @@
-import ts from "typescript";
-import MagicString from "magic-string";
+/**
+ * src/analyzers/modernDomAstUtils.ts
+ *
+ * SHARED DOM & TYPESCRIPT AST LOCATION UTILITIES (Node.js 26+ Native)
+ *
+ * Provides shared JSDOM (`includeNodeLocations: true`, `VirtualConsole`) and
+ * TypeScript AST source-span utilities across modern web static analyzers.
+ */
 import { JSDOM, VirtualConsole } from "jsdom";
+import MagicString from "magic-string";
+import ts from "typescript";
 export declare const SILENT_VIRTUAL_CONSOLE: VirtualConsole;
 export interface JsdomAttrLocation {
   readonly startLine: number;

@@ -1,3 +1,11 @@
+/**
+ * src/core/scriptCommandExtractors.ts
+ *
+ * AST & SYNTAX-AWARE SCRIPT COMMAND EXTRACTORS (Node.js 26+)
+ * Extracts npm and npx invocations from executable scripts and CI/CD pipelines
+ * using specialized AST parsers (unbash for Shell, yaml for GitHub Actions,
+ * TypeScript Compiler AST for maintenance scripts, Dockerfile parser, and PowerShell/Batch lexical parser).
+ */
 import { ExtractedCommand } from "./npmCommandUtils.js";
 export declare function inspectCommandTokens(bin: string, words: readonly string[], lineNum: number, rawText: string, out: ExtractedCommand[]): void;
 /**

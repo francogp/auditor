@@ -1,5 +1,10 @@
-import { CliContractScanContext } from "./cliContractTypes.js";
+/**
+ * src/analyzers/cliContracts/cliContractHeuristics.ts
+ *
+ * Pure TypeScript AST predicates shared across CLI contract detectors.
+ */
 import ts from "typescript";
+import { CliContractScanContext } from "./cliContractTypes.js";
 export declare const GLOBAL_HOST_OBJECTS: ReadonlySet<string>;
 export declare const PROCESS_MODULE_SPECIFIERS: ReadonlySet<string>;
 export declare const UTIL_MODULE_SPECIFIERS: ReadonlySet<string>;

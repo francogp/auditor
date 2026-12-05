@@ -1,4 +1,4 @@
-import fs from "node:fs";
+import fsSync from "node:fs";
 // src/core/safeUtils.ts
 /**
 * packages/auditor/src/core/safeUtils.ts
@@ -72,7 +72,7 @@ function safeJsonParse(text, fallback) {
 */
 function safeStatSync(filePath) {
 	try {
-		return fs.statSync(filePath);
+		return fsSync.statSync(filePath);
 	} catch {
 		return null;
 	}
@@ -82,7 +82,7 @@ function safeStatSync(filePath) {
 */
 function safeReadFileSync(filePath, options) {
 	try {
-		return fs.readFileSync(filePath, options?.encoding ?? "utf-8");
+		return fsSync.readFileSync(filePath, options?.encoding ?? "utf-8");
 	} catch {
 		return null;
 	}
@@ -92,7 +92,7 @@ function safeReadFileSync(filePath, options) {
 */
 function safeRmSync(targetPath, options) {
 	try {
-		fs.rmSync(targetPath, {
+		fsSync.rmSync(targetPath, {
 			recursive: options?.recursive ?? true,
 			force: options?.force ?? true
 		});
@@ -154,7 +154,7 @@ async function tryCatchAsync(fn) {
 */
 async function safeReadFileAsync(filePath, options) {
 	try {
-		return await fs.promises.readFile(filePath, options?.encoding ?? "utf-8");
+		return await fsSync.promises.readFile(filePath, options?.encoding ?? "utf-8");
 	} catch {
 		return null;
 	}
@@ -164,7 +164,7 @@ async function safeReadFileAsync(filePath, options) {
 */
 async function safeReaddirAsync(dirPath) {
 	try {
-		return await fs.promises.readdir(dirPath, { withFileTypes: true });
+		return await fsSync.promises.readdir(dirPath, { withFileTypes: true });
 	} catch {
 		return null;
 	}

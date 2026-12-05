@@ -1,10 +1,10 @@
-import { safeReadFile, safeResolve, safeWriteFile } from "../core/safePath.js";
 import { normalizePosixPath } from "../core/reportUtils.js";
-import { stampSupabaseSchemaHeader } from "./supabaseConfigTypes.js";
-import path from "node:path";
-import fs from "node:fs";
 import { execFileSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
 import { parseDocument } from "yaml";
+import { safeReadFile, safeResolve, safeWriteFile } from "../core/safePath.js";
+import { stampSupabaseSchemaHeader } from "./supabaseConfigTypes.js";
 // src/supabase/upstreamSync.ts
 /**
 * src/supabase/upstreamSync.ts
@@ -79,11 +79,11 @@ function inspectUpstreamCompose(composeYaml) {
 	};
 }
 function resolveDbSqlCopyLines(dockerDir) {
-	return UPSTREAM_DB_SQL_MAPPINGS.filter(([srcRel]) => dockerDir ? fs.existsSync(path.join(dockerDir, srcRel)) : true).map(([srcRel, destPath]) => `COPY ${srcRel} ${destPath}`);
+	return UPSTREAM_DB_SQL_MAPPINGS.filter(([srcRel]) => dockerDir ? fsSync.existsSync(path.join(dockerDir, srcRel)) : true).map(([srcRel, destPath]) => `COPY ${srcRel} ${destPath}`);
 }
 function resolveAssetVolumeCopyLines(dockerDir) {
 	const volumesDir = dockerDir ? path.join(dockerDir, "volumes") : null;
-	if (volumesDir && fs.existsSync(volumesDir)) return fs.readdirSync(volumesDir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !NON_ASSET_VOLUME_DIRS.has(entry.name)).map((entry) => entry.name).sort((a, b) => a.localeCompare(b)).map((dirName) => `COPY volumes/${dirName} /supabase-volumes/${dirName}`);
+	if (volumesDir && fsSync.existsSync(volumesDir)) return fsSync.readdirSync(volumesDir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !NON_ASSET_VOLUME_DIRS.has(entry.name)).map((entry) => entry.name).sort((a, b) => a.localeCompare(b)).map((dirName) => `COPY volumes/${dirName} /supabase-volumes/${dirName}`);
 	return DEFAULT_ASSET_VOLUME_DIRS.map((dirName) => `COPY volumes/${dirName} /supabase-volumes/${dirName}`);
 }
 /**
@@ -112,19 +112,19 @@ function generateCustomDbDockerfile(postgresImage, projectSlug, dockerDir) {
 	].join("\n"));
 }
 async function syncInitSqlDir(projectRoot, config, dockerInitDir) {
-	await fs.promises.mkdir(dockerInitDir, { recursive: true });
+	await fsSync.promises.mkdir(dockerInitDir, { recursive: true });
 	const sourceInitRel = config.extensions?.initDir?.trim();
 	if (sourceInitRel) {
 		const sourceInitDir = safeResolve(projectRoot, sourceInitRel);
-		if (fs.existsSync(sourceInitDir)) {
-			const entries = await fs.promises.readdir(sourceInitDir, { withFileTypes: true });
+		if (fsSync.existsSync(sourceInitDir)) {
+			const entries = await fsSync.promises.readdir(sourceInitDir, { withFileTypes: true });
 			for (const entry of entries) {
 				if (!entry.isFile() || !entry.name.endsWith(".sql")) continue;
-				await fs.promises.copyFile(path.join(sourceInitDir, entry.name), path.join(dockerInitDir, entry.name));
+				await fsSync.promises.copyFile(path.join(sourceInitDir, entry.name), path.join(dockerInitDir, entry.name));
 			}
 		}
 	}
-	if ((await fs.promises.readdir(dockerInitDir)).length === 0) await safeWriteFile(path.join(dockerInitDir, ".gitkeep"), "");
+	if ((await fsSync.promises.readdir(dockerInitDir)).length === 0) await safeWriteFile(path.join(dockerInitDir, ".gitkeep"), "");
 }
 const UPSTREAM_GIT_CWD_MODES = ["project", "clone"];
 /**
@@ -213,7 +213,7 @@ function hasPreservedDescendant(relPosix) {
 }
 async function tryLstat(targetPath) {
 	try {
-		return await fs.promises.lstat(targetPath);
+		return await fsSync.promises.lstat(targetPath);
 	} catch {
 		return null;
 	}
@@ -223,13 +223,13 @@ async function removeOrPruneEntry(isDirectory, targetPath, relPath) {
 		await pruneDirectoryPreserving(targetPath, relPath);
 		return;
 	}
-	await fs.promises.rm(targetPath, {
+	await fsSync.promises.rm(targetPath, {
 		recursive: true,
 		force: true
 	});
 }
 async function pruneDirectoryPreserving(dstDir, relBase) {
-	const entries = await fs.promises.readdir(dstDir, { withFileTypes: true });
+	const entries = await fsSync.promises.readdir(dstDir, { withFileTypes: true });
 	for (const entry of entries) {
 		const childRel = normalizePosixPath(path.posix.join(relBase, entry.name));
 		if (isPreservedRelativePath(childRel)) continue;
@@ -241,7 +241,7 @@ async function clearConflictingDest(dstPath, childRel, expectDirectory) {
 	if (!dstStat) return true;
 	if (expectDirectory && dstStat.isDirectory() && !dstStat.isSymbolicLink()) return true;
 	if (dstStat.isDirectory() && hasPreservedDescendant(childRel)) return false;
-	await fs.promises.rm(dstPath, {
+	await fsSync.promises.rm(dstPath, {
 		recursive: true,
 		force: true
 	});
@@ -252,8 +252,8 @@ async function syncSourceEntry(srcEntry, srcCurr, dstCurr, childRel) {
 	const dstPath = path.join(dstCurr, srcEntry.name);
 	if (srcEntry.isSymbolicLink()) {
 		if (!await clearConflictingDest(dstPath, childRel, false)) return;
-		const linkTarget = await fs.promises.readlink(srcPath);
-		await fs.promises.symlink(linkTarget, dstPath);
+		const linkTarget = await fsSync.promises.readlink(srcPath);
+		await fsSync.promises.symlink(linkTarget, dstPath);
 		return;
 	}
 	if (srcEntry.isDirectory()) {
@@ -262,13 +262,13 @@ async function syncSourceEntry(srcEntry, srcCurr, dstCurr, childRel) {
 		return;
 	}
 	if (!await clearConflictingDest(dstPath, childRel, false)) return;
-	await fs.promises.copyFile(srcPath, dstPath);
+	await fsSync.promises.copyFile(srcPath, dstPath);
 }
 async function syncDirRecursive(srcCurr, dstCurr, relBase) {
-	await fs.promises.mkdir(dstCurr, { recursive: true });
-	const srcEntries = await fs.promises.readdir(srcCurr, { withFileTypes: true });
+	await fsSync.promises.mkdir(dstCurr, { recursive: true });
+	const srcEntries = await fsSync.promises.readdir(srcCurr, { withFileTypes: true });
 	const srcNames = new Set(srcEntries.map((entry) => entry.name));
-	const dstEntries = await fs.promises.readdir(dstCurr, { withFileTypes: true });
+	const dstEntries = await fsSync.promises.readdir(dstCurr, { withFileTypes: true });
 	for (const dstEntry of dstEntries) {
 		if (srcNames.has(dstEntry.name)) continue;
 		const childRel = normalizePosixPath(path.posix.join(relBase, dstEntry.name));
@@ -286,10 +286,10 @@ async function syncDirRecursive(srcCurr, dstCurr, relBase) {
 * local runtime data volumes (`volumes/db/data`, `volumes/storage`), `.env`, `init/`, and `Dockerfile`.
 */
 async function syncUpstreamDockerTree(sourceDir, targetDir) {
-	if (!fs.existsSync(targetDir)) {
-		await fs.promises.mkdir(path.dirname(targetDir), { recursive: true });
+	if (!fsSync.existsSync(targetDir)) {
+		await fsSync.promises.mkdir(path.dirname(targetDir), { recursive: true });
 		try {
-			await fs.promises.rename(sourceDir, targetDir);
+			await fsSync.promises.rename(sourceDir, targetDir);
 			return;
 		} catch (error) {
 			if ((error instanceof Error && "code" in error ? error.code : void 0) !== "EXDEV") throw error;
@@ -318,19 +318,19 @@ async function cloneUpstreamSupabaseDocker(projectRoot, config, refOverride) {
 	const supabaseDir = safeResolve(projectRoot, config.supabaseDir);
 	const dockerDir = path.join(supabaseDir, "docker");
 	const tempCloneDir = safeResolve(projectRoot, "scratch", "supabase-upstream-clone");
-	await fs.promises.rm(tempCloneDir, {
+	await fsSync.promises.rm(tempCloneDir, {
 		recursive: true,
 		force: true
 	});
-	await fs.promises.mkdir(supabaseDir, { recursive: true });
-	await fs.promises.mkdir(path.dirname(tempCloneDir), { recursive: true });
-	if (GIT_SHA_REGEX.test(targetRef)) await fs.promises.mkdir(tempCloneDir, { recursive: true });
+	await fsSync.promises.mkdir(supabaseDir, { recursive: true });
+	await fsSync.promises.mkdir(path.dirname(tempCloneDir), { recursive: true });
+	if (GIT_SHA_REGEX.test(targetRef)) await fsSync.promises.mkdir(tempCloneDir, { recursive: true });
 	for (const step of buildUpstreamCloneGitSteps(targetRef, tempCloneDir)) execFileSync("git", [...step.args], {
 		cwd: step.cwdMode === "project" ? projectRoot : tempCloneDir,
 		stdio: "inherit"
 	});
 	await syncUpstreamDockerTree(path.join(tempCloneDir, "docker"), dockerDir);
-	await fs.promises.rm(tempCloneDir, {
+	await fsSync.promises.rm(tempCloneDir, {
 		recursive: true,
 		force: true
 	});

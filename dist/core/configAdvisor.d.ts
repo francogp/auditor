@@ -1,3 +1,20 @@
+/**
+ * packages/auditor/src/core/configAdvisor.ts
+ *
+ * 100% DYNAMIC & AGNOSTIC CONFIGURATION ADVISOR ENGINE (Node.js 26+ Native)
+ *
+ * Evaluates target project configuration against canonical defaults and dynamically
+ * discovered subauditor contracts under the Unidirectional Config Ratchet principle:
+ *
+ * 1. 100% Dynamic Auto-Discovery: Discovers all active subauditors and host extensions
+ *    via `discoverAuditors()`. Whenever new tools or suites are added, the advisor
+ *    automatically inspects and advises on them with zero hardcoding.
+ * 2. Unidirectional Hardening: Suggests activating disabled suites, adding missing canonical
+ *    plugins/elements, lowering excessive complexity ceilings, and raising coverage floors.
+ * 3. Strictness Preserved: When a project configuration is stricter than canonical defaults
+ *    (lower ceilings, higher floors, extra enabled suites), it NEVER recommends relaxing them.
+ * 4. Non-Destructive AST Patch Generation: Generates additive TypeScript diffs for .auditor/audit.config.ts.
+ */
 import { buildUnifiedExpectedConfigTree } from "../suites/architecture/validate_audit_config.js";
 import { AuditConfigAstViolation } from "./auditConfigAstValidator.js";
 import { AuditTaskDefinition } from "./auditContract.js";

@@ -1,9 +1,9 @@
+import { execFileSync, execSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import { styleText } from "node:util";
 import { isPathContained } from "../safePath.js";
 import { safeRmSync, tryOrNull } from "../safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
-import { execFileSync, execSync } from "node:child_process";
 // src/core/refactor/worktreeSandbox.ts
 /**
 * src/core/refactor/worktreeSandbox.ts
@@ -37,10 +37,10 @@ var WorktreeSandboxManager = class {
 	static createSession(repoRoot, sessionName = `refactor-wt-${Temporal.Now.instant().epochMilliseconds}`) {
 		const absRepo = path.resolve(repoRoot);
 		const sandboxBase = path.resolve(process.cwd(), "scratch", "refactor-sandbox");
-		fs.mkdirSync(sandboxBase, { recursive: true });
+		fsSync.mkdirSync(sandboxBase, { recursive: true });
 		const worktreeDir = path.resolve(sandboxBase, sessionName);
 		assertWorktreeInsideSandbox(worktreeDir, sandboxBase);
-		if (fs.existsSync(worktreeDir)) this.forceClean(absRepo, worktreeDir, sandboxBase);
+		if (fsSync.existsSync(worktreeDir)) this.forceClean(absRepo, worktreeDir, sandboxBase);
 		runGit([
 			"-C",
 			absRepo,
@@ -52,9 +52,9 @@ var WorktreeSandboxManager = class {
 		]);
 		const originalNodeModules = path.join(absRepo, "node_modules");
 		const targetNodeModules = path.join(worktreeDir, "node_modules");
-		if (fs.existsSync(originalNodeModules) && !fs.existsSync(targetNodeModules)) try {
+		if (fsSync.existsSync(originalNodeModules) && !fsSync.existsSync(targetNodeModules)) try {
 			const isWindows = process.platform === "win32";
-			fs.symlinkSync(originalNodeModules, targetNodeModules, isWindows ? "junction" : "dir");
+			fsSync.symlinkSync(originalNodeModules, targetNodeModules, isWindows ? "junction" : "dir");
 		} catch (err) {
 			console.warn(`[WorktreeSandbox] Warning linking node_modules: ${err.message}`);
 		}
@@ -93,7 +93,7 @@ var WorktreeSandboxManager = class {
 		assertWorktreeInsideSandbox(worktreeDir, sandboxBase);
 		const targetNodeModules = path.join(worktreeDir, "node_modules");
 		tryOrNull(() => {
-			if (fs.lstatSync(targetNodeModules).isSymbolicLink()) fs.unlinkSync(targetNodeModules);
+			if (fsSync.lstatSync(targetNodeModules).isSymbolicLink()) fsSync.unlinkSync(targetNodeModules);
 			else safeRmSync(targetNodeModules, {
 				recursive: true,
 				force: true
@@ -107,7 +107,7 @@ var WorktreeSandboxManager = class {
 			"--force",
 			worktreeDir
 		]));
-		if (fs.existsSync(worktreeDir)) safeRmSync(worktreeDir, {
+		if (fsSync.existsSync(worktreeDir)) safeRmSync(worktreeDir, {
 			recursive: true,
 			force: true
 		});
@@ -145,11 +145,11 @@ async function executeInWorktreeWithVerification(projectRoot, applyFn, options =
 * Loads a refactor plan JSON file and executes it with optional worktree sandboxing.
 */
 async function applyPlanFileWithWorktreeVerification(projectRoot, rawPlanPath, useWorktree, applyFn, commandHelpHint, options = {}) {
-	if (!rawPlanPath || !fs.existsSync(rawPlanPath)) {
+	if (!rawPlanPath || !fsSync.existsSync(rawPlanPath)) {
 		console.error(styleText("red", `❌ Error: You must specify a plan file: ${commandHelpHint}`));
 		process.exit(1);
 	}
-	const plan = JSON.parse(fs.readFileSync(rawPlanPath, "utf8"));
+	const plan = JSON.parse(fsSync.readFileSync(rawPlanPath, "utf8"));
 	if (useWorktree) {
 		console.log(styleText("cyan", "🌿 Creating ephemeral Git Worktree for isolated verification..."));
 		try {

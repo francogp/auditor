@@ -1,3 +1,17 @@
+/**
+ * packages/auditor/src/suites/architecture/validate_html_validate.ts
+ *
+ * HTML5 STANDARDS & MARKUP HYGIENE AUDITOR (Node.js 26+ Native)
+ *
+ * Runs `html-validate` with `html-validate-vue` across project templates (.vue, .html),
+ * detects deprecated attributes, obsolete elements, and spec violations (Zero-Warning Policy),
+ * and persists structured reports to scratch/audits/architecture/validate_html_validate.json.
+ * Supports auto-fix when `fix` is passed.
+ *
+ * Usage:
+ *   node --permission --experimental-strip-types --allow-fs-read=* --allow-child-process packages/auditor/src/suites/architecture/validate_html_validate.ts
+ *   npm run validate:html
+ */
 import { AuditFinding } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
 import { RawLintFileReport, RawLintMessage } from "../../core/reportUtils.js";

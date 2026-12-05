@@ -1,12 +1,12 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { MagicNumbersAuditor as ValidateMagicNumbersAuditor, resolveSignedNumericLiteral } from "../../suites/architecture/validate_magic_numbers.js";
 import { safeReadFileSync, tryOrNull } from "../safeUtils.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
 import { MagicNumberHarness } from "./magicNumberHarness.js";
 import { ESTIMATED_TOKENS_PER_CHAR } from "./refactorContracts.js";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/core/refactor/magicNumberExtractor.ts
 /**
 * src/core/refactor/magicNumberExtractor.ts
@@ -117,7 +117,7 @@ var MagicNumberExtractor = class MagicNumberExtractor extends BaseRefactorEngine
 	}
 	indexTsConstants(absPath) {
 		tryOrNull(() => {
-			const code = fs.readFileSync(absPath, "utf8");
+			const code = fsSync.readFileSync(absPath, "utf8");
 			const sf = ts.createSourceFile(absPath, code, ts.ScriptTarget.Latest, true);
 			const visit = (node) => {
 				if (ts.isVariableStatement(node)) {
@@ -152,8 +152,8 @@ var MagicNumberExtractor = class MagicNumberExtractor extends BaseRefactorEngine
 	*/
 	scanFile(projectRoot, relFile) {
 		const absPath = path.resolve(projectRoot, relFile);
-		if (!fs.existsSync(absPath)) return [];
-		const content = fs.readFileSync(absPath, "utf8");
+		if (!fsSync.existsSync(absPath)) return [];
+		const content = fsSync.readFileSync(absPath, "utf8");
 		const items = [];
 		if (relFile.endsWith(".ts") || relFile.endsWith(".tsx") || relFile.endsWith(".js")) this.scanTypeScriptCode(relFile, content, 0, "numeric-ts", items);
 		else if (relFile.endsWith(".vue")) {
@@ -373,7 +373,7 @@ var MagicNumberExtractor = class MagicNumberExtractor extends BaseRefactorEngine
 	*/
 	generateSuperDiracPacket(projectRoot, file, items) {
 		const absPath = path.resolve(projectRoot, file);
-		const fileContent = fs.existsSync(absPath) ? fs.readFileSync(absPath, "utf8") : "";
+		const fileContent = fsSync.existsSync(absPath) ? fsSync.readFileSync(absPath, "utf8") : "";
 		const fullFileTokens = Math.round(fileContent.length * ESTIMATED_TOKENS_PER_CHAR);
 		const clusteredMap = /* @__PURE__ */ new Map();
 		for (const item of items) {

@@ -1,9 +1,9 @@
+import fsSync from "node:fs";
+import path from "node:path";
 import { isPathIgnored } from "./auditorBase.js";
 import { CANONICAL_IGNORE_DIRS } from "./canonicalIgnoreRegistry.js";
 import { isPathExempt } from "./reportUtils.js";
 import { toPosixRelative } from "./safePath.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/core/testCoverageCore.ts
 /**
 * @file testCoverageCore.ts
@@ -23,7 +23,7 @@ function resolveCoverageFile(projectRoot, configuredPath) {
 		path.resolve(projectRoot, "scratch/coverage/coverage-summary.json"),
 		path.resolve(projectRoot, "coverage/coverage-final.json"),
 		path.resolve(projectRoot, "coverage/coverage-summary.json")
-	].find((f) => fs.existsSync(f)) ?? null;
+	].find((f) => fsSync.existsSync(f)) ?? null;
 }
 function calculateMetric(covered, total) {
 	if (total <= 0) return {
@@ -107,8 +107,7 @@ function calculateBranchMetrics(rawBranches) {
 function calculateLineMetrics(raw, sTotal, sCovered) {
 	if (raw.l && Object.keys(raw.l).length > 0) {
 		const lTotal = Object.keys(raw.l).length;
-		const lCovered = Object.values(raw.l).filter((c) => c > 0).length;
-		return calculateMetric(lCovered, lTotal);
+		return calculateMetric(Object.values(raw.l).filter((c) => c > 0).length, lTotal);
 	}
 	if (raw.statementMap && raw.s) {
 		const linesMap = /* @__PURE__ */ new Map();
@@ -227,8 +226,8 @@ function findUntrackedFiles(projectRoot, coveredRelPaths, config) {
 	const untracked = [];
 	const extensions = new Set(config.extensions.map((ext) => ext.startsWith(".") ? ext : `.${ext}`));
 	function walk(currentDir) {
-		if (!fs.existsSync(currentDir)) return;
-		const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+		if (!fsSync.existsSync(currentDir)) return;
+		const entries = fsSync.readdirSync(currentDir, { withFileTypes: true });
 		for (const entry of entries) {
 			const fullPath = path.join(currentDir, entry.name);
 			const relPath = toPosixRelative(projectRoot, fullPath);

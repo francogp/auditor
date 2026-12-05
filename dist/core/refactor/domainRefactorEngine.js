@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
 import { createUnifiedAstSourceFile } from "../astScriptExtractor.js";
 import { isLintRuleDisabledForFile, resolveEffectiveLintOverrides } from "../lintOverridesResolver.js";
@@ -5,9 +8,6 @@ import { toPosixRelative } from "../safePath.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
 import { buildDisplayTextImportStatement, discoverRecordKeyFindings, injectImportStatement } from "./domainRecordKeyRemediator.js";
 import { isCommentLine, isSameFilePath } from "./refactorFileScanner.js";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/core/refactor/domainRefactorEngine.ts
 /**
 * src/core/refactor/domainRefactorEngine.ts
@@ -85,11 +85,11 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 	* Scans a file to discover domain type hygiene and branded ID opportunities.
 	*/
 	static discoverInFile(filePath, options = {}) {
-		if (!fs.existsSync(filePath)) return [];
+		if (!fsSync.existsSync(filePath)) return [];
 		const findings = [];
 		const infraIdWhitelist = options.infraIdWhitelist;
 		const disabledRules = options.disabledDomainRules;
-		const sourceText = fs.readFileSync(filePath, "utf-8");
+		const sourceText = fsSync.readFileSync(filePath, "utf-8");
 		const { sourceFile, textToParse } = createUnifiedAstSourceFile(filePath, sourceText);
 		const lines = textToParse.split("\n");
 		for (let i = 0; i < lines.length; i++) {
@@ -287,8 +287,8 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 		let changesApplied = 0;
 		for (const relFile of plan.targetFiles ?? []) {
 			const fullPath = path.resolve(targetDir, relFile);
-			if (!fs.existsSync(fullPath)) continue;
-			const initialContent = fs.readFileSync(fullPath, "utf-8");
+			if (!fsSync.existsSync(fullPath)) continue;
+			const initialContent = fsSync.readFileSync(fullPath, "utf-8");
 			let currentContent = initialContent;
 			const constItems = (plan.constAssertions ?? []).map((i) => ({
 				file: i.file,
@@ -346,7 +346,7 @@ var DomainRefactorEngine = class DomainRefactorEngine extends BaseRefactorEngine
 			currentContent = recordRes.content;
 			changesApplied += recordRes.count;
 			if (currentContent !== initialContent) {
-				fs.writeFileSync(fullPath, currentContent, "utf-8");
+				fsSync.writeFileSync(fullPath, currentContent, "utf-8");
 				filesChanged++;
 			}
 		}

@@ -1,5 +1,5 @@
-import { unwrapCliExpression } from "../cliContractHeuristics.js";
 import ts from "typescript";
+import { unwrapCliExpression } from "../cliContractHeuristics.js";
 // src/analyzers/cliContracts/detectors/dynamicBypassDetector.ts
 /**
 * src/analyzers/cliContracts/detectors/dynamicBypassDetector.ts

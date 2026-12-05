@@ -1,8 +1,8 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { unwrapExpression } from "./astContext.js";
 import { AUDIT_CONFIG_FILE } from "./auditConfigTypes.js";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/core/auditConfigAstValidator.ts
 /**
 * packages/auditor/src/core/auditConfigAstValidator.ts
@@ -200,7 +200,7 @@ function assertNoDuplicateKeysInAuditConfig(sourceText, filePath = AUDIT_CONFIG_
 * Asserts that the configuration file on disk does not contain duplicate keys.
 */
 function assertNoDuplicateKeysInAuditConfigFile(configPath) {
-	if (!fs.existsSync(configPath)) return;
-	assertNoDuplicateKeysInAuditConfig(fs.readFileSync(configPath, "utf-8"), path.basename(configPath));
+	if (!fsSync.existsSync(configPath)) return;
+	assertNoDuplicateKeysInAuditConfig(fsSync.readFileSync(configPath, "utf-8"), path.basename(configPath));
 }
 export { SUBSYSTEMS_WITHOUT_ENABLED, assertNoDuplicateKeysInAuditConfig, assertNoDuplicateKeysInAuditConfigFile, getArrayItemIdentity, validateAuditConfigAst };

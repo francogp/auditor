@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import "../../core/auditConfig.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
@@ -5,9 +8,6 @@ import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases, ge
 import { getPackageJson, writePackageJson } from "../../core/packageJson.js";
 import { isPathContained, toPosixRelative } from "../../core/safePath.js";
 import { tryOrNull } from "../../core/safeUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_script_extensions.ts
 /**
 * src/suites/architecture/validate_script_extensions.ts
@@ -217,11 +217,11 @@ var ValidateScriptExtensionsAuditor = class extends BaseAuditor {
 		const moduleExtensions = /* @__PURE__ */ new Set([".mjs", ".cjs"]);
 		const moduleFiles = this.context.collectFiles(scannableRoots, moduleExtensions);
 		for (const f of moduleFiles) collected.add(f);
-		if (scriptAndCliDirs.map((d) => path.resolve(this.projectRoot, d)).filter((d) => fs.existsSync(d)).length > 0) {
+		if (scriptAndCliDirs.map((d) => path.resolve(this.projectRoot, d)).filter((d) => fsSync.existsSync(d)).length > 0) {
 			const jsFiles = this.context.collectFiles(scriptAndCliDirs, /* @__PURE__ */ new Set([".js", ".jsx"]));
 			for (const f of jsFiles) collected.add(f);
 		}
-		const rootEntries = tryOrNull(() => fs.existsSync(this.projectRoot) ? fs.readdirSync(this.projectRoot, { withFileTypes: true }) : []) ?? [];
+		const rootEntries = tryOrNull(() => fsSync.existsSync(this.projectRoot) ? fsSync.readdirSync(this.projectRoot, { withFileTypes: true }) : []) ?? [];
 		for (const entry of rootEntries) {
 			if (!entry.isFile()) continue;
 			const ext = path.extname(entry.name).toLowerCase();
@@ -236,7 +236,7 @@ var ValidateScriptExtensionsAuditor = class extends BaseAuditor {
 	async executeFixes(violations) {
 		const plans = [];
 		for (const v of violations) {
-			if (fs.existsSync(v.targetTsPath)) {
+			if (fsSync.existsSync(v.targetTsPath)) {
 				const targetRel = toPosixRelative(this.projectRoot, v.targetTsPath);
 				this.addViolation({
 					ruleId: v.ruleId,
@@ -260,7 +260,7 @@ var ValidateScriptExtensionsAuditor = class extends BaseAuditor {
 			});
 		}
 		if (plans.length === 0) return;
-		for (const plan of plans) if (fs.existsSync(plan.oldFullPath)) fs.renameSync(plan.oldFullPath, plan.newFullPath);
+		for (const plan of plans) if (fsSync.existsSync(plan.oldFullPath)) fsSync.renameSync(plan.oldFullPath, plan.newFullPath);
 		this.rewriteImportReferences(plans);
 		this.rewritePackageJsonScripts(plans);
 	}
@@ -276,8 +276,8 @@ var ValidateScriptExtensionsAuditor = class extends BaseAuditor {
 			".cjs"
 		]));
 		for (const filePath of allCodeFiles) tryOrNull(() => {
-			if (!fs.existsSync(filePath)) return;
-			let content = fs.readFileSync(filePath, "utf-8");
+			if (!fsSync.existsSync(filePath)) return;
+			let content = fsSync.readFileSync(filePath, "utf-8");
 			let modified = false;
 			for (const plan of plans) {
 				const escapedOld = plan.oldBaseName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -287,7 +287,7 @@ var ValidateScriptExtensionsAuditor = class extends BaseAuditor {
 					modified = true;
 				}
 			}
-			if (modified) fs.writeFileSync(filePath, content, "utf-8");
+			if (modified) fsSync.writeFileSync(filePath, content, "utf-8");
 		});
 	}
 	rewritePackageJsonScripts(plans) {

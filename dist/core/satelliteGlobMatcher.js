@@ -1,8 +1,8 @@
+import { enableCompileCache } from "node:module";
 import { getEffectiveIgnoreGlobs } from "./canonicalIgnoreRegistry.js";
 import { isPatternContainedInGlobs } from "./globContainment.js";
 import { stripGlobSuffix } from "./safePath.js";
 import { normalizePosixPath } from "./reportUtils.js";
-import { enableCompileCache } from "node:module";
 // src/core/satelliteGlobMatcher.ts
 /**
 * src/core/satelliteGlobMatcher.ts

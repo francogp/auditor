@@ -1,8 +1,20 @@
+/**
+ * src/suites/architecture/validate_stylelint_config.ts
+ *
+ * STYLELINT CONFIGURATION INTEGRITY VALIDATOR (Node.js 26+ Native)
+ *
+ * Validates that .stylelintrc.json:
+ *   1. Physically exists in the project root.
+ *   2. Configures the required 'stylelint-declaration-strict-value' plugin.
+ *   3. Enforces the canonical 'scale-unlimited/declaration-strict-value' rule for
+ *      z-index, font-size, and color to eliminate raw magic values in SCSS/CSS.
+ *   4. Supports auto-repair in --fix mode.
+ */
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import "stylelint-declaration-strict-value";
 import "../../core/auditConfig.js";
 import { AuditorConfigFileRequirement } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
-import "stylelint-declaration-strict-value";
 export type StylelintConfigRuleId = 'stylelint-config-missing' | 'stylelint-config-missing-plugin' | 'stylelint-config-missing-strict-value' | 'stylelint-config-missing-order' | 'stylelint-undeclared-config-entry';
 export declare const STYLELINT_CONFIG_RULES: readonly StylelintConfigRuleId[];
 export declare const REQUIRED_STYLELINT_PLUGIN = "stylelint-declaration-strict-value";

@@ -1,7 +1,7 @@
-import { tryOrNull } from "./safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
 import { spawnSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import { tryOrNull } from "./safeUtils.js";
 // src/core/versionAnalyzer.ts
 /**
 * src/core/versionAnalyzer.ts
@@ -81,8 +81,8 @@ function parseNumstatOutput(diffOutput, map) {
 	}
 }
 function countFileLines(filePath) {
-	if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) try {
-		return fs.readFileSync(filePath, "utf-8").split("\n").length;
+	if (fsSync.existsSync(filePath) && fsSync.statSync(filePath).isFile()) try {
+		return fsSync.readFileSync(filePath, "utf-8").split("\n").length;
 	} catch {
 		return 1;
 	}
@@ -181,9 +181,9 @@ function collectGitDiffMetrics(cwd = process.cwd(), baseRef = "HEAD") {
 }
 function readCurrentPackageVersion(cwd) {
 	const pkgPath = path.join(cwd, "package.json");
-	if (!fs.existsSync(pkgPath)) return "1.0.0";
+	if (!fsSync.existsSync(pkgPath)) return "1.0.0";
 	try {
-		return JSON.parse(fs.readFileSync(pkgPath, "utf-8")).version ?? "1.0.0";
+		return JSON.parse(fsSync.readFileSync(pkgPath, "utf-8")).version ?? "1.0.0";
 	} catch {
 		return "1.0.0";
 	}

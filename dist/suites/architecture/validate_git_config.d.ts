@@ -1,3 +1,12 @@
+/**
+ * src/suites/architecture/validate_git_config.ts
+ *
+ * SSoT GIT CONFIGURATION & HYGIENE AUDITOR (Node.js 26+ Native)
+ *
+ * Verifies that the local Git repository (.git/config) enforces standard repository
+ * settings: core.filemode = false, core.autocrlf = input, and core.eol = lf.
+ * In --fix mode, automatically configures these settings locally via git config.
+ */
 import { AuditorOptions, BaseAuditor } from "../../core/auditorBase.js";
 export declare const GIT_CONFIG_RULES: readonly ["git-config-filemode", "git-config-autocrlf", "git-config-eol"];
 export type GitConfigRuleId = (typeof GIT_CONFIG_RULES)[number];

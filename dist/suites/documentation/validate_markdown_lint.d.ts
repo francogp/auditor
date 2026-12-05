@@ -1,3 +1,17 @@
+/**
+ * scripts/auditors/documentation/validate_markdown_lint.ts
+ *
+ * MARKDOWN LINT AUDITOR & HYGIENE VALIDATOR (Node.js 26+ Native)
+ *
+ * Runs `markdownlint` across all project documentation and skills,
+ * parses structured JSON findings, maps them to StandardAuditResult with severity 'error',
+ * and persists reports to scratch/audits/documentation/validate_markdown_lint.json.
+ * Supports auto-fix when `fix` is passed.
+ *
+ * Usage:
+ *   node --permission --experimental-strip-types --allow-fs-read=* --allow-fs-write=* --allow-child-process scripts/auditors/documentation/validate_markdown_lint.ts
+ *   npm run lint:md
+ */
 import { AuditFinding } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
 export type MarkdownLintRuleId = 'markdownlint-issue';

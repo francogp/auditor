@@ -1,5 +1,13 @@
-import { AuditVitePlusPrecompressConfig } from "./auditConfigTypes.js";
+/**
+ * packages/auditor/src/core/vitePrecompressPlugin.ts
+ *
+ * CANONICAL VITE+ PRECOMPRESSION PLUGIN (Node.js 26+ Native)
+ * Generates companion .br (Brotli Q11) and .gz (Gzip L9) static assets in dist/
+ * with zero third-party dependencies, multi-server configuration scaffolding
+ * (Nginx, Apache .htaccess, Caddy), and concise UnifiedTheme reporting.
+ */
 import { Plugin } from "vite-plus";
+import { AuditVitePlusPrecompressConfig } from "./auditConfigTypes.js";
 export declare const COMPRESSIBLE_EXTENSIONS: readonly [".js", ".mjs", ".cjs", ".css", ".html", ".wasm", ".svg", ".json", ".ico", ".txt", ".webmanifest"];
 export type CompressibleExtension = (typeof COMPRESSIBLE_EXTENSIONS)[number];
 export declare function isCompressibleExtension(ext: string): ext is CompressibleExtension;

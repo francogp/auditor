@@ -1,3 +1,11 @@
+/**
+ * packages/auditor/src/cli/auditScanner.ts
+ *
+ * AUDITOR SCANNER & AUTO-DISCOVERY ENGINE (Node.js 26+)
+ * Scans packages/auditor/src/suites/ recursively and loads host extensions from audit.config.ts,
+ * infers families, generates canonical task definitions, and guarantees that ZERO auditors
+ * are ever left behind from the orchestrator.
+ */
 import { loadAuditConfig } from "../core/auditConfigLoader.js";
 import "../core/auditConfig.js";
 import { AuditTaskDefinition, AuditorCapabilities, AuditorPackageScriptRequirement, GitIgnoreRequirement } from "../core/auditContract.js";

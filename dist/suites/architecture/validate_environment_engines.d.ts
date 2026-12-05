@@ -1,3 +1,13 @@
+/**
+ * src/suites/architecture/validate_environment_engines.ts
+ *
+ * SSoT ENVIRONMENT ENGINES & RUNTIME AUDITOR (Node.js 26+ Native)
+ *
+ * Verifies that package.json declares engines.node and engines.npm satisfying or
+ * exceeding the @francogp/auditor engine floor, and that the active runtime matches.
+ * In --fix mode, automatically repairs package.json engines or invokes the canonical
+ * setup script (setup-windows.ps1 / setup-linux.sh) to align the environment.
+ */
 import { AuditorEngineSpecs, SemverVersion } from "../../cli/check_environment.js";
 import { AuditorOptions, BaseAuditor } from "../../core/auditorBase.js";
 import { PackageJsonDTO } from "../../core/packageJson.js";

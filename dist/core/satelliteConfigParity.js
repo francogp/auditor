@@ -96,10 +96,9 @@ function detectMissingOrDivergentObjectEntries(ssotRecord, actualConfig, allowed
 			});
 			continue;
 		}
-		const actualVal = actualConfig[key];
 		const nestedDiffs = deepCompareSatelliteConfig({
 			ssotProjection: ssotVal,
-			actualConfig: actualVal,
+			actualConfig: actualConfig[key],
 			allowedExtraKeys,
 			pathPrefix: fullPath,
 			ignoreMissingInActual

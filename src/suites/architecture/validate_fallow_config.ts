@@ -22,6 +22,7 @@ import {
   DEFAULT_SIMILAR_CODE_THRESHOLD
 } from '../../core/auditConfigDefaults.ts';
 import {
+  type AuditFallowBaselinesConfig,
   type CanonicalRuleSeverityLevel,
   type FallowTypeAwareRequirePolicy,
   CANONICAL_RULE_SEVERITY_LEVELS
@@ -136,6 +137,12 @@ export interface FallowTypeAwareConfig {
   require?: FallowTypeAwareRequirePolicy;
 }
 
+const FALLOW_BASELINE_KEYS = [
+  'deadCode',
+  'health',
+  'dupes'
+] as const satisfies readonly (keyof AuditFallowBaselinesConfig)[];
+
 export interface FallowConfigSchema {
   $schema?: string;
   minimumVersion?: string;
@@ -167,6 +174,7 @@ export interface FallowConfigSchema {
   audit?: {
     worsened?: CanonicalRuleSeverityLevel;
   };
+  baselines?: AuditFallowBaselinesConfig;
   mutation?: {
     runnerConfig?: string;
     runner?: string;
@@ -203,6 +211,53 @@ export function createDefaultFallowConfigContent(): string {
 
 const VALID_SEVERITIES: ReadonlySet<string> = new Set<string>(CANONICAL_RULE_SEVERITY_LEVELS);
 
+function validateRelativeProjectPathField(
+  fieldLabel: string,
+  value: unknown,
+  auditor: ValidateFallowConfigAuditor
+): void {
+  const isValid =
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    !path.isAbsolute(value) &&
+    isPathContained(auditor.projectRoot, value, auditor.projectRoot);
+  if (!isValid) {
+    auditor.addViolation({
+      ruleId: 'fallow-config-syntax',
+      severity: 'error',
+      file: '.fallowrc.json',
+      line: 1,
+      message: `Invalid value for ${fieldLabel} in .fallowrc.json: must be a non-empty relative file path string within the project root.`,
+      context: '.fallowrc.json'
+    });
+  }
+}
+
+function validateBaselinesSchemaField(
+  baselines: unknown,
+  auditor: ValidateFallowConfigAuditor
+): void {
+  if (baselines === undefined) return;
+  if (baselines === null || typeof baselines !== 'object' || Array.isArray(baselines)) {
+    auditor.addViolation({
+      ruleId: 'fallow-config-syntax',
+      severity: 'error',
+      file: '.fallowrc.json',
+      line: 1,
+      message: `Invalid value for baselines in .fallowrc.json: must be an object with relative file path strings.`,
+      context: '.fallowrc.json'
+    });
+    return;
+  }
+  const baselinesObj = baselines as AuditFallowBaselinesConfig;
+  for (const key of FALLOW_BASELINE_KEYS) {
+    const val = baselinesObj[key];
+    if (val !== undefined) {
+      validateRelativeProjectPathField(`baselines.${key}`, val, auditor);
+    }
+  }
+}
+
 function validateFallowSchemaFields(
   parsed: FallowConfigSchema,
   auditor: ValidateFallowConfigAuditor
@@ -234,6 +289,8 @@ function validateFallowSchemaFields(
     }
   }
 
+  validateBaselinesSchemaField(parsed.baselines, auditor);
+
   if (parsed.markupExtensions !== undefined) {
     const isStringArray =
       Array.isArray(parsed.markupExtensions) &&
@@ -251,22 +308,11 @@ function validateFallowSchemaFields(
   }
 
   if (parsed.mutation?.runnerConfig !== undefined) {
-    const runnerConfig = parsed.mutation.runnerConfig;
-    const isValidString =
-      typeof runnerConfig === 'string' &&
-      runnerConfig.trim().length > 0 &&
-      !path.isAbsolute(runnerConfig) &&
-      isPathContained(auditor.projectRoot, runnerConfig, auditor.projectRoot);
-    if (!isValidString) {
-      auditor.addViolation({
-        ruleId: 'fallow-config-syntax',
-        severity: 'error',
-        file: '.fallowrc.json',
-        line: 1,
-        message: `Invalid value for mutation.runnerConfig in .fallowrc.json: must be a non-empty relative file path string within the project root.`,
-        context: '.fallowrc.json'
-      });
-    }
+    validateRelativeProjectPathField(
+      'mutation.runnerConfig',
+      parsed.mutation.runnerConfig,
+      auditor
+    );
   }
 }
 
@@ -956,6 +1002,18 @@ function projectMutationConfig(
   return mutationCfg;
 }
 
+function projectBaselinesConfig(
+  baselines?: AuditFallowBaselinesConfig
+): AuditFallowBaselinesConfig | undefined {
+  if (!baselines) return undefined;
+  const projectedBaselines: { -readonly [K in keyof AuditFallowBaselinesConfig]?: string } = {};
+  for (const key of FALLOW_BASELINE_KEYS) {
+    const val = baselines[key];
+    if (val) projectedBaselines[key] = val;
+  }
+  return Object.keys(projectedBaselines).length > 0 ? projectedBaselines : undefined;
+}
+
 export function projectFallowConfigFromAuditConfig(
   auditConfig: ReturnType<typeof getAuditConfig>
 ): Partial<FallowConfigSchema> {
@@ -983,6 +1041,11 @@ export function projectFallowConfigFromAuditConfig(
   const mutationCfg = projectMutationConfig(fallow?.mutation);
   if (mutationCfg) {
     projected.mutation = mutationCfg;
+  }
+
+  const baselinesCfg = projectBaselinesConfig(fallow?.baselines);
+  if (baselinesCfg) {
+    projected.baselines = baselinesCfg;
   }
 
   return projected;
@@ -1037,6 +1100,7 @@ function applyFallowConfigFixes(
   if (projected.minimumVersion) patch['minimumVersion'] = projected.minimumVersion;
   if (projected.entry) patch['entry'] = projected.entry;
   if (projected.mutation) patch['mutation'] = projected.mutation;
+  if (projected.baselines) patch['baselines'] = projected.baselines;
   let pruned = false;
   if (
     projected.ignoreExports &&
@@ -1069,6 +1133,10 @@ function applyFallowConfigFixes(
   }
   if (!projected.mutation && 'mutation' in config) {
     delete (config as Record<string, unknown>)['mutation'];
+    pruned = true;
+  }
+  if (!projected.baselines && 'baselines' in config) {
+    delete config.baselines;
     pruned = true;
   }
   if ('architecture' in config) {
@@ -1221,45 +1289,27 @@ function validateUndeclaredIgnoreDependencies(
   }
 }
 
-function validateUndeclaredArchitecture(
-  config: FallowConfigSchema,
-  projected: Partial<FallowConfigSchema>,
-  auditor: ValidateFallowConfigAuditor
-): void {
-  if (!config.architecture) return;
+const FALLOW_UNDECLARED_SECTION_KEYS = ['architecture', 'baselines', 'mutation'] as const;
+type FallowUndeclaredSectionKey = (typeof FALLOW_UNDECLARED_SECTION_KEYS)[number];
+type FallowSectionValue = FallowConfigSchema[FallowUndeclaredSectionKey];
 
-  const archDiffs = deepCompareSatelliteConfig({
-    ssotProjection: projected.architecture ?? {},
-    actualConfig: config.architecture,
-    pathPrefix: 'architecture'
-  });
-  for (const diff of archDiffs) {
-    auditor.addViolation({
-      ruleId: 'fallow-undeclared-config-entry',
-      severity: 'error',
-      file: '.fallowrc.json',
-      line: 1,
-      message: diff.message,
-      context: diff.path,
-      fixable: true
-    });
-  }
+interface ValidateUndeclaredSectionParams {
+  readonly pathPrefix: FallowUndeclaredSectionKey;
+  readonly actualConfig: FallowSectionValue;
+  readonly ssotProjection: FallowSectionValue;
+  readonly auditor: ValidateFallowConfigAuditor;
 }
 
-function validateUndeclaredMutation(
-  config: FallowConfigSchema,
-  projected: Partial<FallowConfigSchema>,
-  auditor: ValidateFallowConfigAuditor
-): void {
-  if (!config.mutation) return;
+function validateUndeclaredConfigSection(params: ValidateUndeclaredSectionParams): void {
+  if (!params.actualConfig) return;
 
-  const mutDiffs = deepCompareSatelliteConfig({
-    ssotProjection: projected.mutation ?? {},
-    actualConfig: config.mutation,
-    pathPrefix: 'mutation'
+  const diffs = deepCompareSatelliteConfig({
+    ssotProjection: params.ssotProjection ?? {},
+    actualConfig: params.actualConfig,
+    pathPrefix: params.pathPrefix
   });
-  for (const diff of mutDiffs) {
-    auditor.addViolation({
+  for (const diff of diffs) {
+    params.auditor.addViolation({
       ruleId: 'fallow-undeclared-config-entry',
       severity: 'error',
       file: '.fallowrc.json',
@@ -1366,8 +1416,14 @@ export function validateUndeclaredFallowEntries(
     validateUndeclaredTypeAware(config, auditor);
     validateUndeclaredDuplicates(config, projected, auditor);
     validateUndeclaredHealth(config, projected, auditConfig, auditor);
-    validateUndeclaredArchitecture(config, projected, auditor);
-    validateUndeclaredMutation(config, projected, auditor);
+    for (const section of FALLOW_UNDECLARED_SECTION_KEYS) {
+      validateUndeclaredConfigSection({
+        pathPrefix: section,
+        actualConfig: config[section],
+        ssotProjection: projected[section],
+        auditor
+      });
+    }
     validateUndeclaredMinimumVersion(config, projected, auditor);
     validateUndeclaredEntry(config, projected, auditor);
     validateUndeclaredIgnoreExports(config, projected, auditor);

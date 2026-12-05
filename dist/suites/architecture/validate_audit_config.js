@@ -1,9 +1,14 @@
-import { AUDITOR_DIR, AUDIT_CONFIG_FILE, LEGACY_ROOT_CONFIG_FILES, isSupabaseExclusivePersistenceKey } from "../../core/auditConfigTypes.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import ts from "typescript";
 import { collectAllGitIgnoreRequirements, discoverAuditors } from "../../cli/auditScanner.js";
+import { normalizePosixPath } from "../../core/reportUtils.js";
 import { migrateLegacyAuditConfig } from "../../cli/migrateAuditConfig.js";
+import { AUDITOR_DIR, AUDIT_CONFIG_FILE, LEGACY_ROOT_CONFIG_FILES, isSupabaseExclusivePersistenceKey } from "../../core/auditConfigTypes.js";
 import { dtoValueToTsExpression, formatTsNodeTwoSpaceIndent } from "../../core/astContext.js";
 import "../../core/auditConfig.js";
-import { normalizePosixPath } from "../../core/reportUtils.js";
 import { DEFAULT_AUDIT_CONFIG, isConfigurableSectionEntry } from "../../core/auditConfigDefaults.js";
 import { detectUnacknowledgedDegradations } from "../../core/auditConfigDegradations.js";
 import { loadAuditConfig, resetAuditConfig } from "../../core/auditConfigLoader.js";
@@ -19,11 +24,6 @@ import { AUDITOR_VERSION } from "../../core/version.js";
 import { validateSupabaseDockerConfig } from "../../supabase/supabaseConfigTypes.js";
 import { appendMissingSectionsToConfigFile, deduplicateArrayElementsInFileAst, injectMissingEnabledAst, migrateLegacyEslintSectionAst, migrateLegacyTypeCheckSectionAst, removeAuditConfigPropertyAst, syncAuditorVersionInTsFile } from "../../core/auditConfigAst.js";
 import { validateAuditConfigAst } from "../../core/auditConfigAstValidator.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import { pathToFileURL } from "node:url";
-import ts from "typescript";
 // src/suites/architecture/validate_audit_config.ts
 /**
 * packages/auditor/src/suites/architecture/validate_audit_config.ts
@@ -108,7 +108,7 @@ function buildUnifiedExpectedConfigTree(tasks) {
 function filterPathsArrayOnDisk(container, key, projectRoot) {
 	const val = container[key];
 	if (!Array.isArray(val)) return;
-	container[key] = val.filter((item) => typeof item === "string" && fs.existsSync(path.resolve(projectRoot, item)));
+	container[key] = val.filter((item) => typeof item === "string" && fsSync.existsSync(path.resolve(projectRoot, item)));
 }
 function pruneEmptyFilteredPaths(container, key, projectRoot) {
 	filterPathsArrayOnDisk(container, key, projectRoot);
@@ -125,24 +125,24 @@ function applyFilesystemConstraintsToExpectedTree(unified, rawConfig, projectRoo
 		filterPathsArrayOnDisk(pathsTree, "toolingFiles", projectRoot);
 		const rawMigrationsDir = typeof pathsTree.migrationsDir === "string" ? pathsTree.migrationsDir : "";
 		const expectedMigrations = engine === "sqlite" ? "database/migrations" : rawMigrationsDir;
-		if (engine === "none" || !expectedMigrations || !fs.existsSync(path.resolve(projectRoot, expectedMigrations))) delete pathsTree.migrationsDir;
+		if (engine === "none" || !expectedMigrations || !fsSync.existsSync(path.resolve(projectRoot, expectedMigrations))) delete pathsTree.migrationsDir;
 		else pathsTree.migrationsDir = expectedMigrations;
 	}
 	const persistenceTree = unified.persistence;
 	if (persistenceTree) {
 		const supabaseDir = typeof persistenceTree.supabaseDir === "string" ? persistenceTree.supabaseDir : "supabase";
-		if (!fs.existsSync(path.resolve(projectRoot, supabaseDir))) delete persistenceTree.supabaseDir;
+		if (!fsSync.existsSync(path.resolve(projectRoot, supabaseDir))) delete persistenceTree.supabaseDir;
 		for (const dbPathKey of ["allowedDatabaseDirs", "allowedDatabaseFiles"]) pruneEmptyFilteredPaths(persistenceTree, dbPathKey, projectRoot);
 	}
 }
 function syncAuditorVersionInConfigFile(configFilePath, version) {
-	if (!fs.existsSync(configFilePath)) return false;
+	if (!fsSync.existsSync(configFilePath)) return false;
 	if (configFilePath.endsWith(".json")) try {
-		const content = fs.readFileSync(configFilePath, "utf8");
+		const content = fsSync.readFileSync(configFilePath, "utf8");
 		const json = JSON.parse(content);
 		if (json.auditorVersion === version) return false;
 		json.auditorVersion = version;
-		fs.writeFileSync(configFilePath, JSON.stringify(json, null, 2) + "\n", "utf8");
+		fsSync.writeFileSync(configFilePath, JSON.stringify(json, null, 2) + "\n", "utf8");
 		return true;
 	} catch {
 		return false;
@@ -299,10 +299,10 @@ const AUDIT_CONFIG_REQUIREMENT = {
 	description: "Auditor configuration in .auditor/",
 	ruleId: "audit-config-missing-file",
 	generateDefaultContent: async (ctx) => {
-		if (LEGACY_ROOT_CONFIG_FILES.find((f) => fs.existsSync(path.resolve(ctx.projectRoot, f)))) {
+		if (LEGACY_ROOT_CONFIG_FILES.find((f) => fsSync.existsSync(path.resolve(ctx.projectRoot, f)))) {
 			migrateLegacyAuditConfig(ctx.projectRoot);
 			const migratedPath = path.resolve(ctx.projectRoot, AUDIT_CONFIG_FILE);
-			if (fs.existsSync(migratedPath)) return fs.readFileSync(migratedPath, "utf-8");
+			if (fsSync.existsSync(migratedPath)) return fsSync.readFileSync(migratedPath, "utf-8");
 		}
 		return createDefaultAuditConfigContent(tryOrNull(() => getPackageJson(ctx.projectRoot))?.name ?? ctx.packageName ?? "Project", await import("../../cli/auditScanner.js").then((m) => m.discoverAuditors({
 			projectRoot: ctx.projectRoot,
@@ -311,12 +311,12 @@ const AUDIT_CONFIG_REQUIREMENT = {
 		})).catch(() => []), ctx.projectRoot);
 	},
 	customMissingMessage: (ctx, file) => {
-		const legacy = LEGACY_ROOT_CONFIG_FILES.find((f) => fs.existsSync(path.resolve(ctx.projectRoot, f)));
+		const legacy = LEGACY_ROOT_CONFIG_FILES.find((f) => fsSync.existsSync(path.resolve(ctx.projectRoot, f)));
 		if (legacy) return `Configuration error: root-level ${legacy} is no longer supported. Run "auditor fix" to move it to ${file}.`;
 		return `Configuration error: ${file} does not exist. Run "auditor fix" to initialize default configuration.`;
 	},
 	customMissingFile: (ctx, defaultFile) => {
-		return LEGACY_ROOT_CONFIG_FILES.find((f) => fs.existsSync(path.resolve(ctx.projectRoot, f))) ?? defaultFile;
+		return LEGACY_ROOT_CONFIG_FILES.find((f) => fsSync.existsSync(path.resolve(ctx.projectRoot, f))) ?? defaultFile;
 	}
 };
 var ValidateAuditConfigAuditor = class extends BaseAuditor {
@@ -405,11 +405,11 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 		});
 		if (!ensured) return;
 		this.recordScanned(AUDIT_CONFIG_FILE);
-		if (fs.existsSync(path.resolve(this.projectRoot, ".gitignore"))) this.recordScanned(".gitignore");
+		if (fsSync.existsSync(path.resolve(this.projectRoot, ".gitignore"))) this.recordScanned(".gitignore");
 		this.cachedAstViolations = null;
 		if (this.isFixActive()) {
 			const configFilePath = path.resolve(this.projectRoot, AUDIT_CONFIG_FILE);
-			if (fs.existsSync(configFilePath)) appendMissingSectionsToConfigFile(configFilePath, {});
+			if (fsSync.existsSync(configFilePath)) appendMissingSectionsToConfigFile(configFilePath, {});
 		}
 		this.runSubAuditorSync("audit-config-duplicate-key", () => {
 			this.verifyAstDuplicateKeys();
@@ -427,7 +427,7 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 			return;
 		}
 		const baselineFile = config.ratchet?.baselineFile ?? path.posix.join(".auditor", "audit-baseline.json");
-		if (fs.existsSync(path.resolve(this.projectRoot, baselineFile))) this.recordScanned(baselineFile);
+		if (fsSync.existsSync(path.resolve(this.projectRoot, baselineFile))) this.recordScanned(baselineFile);
 		const tasks = this.providedTasks ?? await discoverAuditors({
 			projectRoot: this.projectRoot,
 			withBuild: true,
@@ -478,12 +478,12 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 	getAstViolations() {
 		if (this.cachedAstViolations !== null) return this.cachedAstViolations;
 		const configPath = path.resolve(this.projectRoot, AUDIT_CONFIG_FILE);
-		if (!fs.existsSync(configPath)) {
+		if (!fsSync.existsSync(configPath)) {
 			this.cachedAstViolations = [];
 			return [];
 		}
 		try {
-			const sourceText = fs.readFileSync(configPath, "utf-8");
+			const sourceText = fsSync.readFileSync(configPath, "utf-8");
 			this.cachedAstViolations = validateAuditConfigAst(sourceText, AUDIT_CONFIG_FILE);
 			return this.cachedAstViolations;
 		} catch {
@@ -646,7 +646,7 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 	}
 	applyMissingSectionsFix(missingByRootKey) {
 		const configFilePath = path.resolve(this.projectRoot, AUDIT_CONFIG_FILE);
-		if (!fs.existsSync(configFilePath)) return;
+		if (!fsSync.existsSync(configFilePath)) return;
 		const sectionsToInsert = {};
 		for (const [rootKey, entry] of missingByRootKey.entries()) sectionsToInsert[rootKey] = Object.keys(entry.missingTree).length > 0 ? entry.missingTree : Object.keys(entry.defaultConfig).length > 0 ? entry.defaultConfig : { enabled: true };
 		appendMissingSectionsToConfigFile(configFilePath, sectionsToInsert);
@@ -690,7 +690,7 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 		if (rootKey && typeof sectionConfig === "object" && sectionConfig !== null) {
 			setDeepProperty(sectionConfig, propPath, Array.from(/* @__PURE__ */ new Set([...configuredList, ...missing])));
 			const configFilePath = path.resolve(this.projectRoot, AUDIT_CONFIG_FILE);
-			if (fs.existsSync(configFilePath)) appendMissingSectionsToConfigFile(configFilePath, { [rootKey]: sectionConfig });
+			if (fsSync.existsSync(configFilePath)) appendMissingSectionsToConfigFile(configFilePath, { [rootKey]: sectionConfig });
 		}
 	}
 	async verifyTaskMinimumProperty(task, propPath, minList, sectionConfig, rawConfig, rootKey, rationale, repair) {
@@ -761,7 +761,7 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 				...requirements.map((e) => e.pattern),
 				""
 			];
-			fs.writeFileSync(gitignorePath, contentLines.join("\n"), "utf8");
+			fsSync.writeFileSync(gitignorePath, contentLines.join("\n"), "utf8");
 			return;
 		}
 		this.addViolation({
@@ -779,7 +779,7 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 	async verifyGitIgnore(config) {
 		const gitignorePath = path.resolve(this.projectRoot, ".gitignore");
 		const applicable = (await collectAllGitIgnoreRequirements(this.projectRoot, config)).filter((req) => req.isApplicable ? req.isApplicable(config) : true).map((req) => resolveGitIgnoreRequirement(req, config));
-		if (!fs.existsSync(gitignorePath)) {
+		if (!fsSync.existsSync(gitignorePath)) {
 			this.handleMissingGitIgnoreFile(gitignorePath, applicable);
 			return;
 		}
@@ -814,7 +814,7 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 		const normalized = relPath.trim();
 		if (!normalized) return true;
 		const resolved = path.resolve(this.projectRoot, normalized);
-		if (!fs.existsSync(resolved)) {
+		if (!fsSync.existsSync(resolved)) {
 			this.addViolation({
 				ruleId,
 				severity: "error",
@@ -902,8 +902,8 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 		}
 	}
 	resolveExtensionFiles(resolved) {
-		const stat = fs.statSync(resolved);
-		if (stat.isDirectory()) return fs.readdirSync(resolved).filter((f) => (f.endsWith(".ts") || f.endsWith(".js")) && !f.endsWith(".d.ts")).map((f) => path.join(resolved, f));
+		const stat = fsSync.statSync(resolved);
+		if (stat.isDirectory()) return fsSync.readdirSync(resolved).filter((f) => (f.endsWith(".ts") || f.endsWith(".js")) && !f.endsWith(".d.ts")).map((f) => path.join(resolved, f));
 		if (stat.isFile() && (resolved.endsWith(".ts") || resolved.endsWith(".js"))) return [resolved];
 		return [];
 	}
@@ -991,7 +991,7 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 		return false;
 	}
 	checkExtensionStaticContract(targetFile, relTarget, normalized) {
-		const fileContent = tryOrNull(() => fs.readFileSync(targetFile, "utf-8"));
+		const fileContent = tryOrNull(() => fsSync.readFileSync(targetFile, "utf-8"));
 		if (!fileContent) return true;
 		const sourceFile = new AuditedDocument(targetFile, fileContent).getAst();
 		if (!sourceFile) return true;

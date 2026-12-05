@@ -1,14 +1,14 @@
 import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import { execFileSync } from "node:child_process";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES } from "../../cli/cliUtils.js";
 import "../../core/auditConfig.js";
 import { isAuditableCodebaseFile, isDeclaredByCoverage, readCoverageLedgers, resolveActiveCoverageRunId } from "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases, isPathIgnored } from "../../core/auditorBase.js";
 import { getMatchingExemptionPolicies } from "../../core/exemptionPolicies.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import { execFileSync } from "node:child_process";
 // src/suites/architecture/validate_audit_coverage.ts
 /**
 * src/suites/architecture/validate_audit_coverage.ts
@@ -178,7 +178,7 @@ function listGitFiles(projectRoot, args) {
 		cwd: projectRoot,
 		encoding: "utf8",
 		maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES
-	}).split("\0").filter((f) => f.length > 0 && fs.existsSync(path.join(projectRoot, f)));
+	}).split("\0").filter((f) => f.length > 0 && fsSync.existsSync(path.join(projectRoot, f)));
 }
 /** Tracked files (git index) that still exist on disk, as POSIX relative paths. */
 function listTrackedFiles(projectRoot) {
@@ -253,7 +253,7 @@ var AuditCoverageAuditor = class extends BaseAuditor {
 			return;
 		}
 		const configPath = path.join(this.projectRoot, AUDIT_CONFIG_FILE);
-		if (fs.existsSync(configPath)) this.recordScanned(configPath);
+		if (fsSync.existsSync(configPath)) this.recordScanned(configPath);
 		const expectedSuites = (process.env["AUDIT_COVERAGE_EXPECTED_SUITES"] ?? "").split(",").map((s) => s.trim()).filter((s) => s.length > 0 && s !== "validate_audit_coverage");
 		const trackedFiles = listTrackedFiles(this.projectRoot);
 		const presentFiles = listPresentNonIgnoredFiles(this.projectRoot);

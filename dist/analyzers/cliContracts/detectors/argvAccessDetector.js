@@ -1,5 +1,5 @@
-import { PROCESS_MODULE_SPECIFIERS, getStaticStringValue, isProcessObjectExpression, unwrapCliExpression } from "../cliContractHeuristics.js";
 import ts from "typescript";
+import { PROCESS_MODULE_SPECIFIERS, getStaticStringValue, isProcessObjectExpression, unwrapCliExpression } from "../cliContractHeuristics.js";
 // src/analyzers/cliContracts/detectors/argvAccessDetector.ts
 /**
 * src/analyzers/cliContracts/detectors/argvAccessDetector.ts

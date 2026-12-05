@@ -1,3 +1,10 @@
+/**
+ * src/cli/guideRenderer.ts
+ *
+ * ON-DEMAND EXTENSIVE AUDIT REMEDIATION & DIAGNOSTIC GUIDE RENDERER (Node.js 26+ Native)
+ * Provides detailed, unbounded troubleshooting manuals for individual rules, suites, or families.
+ * Formatted with Unicode Box-Drawing (≤ 80 cols) and Markdown support.
+ */
 import { AuditTaskDefinition } from "../core/auditContract.js";
 export interface GuideQueryMatch {
   readonly ruleId: string;

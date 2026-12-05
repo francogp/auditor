@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import "../../core/auditConfig.js";
 import { isConfigRuleDisabled } from "../../core/auditConfigLayout.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
@@ -5,9 +8,6 @@ import { BaseAuditor, collectRepositoryFiles, createRuleCapabilities, createUnif
 import { getPackageJson } from "../../core/packageJson.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { tryOrNull } from "../../core/safeUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_html_validate_config.ts
 /**
 * src/suites/architecture/validate_html_validate_config.ts
@@ -99,7 +99,7 @@ function isVueProjectContext(projectRoot) {
 	];
 	for (const r of uiRoots) {
 		const fullDir = path.resolve(projectRoot, r);
-		if (fs.existsSync(fullDir)) {
+		if (fsSync.existsSync(fullDir)) {
 			const vueFiles = tryOrNull(() => collectRepositoryFiles(fullDir, projectRoot, [], /* @__PURE__ */ new Set([".vue"])));
 			if (vueFiles && vueFiles.length > 0) return true;
 		}
@@ -179,7 +179,7 @@ var ValidateHtmlValidateConfigAuditor = class extends BaseAuditor {
 		this.recordScanned(relPath);
 		let rawContent;
 		try {
-			rawContent = fs.readFileSync(resolvedFile, "utf-8");
+			rawContent = fsSync.readFileSync(resolvedFile, "utf-8");
 		} catch {
 			this.markRuleNotApplicable("html-validate-config-syntax", "Could not read configuration file");
 			this.markRuleNotApplicable("html-validate-config-missing-strict-rule", "Could not read configuration file");
@@ -354,7 +354,7 @@ var ValidateHtmlValidateConfigAuditor = class extends BaseAuditor {
 				context: plugin
 			});
 		});
-		if (modified && this.isFixActive()) fs.writeFileSync(resolvedFile, JSON.stringify(parsedConfig, null, 2) + "\n", "utf-8");
+		if (modified && this.isFixActive()) fsSync.writeFileSync(resolvedFile, JSON.stringify(parsedConfig, null, 2) + "\n", "utf-8");
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateHtmlValidateConfigAuditor());

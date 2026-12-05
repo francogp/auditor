@@ -1,3 +1,11 @@
+/**
+ * src/core/refactor/motionRefactorEngine.ts
+ *
+ * GSAP & UI ANIMATION GOVERNANCE REFACTORING ENGINE (Node.js 26+ Native)
+ * Provides deterministic discovery, TypeScript Compiler AST inspection,
+ * and automated plan-based remediation for UI timers and GSAP tween rules.
+ * Strictly zero regex for syntax inspection. Zero scanning of stylesheet files (.scss, .css).
+ */
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
 import { BaseRefactorEngine, RefactorEngineOptions } from "./baseRefactorEngine.js";
 import { MotionFindingItem, MotionRefactorPlan } from "./refactorContracts.js";

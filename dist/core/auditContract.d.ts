@@ -1,3 +1,10 @@
+/**
+ * packages/auditor/src/core/auditContract.ts
+ *
+ * STANDARD AUDIT CONTRACT (Node.js 26+)
+ * Defines the immutable data structures, family types, and standard outputs
+ * required for all sub-auditors and the general audit orchestrator.
+ */
 import { AuditEngineConfig, CustomAuditFamilyConfig } from "./auditConfigTypes.js";
 import { SharedAstContext } from "./astContext.js";
 import "./auditConfig.js";

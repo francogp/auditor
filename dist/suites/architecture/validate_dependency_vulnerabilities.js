@@ -1,12 +1,12 @@
+import crypto from "node:crypto";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import "../../core/auditConfig.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { runNpmCommandSync } from "../../core/npmCommandUtils.js";
 import { safeJsonParse, safeReadFileSync, tryCatchSync } from "../../core/safeUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import crypto from "node:crypto";
 // src/suites/architecture/validate_dependency_vulnerabilities.ts
 /**
 * src/suites/architecture/validate_dependency_vulnerabilities.ts
@@ -22,7 +22,7 @@ import crypto from "node:crypto";
 */
 enableCompileCache();
 const NPM_AUDIT_TIMEOUT_MS = 3e4;
-const NPM_AUDIT_MAX_BUFFER_BYTES = 10485760;
+const NPM_AUDIT_MAX_BUFFER_BYTES = 0xa00000;
 const DEPENDENCY_VULNERABILITIES_RULES = [
 	"dependency-cve-critical",
 	"dependency-cve-high",
@@ -170,9 +170,9 @@ var ValidateDependencyVulnerabilitiesAuditor = class extends BaseAuditor {
 	async runAudit() {
 		if (this.isSuiteGatingDisabled("Dependency vulnerability audit disabled")) return;
 		const pkgJsonRelative = "package.json";
-		if (fs.existsSync(path.resolve(this.projectRoot, pkgJsonRelative))) this.recordScanned(pkgJsonRelative);
+		if (fsSync.existsSync(path.resolve(this.projectRoot, pkgJsonRelative))) this.recordScanned(pkgJsonRelative);
 		const lockfileRelative = "package-lock.json";
-		if (fs.existsSync(path.resolve(this.projectRoot, lockfileRelative))) this.recordScanned(lockfileRelative);
+		if (fsSync.existsSync(path.resolve(this.projectRoot, lockfileRelative))) this.recordScanned(lockfileRelative);
 		const config = getAuditConfig(this.projectRoot);
 		const omitDev = !config.dependencyVulnerabilities?.includeDev;
 		const failOn = config.dependencyVulnerabilities?.failOn ?? "critical";
@@ -182,11 +182,11 @@ var ValidateDependencyVulnerabilitiesAuditor = class extends BaseAuditor {
 		const cacheFile = path.join(cacheDir, "npm_audit_cache.json");
 		const lockfilePath = path.resolve(this.projectRoot, lockfileRelative);
 		let lockfileHash = "";
-		if (fs.existsSync(lockfilePath)) {
+		if (fsSync.existsSync(lockfilePath)) {
 			const rawLock = safeReadFileSync(lockfilePath);
 			if (rawLock) lockfileHash = crypto.createHash("sha256").update(rawLock).digest("hex");
 		}
-		if (tier !== "full" && lockfileHash && fs.existsSync(cacheFile)) {
+		if (tier !== "full" && lockfileHash && fsSync.existsSync(cacheFile)) {
 			const rawCache = safeReadFileSync(cacheFile);
 			if (rawCache) {
 				const cached = safeJsonParse(rawCache);
@@ -213,8 +213,8 @@ var ValidateDependencyVulnerabilitiesAuditor = class extends BaseAuditor {
 		}
 		const findings = parseNpmAuditReport(report, allowList, failOn);
 		if (lockfileHash) tryCatchSync(() => {
-			fs.mkdirSync(cacheDir, { recursive: true });
-			fs.writeFileSync(cacheFile, JSON.stringify({
+			fsSync.mkdirSync(cacheDir, { recursive: true });
+			fsSync.writeFileSync(cacheFile, JSON.stringify({
 				hash: lockfileHash,
 				findings
 			}, null, 2), "utf-8");

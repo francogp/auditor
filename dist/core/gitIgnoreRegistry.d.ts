@@ -1,3 +1,10 @@
+/**
+ * packages/auditor/src/core/gitIgnoreRegistry.ts
+ *
+ * CENTRALIZED GITIGNORE REQUIREMENTS REGISTRY (Node.js 26+ Native)
+ * Allows the core framework, built-in sub-auditors, and user-extended modules
+ * to dynamically register required .gitignore patterns without hardcoded lists.
+ */
 import { AuditEngineConfig } from "./auditConfigTypes.js";
 import { GitIgnoreRequirement } from "./auditContract.js";
 import { BaseEntityRegistry, IBaseEntityRegistry } from "./baseRegistry.js";

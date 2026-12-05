@@ -1,7 +1,7 @@
+import fsSync from "node:fs";
+import path from "node:path";
 import { safeJsonParse, safeReadFileSync } from "./safeUtils.js";
 import { GOVERNED_SATELLITE_FILES } from "./satelliteConfigParity.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/core/gitSafetyHook.ts
 /**
 * src/core/gitSafetyHook.ts
@@ -396,12 +396,12 @@ function inspectGitSafetyHook(projectRoot, primaryAgentDir = ".agents") {
 	const scriptPath = path.join(projectRoot, primaryAgentDir, "scripts", "prevent_destructive_git.js");
 	const hooksJsonPath = path.join(projectRoot, primaryAgentDir, "hooks.json");
 	let isScriptValid = false;
-	if (fs.existsSync(scriptPath)) {
+	if (fsSync.existsSync(scriptPath)) {
 		const scriptContent = safeReadFileSync(scriptPath);
 		if (scriptContent && scriptContent.includes("[GIT SAFETY GATE]") && scriptContent.includes("destructivePatterns") && scriptContent.includes("INSTRUCTION FOR AI AGENT") && scriptContent.includes("SATELLITE CONFIG SOVEREIGNTY GATE")) isScriptValid = true;
 	}
 	let isHookRegistered = false;
-	if (fs.existsSync(hooksJsonPath)) {
+	if (fsSync.existsSync(hooksJsonPath)) {
 		const raw = safeReadFileSync(hooksJsonPath);
 		const parsed = raw ? safeJsonParse(raw) : null;
 		if (parsed) isHookRegistered = hasPreToolUseHook(parsed["git-safety-gate"]);
@@ -421,15 +421,15 @@ function syncGitSafetyHook(projectRoot, primaryAgentDir = ".agents") {
 	const scriptsDir = path.join(agentsDir, "scripts");
 	const scriptPath = path.join(scriptsDir, "prevent_destructive_git.js");
 	const hooksJsonPath = path.join(agentsDir, "hooks.json");
-	if (!fs.existsSync(scriptsDir)) fs.mkdirSync(scriptsDir, { recursive: true });
+	if (!fsSync.existsSync(scriptsDir)) fsSync.mkdirSync(scriptsDir, { recursive: true });
 	let scriptWritten = false;
-	if ((fs.existsSync(scriptPath) ? safeReadFileSync(scriptPath) : null) !== CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT) {
-		fs.writeFileSync(scriptPath, CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT, "utf8");
+	if ((fsSync.existsSync(scriptPath) ? safeReadFileSync(scriptPath) : null) !== CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT) {
+		fsSync.writeFileSync(scriptPath, CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT, "utf8");
 		scriptWritten = true;
 	}
 	let hookMerged = false;
 	let hooksConfig = {};
-	if (fs.existsSync(hooksJsonPath)) {
+	if (fsSync.existsSync(hooksJsonPath)) {
 		const raw = safeReadFileSync(hooksJsonPath);
 		hooksConfig = (raw ? safeJsonParse(raw) : null) ?? {};
 	}
@@ -443,7 +443,7 @@ function syncGitSafetyHook(projectRoot, primaryAgentDir = ".agents") {
 	const currentGate = hooksConfig["git-safety-gate"];
 	if (JSON.stringify(currentGate) !== JSON.stringify(canonicalGateEntry)) {
 		hooksConfig["git-safety-gate"] = canonicalGateEntry;
-		fs.writeFileSync(hooksJsonPath, JSON.stringify(hooksConfig, null, 2) + "\n", "utf8");
+		fsSync.writeFileSync(hooksJsonPath, JSON.stringify(hooksConfig, null, 2) + "\n", "utf8");
 		hookMerged = true;
 	}
 	return {

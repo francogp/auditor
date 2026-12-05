@@ -1,3 +1,14 @@
+/**
+ * src/suites/architecture/validate_package_scripts.ts
+ *
+ * PACKAGE SCRIPTS & BUILD CHAINING INTEGRITY AUDITOR (Node.js 26+)
+ *
+ * Validates package.json scripts hygiene, build pipeline chaining (pre-audit + post-audit),
+ * warning ratchet references and baselines, and canonical script naming.
+ *
+ * Usage:
+ *   node --permission --experimental-strip-types --allow-fs-read=* --allow-fs-write=* src/suites/architecture/validate_package_scripts.ts
+ */
 import { AuditEngineConfig } from "../../core/auditConfigTypes.js";
 import "../../core/auditConfig.js";
 import { RuleFixContext } from "../../core/auditContract.js";

@@ -1,3 +1,12 @@
+/**
+ * packages/auditor/src/suites/documentation/validate_documentation_language.ts
+ *
+ * DOCUMENTATION LANGUAGE AUDITOR (Node.js 26+ Native)
+ * Verifies that markdown documentation, skill manuals, references, examples,
+ * and DOX indexes conform strictly to the configured language (default: 'en').
+ * Also validates that the root AGENTS.md contains the canonical language governance mandate,
+ * supporting automated injection and in-place modernization in fix mode.
+ */
 import { DocumentationLanguage } from "../../core/auditConfigTypes.js";
 import { RuleFixContext } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";

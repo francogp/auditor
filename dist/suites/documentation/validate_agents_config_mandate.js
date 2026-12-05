@@ -1,9 +1,9 @@
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import path from "node:path";
 import { extractContractSections, findLocalContractsHeaderLine, injectOrUpdateMandateInAgentsMd, matchesMandateLanguage } from "../../analyzers/agentsMandateAnalyzer.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/documentation/validate_agents_config_mandate.ts
 /**
 * src/suites/documentation/validate_agents_config_mandate.ts
@@ -278,12 +278,12 @@ function fixSingleAgentsMandate(context) {
 	const config = getAuditConfig(context.projectRoot);
 	const targetLanguage = config.documentation?.language ?? "en";
 	const chatLanguage = config.documentation?.chatLanguage ?? "es";
-	if (!fs.existsSync(agentsMdPath)) {
+	if (!fsSync.existsSync(agentsMdPath)) {
 		const defaultContent = createDefaultAgentsMdContent(targetLanguage, chatLanguage);
-		fs.writeFileSync(agentsMdPath, defaultContent, "utf8");
+		fsSync.writeFileSync(agentsMdPath, defaultContent, "utf8");
 		return true;
 	}
-	const currentContent = fs.readFileSync(agentsMdPath, "utf8");
+	const currentContent = fsSync.readFileSync(agentsMdPath, "utf8");
 	injectOrUpdateMandateInAgentsMd({
 		agentsMdPath,
 		content: currentContent,
@@ -368,10 +368,10 @@ var AgentsConfigMandateAuditor = class extends BaseAuditor {
 		const config = getAuditConfig(this.rootDir);
 		const targetLanguage = this.languageOption ?? config.documentation?.language ?? "en";
 		const chatLanguage = this.chatLanguageOption ?? config.documentation?.chatLanguage ?? "es";
-		if (!fs.existsSync(agentsMdPath)) {
+		if (!fsSync.existsSync(agentsMdPath)) {
 			if (this.isFixActive()) {
 				const defaultContent = createDefaultAgentsMdContent(targetLanguage, chatLanguage);
-				fs.writeFileSync(agentsMdPath, defaultContent, "utf8");
+				fsSync.writeFileSync(agentsMdPath, defaultContent, "utf8");
 				return;
 			}
 			for (const rule of AGENTS_CONFIG_MANDATE_RULES) this.runSubAuditorSync(rule, () => {
@@ -387,7 +387,7 @@ var AgentsConfigMandateAuditor = class extends BaseAuditor {
 		}
 		let content;
 		try {
-			content = fs.readFileSync(agentsMdPath, "utf8");
+			content = fsSync.readFileSync(agentsMdPath, "utf8");
 		} catch {
 			return;
 		}
@@ -406,7 +406,7 @@ var AgentsConfigMandateAuditor = class extends BaseAuditor {
 				canonicalSnippet: mandate.getSnippet(targetLanguage, chatLanguage),
 				isExistingLine: mandate.isExistingLine
 			});
-			return fs.readFileSync(agentsMdPath, "utf8");
+			return fsSync.readFileSync(agentsMdPath, "utf8");
 		}
 		this.addViolation({
 			ruleId: mandate.ruleId,

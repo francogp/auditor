@@ -1,17 +1,17 @@
-import { AUDITOR_DIR } from "../../core/auditConfigTypes.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
+import { AUDITOR_DIR } from "../../core/auditConfigTypes.js";
 import { getAuditConfig, loadAuditConfig } from "../../core/auditConfigLoader.js";
+import { matchesRule } from "../../analyzers/auditRuleTypes.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../../core/cli/cittyHarness.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
-import { BaseAuditor, createRuleCapabilities, isPathIgnored } from "../../core/auditorBase.js";
-import { matchesRule } from "../../analyzers/auditRuleTypes.js";
-import { auditRulesConfig } from "./audit_rules.js";
+import { spawnSync } from "node:child_process";
+import fsSync from "node:fs";
+import fs from "node:fs/promises";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
-import fs$1 from "node:fs/promises";
 import { styleText } from "node:util";
-import { spawnSync } from "node:child_process";
+import { BaseAuditor, createRuleCapabilities, isPathIgnored } from "../../core/auditorBase.js";
+import { auditRulesConfig } from "./audit_rules.js";
 // src/suites/architecture/audit_project.ts
 /**
 * scripts/audit_project.ts
@@ -37,9 +37,9 @@ async function getFilesToAudit(dir, roots) {
 	const effectiveRoots = roots && roots.length > 0 ? roots : ["."];
 	for (const root of effectiveRoots) {
 		const fullRoot = path.resolve(dir, root);
-		if (!fs.existsSync(fullRoot)) continue;
+		if (!fsSync.existsSync(fullRoot)) continue;
 		const pattern = `**/*{${Array.from(AUDIT_EXTENSIONS).join(",")}}`;
-		for await (const entry of fs$1.glob(pattern, {
+		for await (const entry of fs.glob(pattern, {
 			cwd: fullRoot,
 			exclude: (p) => isPathIgnored(root === "." ? p : path.join(root, p))
 		})) files.push(path.resolve(fullRoot, entry));
@@ -196,7 +196,7 @@ function auditStylesOrVueStyles(params) {
 }
 async function auditFile(filePath, fix, activeConfigRules) {
 	const violations = [];
-	let content = await fs$1.readFile(filePath, "utf-8");
+	let content = await fs.readFile(filePath, "utf-8");
 	let modified = false;
 	const isVue = filePath.endsWith(".vue");
 	const isLogic = filePath.endsWith(".ts") || filePath.endsWith(".js");
@@ -228,7 +228,7 @@ async function auditFile(filePath, fix, activeConfigRules) {
 		content = styleRes.content;
 		if (styleRes.modified) modified = true;
 	}
-	if (fix && modified) await fs$1.writeFile(filePath, content, "utf-8");
+	if (fix && modified) await fs.writeFile(filePath, content, "utf-8");
 	return violations;
 }
 function isInsideComment(content, index) {
@@ -582,7 +582,7 @@ function renderHumanTerminalReport(fileGroups, typeGroups, topFiles, errorsCount
 async function exportProjectReportOutput(values, jsonReport, all, fileGroups, typeGroups, topFiles, errorsCount, warningsCount, logProgress) {
 	if (!values.output) return;
 	const outputPath = path.resolve(process.cwd(), values.output);
-	if (outputPath.endsWith(".json")) await fs$1.writeFile(outputPath, JSON.stringify(jsonReport, null, 2), "utf-8");
+	if (outputPath.endsWith(".json")) await fs.writeFile(outputPath, JSON.stringify(jsonReport, null, 2), "utf-8");
 	else if (outputPath.endsWith(".md")) {
 		let md = `# Project Audit Report\n\n`;
 		md += `**Status**: ${errorsCount === 0 ? "✅ Passed" : "❌ Failed"}\n\n`;
@@ -598,10 +598,10 @@ async function exportProjectReportOutput(values, jsonReport, all, fileGroups, ty
 		topFiles.forEach((f) => {
 			md += `| \`${f.file}\` | ${f.errors} | ${f.warnings} | ${f.total} |\n`;
 		});
-		await fs$1.writeFile(outputPath, md, "utf-8");
+		await fs.writeFile(outputPath, md, "utf-8");
 	} else {
 		const lines = all.map((v) => `[${v.severity.toUpperCase()}] ${path.relative(process.cwd(), v.file)}:${v.line} -> [${getViolationCategory(v)}] ${v.message} ("${sanitizeContext(v.context)}")`);
-		await fs$1.writeFile(outputPath, lines.join("\n"), "utf-8");
+		await fs.writeFile(outputPath, lines.join("\n"), "utf-8");
 	}
 	logProgress(styleText("cyan", `✨ Full report written to: ${outputPath}`));
 }
@@ -666,9 +666,9 @@ async function persistProjectReports(jsonReport, projectRoot = process.cwd(), sk
 	const latestArchJsonPath = path.resolve(projectRoot, "scratch/audits/latest_audit_project.json");
 	const jsonReportStr = JSON.stringify(jsonReport, null, 2);
 	if (!skipPersist) {
-		await fs$1.mkdir(scratchArchDir, { recursive: true });
-		await fs$1.writeFile(archJsonPath, jsonReportStr, "utf-8");
-		await fs$1.writeFile(latestArchJsonPath, jsonReportStr, "utf-8");
+		await fs.mkdir(scratchArchDir, { recursive: true });
+		await fs.writeFile(archJsonPath, jsonReportStr, "utf-8");
+		await fs.writeFile(latestArchJsonPath, jsonReportStr, "utf-8");
 	}
 	return {
 		archJsonPath,

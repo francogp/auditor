@@ -1,9 +1,9 @@
-import { normalizePosixPath } from "./reportUtils.js";
-import { tryCatchSync } from "./safeUtils.js";
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
 import ts from "typescript";
+import { normalizePosixPath } from "./reportUtils.js";
+import { tryCatchSync } from "./safeUtils.js";
 // src/core/astContext.ts
 /**
 * scripts/lib/astContext.ts
@@ -33,7 +33,7 @@ var SharedAstContext = class {
 		const norm = this.normalizePath(filePath);
 		const existing = this.sourceFiles.get(norm);
 		if (existing) return existing;
-		const rawContent = content !== void 0 ? content : fs.readFileSync(filePath, "utf-8");
+		const rawContent = content !== void 0 ? content : fsSync.readFileSync(filePath, "utf-8");
 		const isVue = norm.endsWith(".vue");
 		let codeToParse = rawContent;
 		if (isVue) {

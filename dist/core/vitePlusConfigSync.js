@@ -1,5 +1,10 @@
-import { DEFAULT_CANONICAL_LINT_RULES } from "./auditConfigDefaults.js";
+import childProcess from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import semver from "semver";
+import { Project, QuoteKind, SyntaxKind } from "ts-morph";
 import { executeNodeCli, resolvePackageBin } from "../cli/cliUtils.js";
+import { DEFAULT_CANONICAL_LINT_RULES } from "./auditConfigDefaults.js";
 import { getAuditConfig } from "./auditConfigLoader.js";
 import "./auditConfig.js";
 import { getAuditorMinimumVersions, normalizeToCaretRange } from "./auditorMinimums.js";
@@ -8,11 +13,6 @@ import { getPackageJson, writePackageJson } from "./packageJson.js";
 import { toPosixRelative } from "./safePath.js";
 import { safeReadFileSync, safeRmSync, tryOrNull } from "./safeUtils.js";
 import { buildCanonicalVitePlusAstSource, extractAstPropertyBlock, extractEslintIgnoresFromAst, extractParsedConfigSummary, extractVitePluginsToModule, migrateDeprecatedCssDevSourcemapInViteConfig, parseLegacyTestPropertyNode, rewriteModuleSpecifiersToVitePlusAst, sanitizeEmptyCatchClausesInViteConfig, synchronizeViteConfigAst } from "./viteConfigAst.js";
-import path from "node:path";
-import fs from "node:fs";
-import childProcess from "node:child_process";
-import { Project, QuoteKind, SyntaxKind } from "ts-morph";
-import semver from "semver";
 // src/core/vitePlusConfigSync.ts
 /**
 * packages/auditor/src/core/vitePlusConfigSync.ts
@@ -52,7 +52,7 @@ function findLegacyEslintIgnores(projectRoot) {
 		".eslintrc.json"
 	]) {
 		const candidatePath = path.resolve(projectRoot, candidate);
-		if (!fs.existsSync(candidatePath)) continue;
+		if (!fsSync.existsSync(candidatePath)) continue;
 		const raw = safeReadFileSync(candidatePath);
 		if (raw) {
 			let extractedGlobs;
@@ -107,21 +107,21 @@ function buildCanonicalVitePlusConfig(auditConfig, projectRoot = process.cwd()) 
 }
 function isVueProject(projectRoot = process.cwd()) {
 	const pkgPath = path.resolve(projectRoot, "package.json");
-	if (fs.existsSync(pkgPath)) try {
-		const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+	if (fsSync.existsSync(pkgPath)) try {
+		const pkg = JSON.parse(fsSync.readFileSync(pkgPath, "utf8"));
 		const deps = {
 			...pkg.dependencies,
 			...pkg.devDependencies
 		};
 		if (deps.vue || deps["@vitejs/plugin-vue"]) return true;
 	} catch {}
-	return fs.existsSync(path.resolve(projectRoot, "src/App.vue"));
+	return fsSync.existsSync(path.resolve(projectRoot, "src/App.vue"));
 }
 function ensureVitePluginsScaffolded(projectRoot = process.cwd()) {
 	const vitePluginsPath = path.resolve(projectRoot, "vite.plugins.ts");
-	if (fs.existsSync(vitePluginsPath)) return false;
+	if (fsSync.existsSync(vitePluginsPath)) return false;
 	if (isVueProject(projectRoot)) {
-		fs.writeFileSync(vitePluginsPath, `import { vitePrecompressPlugin } from '@francogp/auditor';\nimport vue from '@vitejs/plugin-vue';\n\nexport const plugins = [\n  vue(),\n  vitePrecompressPlugin({\n    server: 'nginx',\n    spa: true,\n    report: 'summary',\n    threshold: 512\n  })\n];\n`, "utf-8");
+		fsSync.writeFileSync(vitePluginsPath, `import { vitePrecompressPlugin } from '@francogp/auditor';\nimport vue from '@vitejs/plugin-vue';\n\nexport const plugins = [\n  vue(),\n  vitePrecompressPlugin({\n    server: 'nginx',\n    spa: true,\n    report: 'summary',\n    threshold: 512\n  })\n];\n`, "utf-8");
 		return true;
 	}
 	return false;
@@ -160,7 +160,7 @@ function formatWrittenViteFilesWithOxfmt(projectRoot, writtenFilePaths) {
 		projectRoot,
 		fallbackRelativeBin: "bin/vp"
 	});
-	if (!vpBin || !fs.existsSync(vpBin)) return;
+	if (!vpBin || !fsSync.existsSync(vpBin)) return;
 	const relFilePaths = writtenFilePaths.map((filePath) => path.relative(projectRoot, filePath));
 	executeNodeCli(vpBin, ["fmt", ...relFilePaths], { cwd: projectRoot });
 }
@@ -175,18 +175,18 @@ function syncViteConfigWithAuditConfig(projectRoot, auditConfig) {
 	const pluginsScaffolded = ensureVitePluginsScaffolded(projectRoot);
 	const writtenFiles = /* @__PURE__ */ new Set();
 	if (pluginsScaffolded) writtenFiles.add(vitePluginsPath);
-	if (!fs.existsSync(viteConfigPath)) {
+	if (!fsSync.existsSync(viteConfigPath)) {
 		const lockedSkillsIgnores = getLockedSkillsIgnoreGlobs(projectRoot);
 		const content = buildCanonicalVitePlusAstSource(config, lintIgnores, fmtIgnores, legacyTestProp, lockedSkillsIgnores, projectRoot);
-		fs.writeFileSync(viteConfigPath, content, "utf-8");
+		fsSync.writeFileSync(viteConfigPath, content, "utf-8");
 		writtenFiles.add(viteConfigPath);
 		formatWrittenViteFilesWithOxfmt(projectRoot, [...writtenFiles]);
 		return {
 			modified: true,
-			content: fs.readFileSync(viteConfigPath, "utf-8")
+			content: fsSync.readFileSync(viteConfigPath, "utf-8")
 		};
 	}
-	let currentContent = fs.readFileSync(viteConfigPath, "utf-8");
+	let currentContent = fsSync.readFileSync(viteConfigPath, "utf-8");
 	let requiresConfigWrite = pluginsScaffolded;
 	const homebrewMigration = migrateHomebrewCompressionInViteConfig(currentContent);
 	if (homebrewMigration.modified) {
@@ -206,7 +206,7 @@ function syncViteConfigWithAuditConfig(projectRoot, auditConfig) {
 	const pluginExtraction = extractVitePluginsToModule(currentContent, projectRoot);
 	if (pluginExtraction.modified) {
 		if (pluginExtraction.vitePluginsContent) {
-			fs.writeFileSync(vitePluginsPath, pluginExtraction.vitePluginsContent, "utf-8");
+			fsSync.writeFileSync(vitePluginsPath, pluginExtraction.vitePluginsContent, "utf-8");
 			writtenFiles.add(vitePluginsPath);
 		}
 		currentContent = pluginExtraction.viteConfigContent;
@@ -214,22 +214,22 @@ function syncViteConfigWithAuditConfig(projectRoot, auditConfig) {
 	}
 	const synced = synchronizeViteConfigAst(currentContent, config, lintIgnores, fmtIgnores, legacyTestProp, projectRoot);
 	if (synced.modified || requiresConfigWrite) {
-		fs.writeFileSync(viteConfigPath, synced.content, "utf-8");
+		fsSync.writeFileSync(viteConfigPath, synced.content, "utf-8");
 		writtenFiles.add(viteConfigPath);
 		formatWrittenViteFilesWithOxfmt(projectRoot, [...writtenFiles]);
 		return {
 			modified: true,
-			content: fs.readFileSync(viteConfigPath, "utf-8")
+			content: fsSync.readFileSync(viteConfigPath, "utf-8")
 		};
 	}
 	return synced;
 }
 function cleanLegacyConfigFiles(projectRoot) {
 	const viteConfigPath = path.resolve(projectRoot, "vite.config.ts");
-	if (!fs.existsSync(viteConfigPath)) return [];
+	if (!fsSync.existsSync(viteConfigPath)) return [];
 	let viteContent;
 	try {
-		viteContent = fs.readFileSync(viteConfigPath, "utf-8");
+		viteContent = fsSync.readFileSync(viteConfigPath, "utf-8");
 	} catch {
 		return [];
 	}
@@ -243,7 +243,7 @@ function cleanLegacyConfigFiles(projectRoot) {
 		if ((legacy.startsWith("eslint") || legacy.startsWith(".eslintrc")) && !hasLint) continue;
 		if (legacy.startsWith("tsdown") && !hasPack) continue;
 		const fullPath = path.resolve(projectRoot, legacy);
-		if (fs.existsSync(fullPath)) {
+		if (fsSync.existsSync(fullPath)) {
 			if (safeRmSync(fullPath, { force: true })) removed.push(legacy);
 		}
 	}
@@ -257,9 +257,9 @@ function findHomebrewCompressionFiles(projectRoot) {
 	const detected = [];
 	for (const d of ["scripts"]) {
 		const fullDir = path.resolve(projectRoot, d);
-		if (!fs.existsSync(fullDir)) continue;
+		if (!fsSync.existsSync(fullDir)) continue;
 		function walk(cur) {
-			const entries = fs.readdirSync(cur, { withFileTypes: true });
+			const entries = fsSync.readdirSync(cur, { withFileTypes: true });
 			for (const entry of entries) {
 				const entryPath = path.join(cur, entry.name);
 				if (entry.isDirectory()) {
@@ -342,15 +342,15 @@ function migrateHomebrewCompressionInViteConfig(viteConfigContent) {
 }
 function removeDeletedFileFromSiblingAgentsMd(deletedFilePath) {
 	const siblingAgentsPath = path.join(path.dirname(deletedFilePath), "AGENTS.md");
-	if (!fs.existsSync(siblingAgentsPath)) return;
+	if (!fsSync.existsSync(siblingAgentsPath)) return;
 	tryOrNull(() => {
 		const baseName = path.basename(deletedFilePath);
-		const lines = fs.readFileSync(siblingAgentsPath, "utf8").split(/\r?\n/);
+		const lines = fsSync.readFileSync(siblingAgentsPath, "utf8").split(/\r?\n/);
 		const filtered = lines.filter((line) => {
 			const trimmed = line.trim();
 			return !((trimmed.startsWith("- ") || trimmed.startsWith("* ")) && line.includes(baseName));
 		});
-		if (filtered.length !== lines.length) fs.writeFileSync(siblingAgentsPath, filtered.join("\n"), "utf8");
+		if (filtered.length !== lines.length) fsSync.writeFileSync(siblingAgentsPath, filtered.join("\n"), "utf8");
 	});
 }
 /**
@@ -362,7 +362,7 @@ function cleanHomebrewCompressionFiles(projectRoot) {
 	const removed = [];
 	for (const rel of files) {
 		const fullPath = path.resolve(projectRoot, rel);
-		if (fs.existsSync(fullPath)) {
+		if (fsSync.existsSync(fullPath)) {
 			if (safeRmSync(fullPath, { force: true })) {
 				removeDeletedFileFromSiblingAgentsMd(fullPath);
 				removed.push(rel);
@@ -378,17 +378,17 @@ function rewriteImportsToVitePlus(projectRoot, dirs = [
 ]) {
 	let rewrittenCount = 0;
 	function walk(dir) {
-		if (!fs.existsSync(dir)) return;
-		const entries = fs.readdirSync(dir, { withFileTypes: true });
+		if (!fsSync.existsSync(dir)) return;
+		const entries = fsSync.readdirSync(dir, { withFileTypes: true });
 		for (const entry of entries) {
 			const fullPath = path.join(dir, entry.name);
 			if (entry.isDirectory()) {
 				if (entry.name !== "node_modules" && entry.name !== "dist" && entry.name !== "dev-dist") walk(fullPath);
 			} else if (entry.isFile() && (entry.name.endsWith(".ts") || entry.name.endsWith(".js"))) tryOrNull(() => {
-				const raw = fs.readFileSync(fullPath, "utf-8");
+				const raw = fsSync.readFileSync(fullPath, "utf-8");
 				const updated = rewriteModuleSpecifiersToVitePlusAst(raw, fullPath);
 				if (updated !== raw) {
-					fs.writeFileSync(fullPath, updated, "utf-8");
+					fsSync.writeFileSync(fullPath, updated, "utf-8");
 					rewrittenCount++;
 				}
 			});
@@ -401,19 +401,19 @@ function migrateNodeVersion(projectRoot) {
 	const legacyNvmrc = path.resolve(projectRoot, ".nvmrc");
 	const nodeVersionPath = path.resolve(projectRoot, ".node-version");
 	let migrated = false;
-	if (fs.existsSync(legacyNvmrc)) {
-		const nvmrcContent = fs.readFileSync(legacyNvmrc, "utf-8").trim();
+	if (fsSync.existsSync(legacyNvmrc)) {
+		const nvmrcContent = fsSync.readFileSync(legacyNvmrc, "utf-8").trim();
 		if (nvmrcContent) {
-			fs.writeFileSync(nodeVersionPath, `${nvmrcContent}\n`, "utf-8");
+			fsSync.writeFileSync(nodeVersionPath, `${nvmrcContent}\n`, "utf-8");
 			migrated = true;
 		}
 		safeRmSync(legacyNvmrc, { force: true });
-	} else if (!fs.existsSync(nodeVersionPath)) {
+	} else if (!fsSync.existsSync(nodeVersionPath)) {
 		const nodeEngine = getPackageJson(projectRoot, true)?.engines?.node;
 		if (typeof nodeEngine === "string") {
 			const m = nodeEngine.match(/\d+\.\d+\.\d+/);
 			if (m) {
-				fs.writeFileSync(nodeVersionPath, `${m[0]}\n`, "utf-8");
+				fsSync.writeFileSync(nodeVersionPath, `${m[0]}\n`, "utf-8");
 				migrated = true;
 			}
 		}
@@ -592,12 +592,12 @@ function syncVSCodeSettings(projectRoot, auditConfig) {
 	const vscConfig = (auditConfig ?? getAuditConfig(projectRoot)).vitePlusConfig?.vscode;
 	if (vscConfig?.enabled === false) return false;
 	const vscodeDir = path.resolve(projectRoot, ".vscode");
-	fs.mkdirSync(vscodeDir, { recursive: true });
+	fsSync.mkdirSync(vscodeDir, { recursive: true });
 	let modified = false;
 	const extPath = path.resolve(vscodeDir, "extensions.json");
 	let extJson = {};
-	if (fs.existsSync(extPath)) try {
-		extJson = JSON.parse(fs.readFileSync(extPath, "utf-8"));
+	if (fsSync.existsSync(extPath)) try {
+		extJson = JSON.parse(fsSync.readFileSync(extPath, "utf-8"));
 	} catch {
 		extJson = {};
 	}
@@ -612,15 +612,15 @@ function syncVSCodeSettings(projectRoot, auditConfig) {
 		unwantedRecommendations.push(unw);
 		modified = true;
 	}
-	if (modified || !fs.existsSync(extPath)) {
+	if (modified || !fsSync.existsSync(extPath)) {
 		extJson.recommendations = recommendations;
 		extJson.unwantedRecommendations = unwantedRecommendations;
-		fs.writeFileSync(extPath, JSON.stringify(extJson, null, 2) + "\n", "utf-8");
+		fsSync.writeFileSync(extPath, JSON.stringify(extJson, null, 2) + "\n", "utf-8");
 	}
 	const settingsPath = path.resolve(vscodeDir, "settings.json");
 	let settingsJson = {};
-	if (fs.existsSync(settingsPath)) try {
-		settingsJson = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
+	if (fsSync.existsSync(settingsPath)) try {
+		settingsJson = JSON.parse(fsSync.readFileSync(settingsPath, "utf-8"));
 	} catch {
 		settingsJson = {};
 	}
@@ -633,7 +633,7 @@ function syncVSCodeSettings(projectRoot, auditConfig) {
 		settingsJson["editor.formatOnSave"] = true;
 		modified = true;
 	}
-	if (modified || !fs.existsSync(settingsPath)) fs.writeFileSync(settingsPath, JSON.stringify(settingsJson, null, 2) + "\n", "utf-8");
+	if (modified || !fsSync.existsSync(settingsPath)) fsSync.writeFileSync(settingsPath, JSON.stringify(settingsJson, null, 2) + "\n", "utf-8");
 	return modified;
 }
 function repairVitePlusProject(projectRoot) {
@@ -645,9 +645,9 @@ function repairVitePlusProject(projectRoot) {
 	const vscodeSync = syncVSCodeSettings(projectRoot, config);
 	const removedConfigs = cleanLegacyConfigFiles(projectRoot);
 	const viteConfigPath = path.resolve(projectRoot, "vite.config.ts");
-	if (fs.existsSync(viteConfigPath)) tryOrNull(() => {
-		const { content, modified } = migrateHomebrewCompressionInViteConfig(fs.readFileSync(viteConfigPath, "utf-8"));
-		if (modified) fs.writeFileSync(viteConfigPath, content, "utf-8");
+	if (fsSync.existsSync(viteConfigPath)) tryOrNull(() => {
+		const { content, modified } = migrateHomebrewCompressionInViteConfig(fsSync.readFileSync(viteConfigPath, "utf-8"));
+		if (modified) fsSync.writeFileSync(viteConfigPath, content, "utf-8");
 	});
 	const removedHomebrew = cleanHomebrewCompressionFiles(projectRoot);
 	return {

@@ -1,5 +1,5 @@
-import { getArrayItemIdentity } from "./auditConfigAstValidator.js";
 import { SyntaxKind } from "ts-morph";
+import { getArrayItemIdentity } from "./auditConfigAstValidator.js";
 // src/core/auditConfigAstMutation.ts
 /**
 * src/core/auditConfigAstMutation.ts

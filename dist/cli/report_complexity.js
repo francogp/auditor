@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+import { execSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
@@ -7,10 +11,6 @@ import { toPosixRelative } from "../core/safePath.js";
 import { safeJsonParse, safeReadFileSync } from "../core/safeUtils.js";
 import { renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES, bootstrapCliProject, isMainModule, resolveCoverageArgs } from "./cliUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
-import { execSync } from "node:child_process";
 // src/cli/report_complexity.ts
 /**
 * src/cli/report_complexity.ts
@@ -72,8 +72,8 @@ function runFallowHealth() {
 			path.resolve(import.meta.dirname, "../../node_modules/fallow/bin/fallow"),
 			path.resolve(import.meta.dirname, "../../../node_modules/fallow/bin/fallow")
 		];
-		const fallowBin = candidates.find((c) => fs.existsSync(c)) || candidates[0];
-		if (!fs.existsSync(fallowBin)) return {};
+		const fallowBin = candidates.find((c) => fsSync.existsSync(c)) || candidates[0];
+		if (!fsSync.existsSync(fallowBin)) return {};
 		const covArgs = resolveCoverageArgs();
 		const cmd = `node "${fallowBin}" health --format json${covArgs.length > 0 ? ` ${covArgs.join(" ")}` : ""}`;
 		const stdout = execSync(cmd, {
@@ -152,7 +152,7 @@ function parseAuditFindingContext(context) {
 function ingestFallbackAuditFindings(findingsMap) {
 	if (findingsMap.size > 0) return;
 	const latestPath = path.resolve(process.cwd(), "scratch/audits/latest_audit.json");
-	if (!fs.existsSync(latestPath)) return;
+	if (!fsSync.existsSync(latestPath)) return;
 	const raw = safeReadFileSync(latestPath);
 	if (!raw) return;
 	const auditData = safeJsonParse(raw);

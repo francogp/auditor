@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import { getAuditConfig } from "../core/auditConfigLoader.js";
+import { execSync } from "node:child_process";
+import path from "node:path";
+import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { toPosixRelative } from "../core/safePath.js";
 import { renderBanner, renderBoxTable, renderSimilarCodeWarningBanner } from "../core/unifiedTheme.js";
 import { checkOrInitializeModel, resolveFallowBinary } from "../suites/architecture/validate_similar_code.js";
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES, bootstrapCliProject, isMainModule } from "./cliUtils.js";
-import path from "node:path";
-import { styleText } from "node:util";
-import { execSync } from "node:child_process";
 // src/cli/report_similar_code.ts
 /**
 * packages/auditor/src/cli/report_similar_code.ts
@@ -20,6 +20,7 @@ import { execSync } from "node:child_process";
 */
 const MAX_FUNCTION_NAME_COL_WIDTH = 16;
 const MAX_LOCATION_COL_WIDTH = 20;
+const DEFAULT_MIN_LINES = 3;
 function runSimilarCodeReport(projectRoot = process.cwd()) {
 	const fallowCfg = getAuditConfig(projectRoot).fallow?.similarCode;
 	const SIMILAR_CODE_ARGS = {
@@ -31,7 +32,7 @@ function runSimilarCodeReport(projectRoot = process.cwd()) {
 		},
 		"min-lines": {
 			type: "string",
-			default: String(fallowCfg?.minLines ?? 3),
+			default: String(fallowCfg?.minLines ?? DEFAULT_MIN_LINES),
 			description: "Minimum function lines to evaluate"
 		},
 		"include-same-file": {
@@ -42,7 +43,12 @@ function runSimilarCodeReport(projectRoot = process.cwd()) {
 	};
 	const parsed = parseCittyArgs(SIMILAR_CODE_ARGS, getProcessCliArgs());
 	const threshold = parseFloat(String(parsed.threshold || String(.95)));
-	const minLines = parseInt(String(parsed["min-lines"] || "3"), 10);
+	const rawMinLines = parsed["min-lines"];
+	const minLines = Number(rawMinLines ?? DEFAULT_MIN_LINES);
+	if (!Number.isInteger(minLines) || minLines < 1) {
+		console.error(styleText("red", `[Error] Invalid --min-lines value: '${String(rawMinLines)}'. Must be a positive integer.`));
+		process.exit(1);
+	}
 	const ignoreSameFile = !parsed["include-same-file"];
 	const isJson = Boolean(parsed.json);
 	const fallowBin = resolveFallowBinary(projectRoot);

@@ -1,3 +1,15 @@
+/**
+ * src/core/cli/cittyHarness.ts
+ *
+ * CANONICAL CITTY CLI HARNESS (Node.js 26+ Native)
+ *
+ * Single source of truth for declarative CLI command definitions, argument parsing,
+ * npm positional flag normalization (`human` -> `--human`, `key=val` -> `--key=val`),
+ * and subcommand routing powered by `citty`.
+ *
+ * All CLI binaries under `src/cli/` MUST use this harness instead of accessing
+ * `process.argv` or `node:util.parseArgs` directly.
+ */
 import { ArgDef, ArgsDef, CommandContext, CommandDef, ParsedArgs, defineCommand, runCommand, runMain } from "citty";
 export type CittyArgsDef = ArgsDef;
 export declare const CONSOLE_FORMAT_VALUES: readonly ["compact", "human", "verbose", "json"];

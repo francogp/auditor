@@ -1,3 +1,10 @@
+/**
+ * src/core/npmCommandUtils.ts
+ *
+ * CANONICAL VITE+ (vp), NPM & NPX COMMAND UTILITIES (Node.js 26+)
+ * Provides shared parsers, package scripts / binaries resolvers, and violation evaluators
+ * for both documentation auditors (Markdown) and executable script auditors (Shell, PowerShell, Docker, CI).
+ */
 import { SpawnSyncReturns, StdioOptions } from "node:child_process";
 export declare const VALID_NPM_BUILTINS: ReadonlySet<string>;
 export declare const VALID_VP_BUILTINS: ReadonlySet<string>;

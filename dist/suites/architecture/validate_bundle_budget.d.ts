@@ -1,3 +1,18 @@
+/**
+ * scripts/auditors/architecture/validate_bundle_budget.ts
+ *
+ * BUNDLE BUDGET & CLIENT LEAK AUDITOR (Node.js 26+ Native)
+ *
+ * Enforces bundle boundaries and import discipline across production code:
+ *   1. Prohibits importing from /tests/ or /scripts/ inside src/ (bundle-runtime-leak).
+ *   2. Prohibits importing heavy modules (postgres, node:sqlite, vitest, @playwright/test)
+ *      as runtime values in UI layers (src/components, src/views, src/stores).
+ *   3. Enforces client chunk budgets in dist/assets when compiled assets exist.
+ *
+ * Usage:
+ *   node --permission --experimental-strip-types --allow-fs-read=* scripts/auditors/architecture/validate_bundle_budget.ts
+ *   npm run validate:bundle-budget
+ */
 import { SharedAstContext } from "../../core/astContext.js";
 import { GitIgnoreRequirement } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";

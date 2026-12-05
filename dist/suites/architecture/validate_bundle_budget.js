@@ -1,15 +1,15 @@
-import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import ts from "typescript";
 import { SharedAstContext } from "../../core/astContext.js";
+import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { isTestPath } from "../../core/auditTestPredicates.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/suites/architecture/validate_bundle_budget.ts
 /**
 * scripts/auditors/architecture/validate_bundle_budget.ts
@@ -62,7 +62,7 @@ function isImportTypeOnly(node) {
 	return false;
 }
 function extractRuntimeImports(fullPath, astEngine) {
-	const content = fs.readFileSync(fullPath, "utf8");
+	const content = fsSync.readFileSync(fullPath, "utf8");
 	if (!content.includes("import ")) return [];
 	const sourceFile = astEngine.getSourceFile(fullPath, content);
 	if (!sourceFile.text.trim()) return [];
@@ -138,11 +138,11 @@ function auditSingleChunkBudget(asset, statsSize, relAssetPath, bundleConfig, au
 	});
 }
 function auditCompiledChunks(distDir, bundleConfig, projectRoot, auditor) {
-	if (!fs.existsSync(distDir)) return 0;
+	if (!fsSync.existsSync(distDir)) return 0;
 	const exemptPrefixes = bundleConfig?.exemptChunkPrefixes ?? [];
 	let chunksAudited = 0;
 	try {
-		const entries = fs.readdirSync(distDir, {
+		const entries = fsSync.readdirSync(distDir, {
 			withFileTypes: true,
 			recursive: true
 		});
@@ -155,7 +155,7 @@ function auditCompiledChunks(distDir, bundleConfig, projectRoot, auditor) {
 			const relName = normalizePosixPath(path.relative(distDir, fullPath));
 			if (exemptPrefixes.some((prefix) => name.startsWith(prefix) || relName.startsWith(prefix))) continue;
 			chunksAudited++;
-			const stats = fs.statSync(fullPath);
+			const stats = fsSync.statSync(fullPath);
 			const relAssetPath = toPosixRelative(projectRoot, fullPath);
 			auditor["recordScanned"](relAssetPath);
 			auditor["markRuleEvaluated"]("bundle-chunk-size");
@@ -266,7 +266,7 @@ var BundleBudgetAuditor = class BundleBudgetAuditor extends BaseAuditor {
 		}
 		const configuredDist = config.bundle?.distDir ?? "dist/assets";
 		const resolvedConfigured = path.resolve(this.projectRoot, configuredDist);
-		const distDir = fs.existsSync(resolvedConfigured) || !fs.existsSync(path.resolve(this.projectRoot, "dist")) ? resolvedConfigured : path.resolve(this.projectRoot, "dist");
+		const distDir = fsSync.existsSync(resolvedConfigured) || !fsSync.existsSync(path.resolve(this.projectRoot, "dist")) ? resolvedConfigured : path.resolve(this.projectRoot, "dist");
 		let chunksAudited = 0;
 		this.runSubAuditorSync("bundle-chunk-size", () => {
 			chunksAudited = auditCompiledChunks(distDir, config.bundle, this.projectRoot, this);

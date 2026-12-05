@@ -1,3 +1,12 @@
+/**
+ * src/core/astScriptExtractor.ts
+ *
+ * UNIFIED 1:1 AST SCRIPT EXTRACTOR & CODE MUTATION ENGINE (Node.js 26+ Native)
+ *
+ * Provides coordinate-preserving script extraction for TypeScript and Vue Single File Components (SFC).
+ * Non-script content (templates, styles, markup) is masked with spaces while preserving line breaks (`\n`),
+ * guaranteeing 100% 1:1 character offset, line, and column parity between the parsed AST and the file on disk.
+ */
 import ts from "typescript";
 export interface AstTextReplacement {
   readonly start: number;

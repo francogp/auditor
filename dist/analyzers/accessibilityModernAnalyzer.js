@@ -1,6 +1,6 @@
-import { getAttrLocation, parseDomWithLocations } from "./modernDomAstUtils.js";
-import ts from "typescript";
 import MagicString from "magic-string";
+import ts from "typescript";
+import { getAttrLocation, parseDomWithLocations } from "./modernDomAstUtils.js";
 // src/analyzers/accessibilityModernAnalyzer.ts
 const MODERN_ACCESSIBILITY_RULES = [
 	"a11y-no-positive-tabindex",

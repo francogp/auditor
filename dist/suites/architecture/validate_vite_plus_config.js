@@ -1,19 +1,19 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import ts from "typescript";
 import "../../core/auditConfig.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { CANONICAL_GSAP_DOM_RULES, DEFAULT_VITE_PLUS_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
 import { hasPackageDependency } from "../../core/packageJson.js";
-import { isPatternContainedInGlobs } from "../../core/globContainment.js";
 import { isPathContained, stripGlobSuffix, toPosixRelative } from "../../core/safePath.js";
-import "../../core/satelliteGlobMatcher.js";
+import { isPatternContainedInGlobs } from "../../core/globContainment.js";
 import { resolveEffectiveLintOverrides, toCanonicalLintRuleName } from "../../core/lintOverridesResolver.js";
+import "../../core/satelliteGlobMatcher.js";
 import { areStringArraysEqual, buildAllowedCoverageExcludes, buildExpectedCoverageIncludeGlobs, detectDeprecatedCssDevSourcemap, detectInlineVitePlugins, extractParsedConfigSummary, findConfigRootObject, getPropertyKeyName, hasVitePluginsImportDeclaration, isRuleValueCompliant, parseTsSourceFile, resolveCanonicalLintRules, resolveVitestRoots } from "../../core/viteConfigAst.js";
 import { LEGACY_CONFIG_FILES, buildCanonicalVitePlusConfig, cleanHomebrewCompressionFiles, cleanLegacyConfigFiles, detectHomebrewCompressionImports, findHomebrewCompressionFiles, isVueProject, migrateHomebrewCompressionInViteConfig, repairVitePlusProject, resolveAuditConfigIgnoreGlobs, syncViteConfigWithAuditConfig } from "../../core/vitePlusConfigSync.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/suites/architecture/validate_vite_plus_config.ts
 enableCompileCache();
 const VITE_PLUS_CONFIG_RULES = [
@@ -1428,7 +1428,7 @@ function validateSynchronizedConfig(summary, fileName, auditConfig, projectRoot)
 }
 function validateModularPluginsDelegation(sf, fileName, projectRoot) {
 	const vitePluginsPath = path.resolve(projectRoot, "vite.plugins.ts");
-	const pluginsFileExists = fs.existsSync(vitePluginsPath);
+	const pluginsFileExists = fsSync.existsSync(vitePluginsPath);
 	const isVue = isVueProject(projectRoot);
 	if (!pluginsFileExists && !isVue) return [];
 	const rootObj = findConfigRootObject(sf);
@@ -1578,21 +1578,21 @@ var ValidateVitePlusConfigAuditor = class extends BaseAuditor {
 		if (this.isSuiteGatingDisabled("Vite+ config validation disabled in config")) return;
 		if (this.isFixActive()) repairVitePlusProject(this.projectRoot);
 		const resolvedPath = path.resolve(this.projectRoot, "vite.config.ts");
-		const exists = fs.existsSync(resolvedPath);
+		const exists = fsSync.existsSync(resolvedPath);
 		const relFileName = toPosixRelative(this.projectRoot, resolvedPath);
 		let content = "";
 		let findings = [];
 		if (this.isFixActive() && exists) syncViteConfigWithAuditConfig(this.projectRoot);
 		if (exists) {
 			this.recordScanned(relFileName);
-			content = fs.readFileSync(resolvedPath, "utf-8");
+			content = fsSync.readFileSync(resolvedPath, "utf-8");
 			const config = getAuditConfig(this.projectRoot);
 			findings = auditVitePlusConfigContent(content, relFileName, config, this.projectRoot);
 		}
 		this.runSubAuditorSync("vite-plus-config-core", () => {
 			for (const legacy of LEGACY_CONFIG_FILES) {
 				const fullPath = path.resolve(this.projectRoot, legacy);
-				if (fs.existsSync(fullPath)) {
+				if (fsSync.existsSync(fullPath)) {
 					if (this.isFixActive()) {
 						cleanLegacyConfigFiles(this.projectRoot);
 						break;
@@ -1625,7 +1625,7 @@ var ValidateVitePlusConfigAuditor = class extends BaseAuditor {
 				for (const imp of homebrewImports) if (this.isFixActive()) {
 					const { content: migratedContent, modified } = migrateHomebrewCompressionInViteConfig(content);
 					if (modified) {
-						fs.writeFileSync(resolvedPath, migratedContent, "utf-8");
+						fsSync.writeFileSync(resolvedPath, migratedContent, "utf-8");
 						content = migratedContent;
 					}
 					cleanHomebrewCompressionFiles(this.projectRoot);

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import { loadAuditConfig } from "../core/auditConfigLoader.js";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { evaluateProjectDependencies } from "../core/auditorMinimums.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { dropUnusedPermissions } from "../core/permissionGuard.js";
 import { buildNoticeBox, renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
 import { bootstrapCliProject, isHumanConsoleMode, isMainModule } from "./cliUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import { styleText } from "node:util";
 // src/cli/report_dependencies.ts
 /**
 * src/cli/report_dependencies.ts
@@ -90,7 +90,7 @@ function renderDependenciesCompact(report, itemsToDisplay, options) {
 		if (report.prodInstallCommand) console.log(`[Upgrade] ${report.prodInstallCommand}`);
 		if (report.devInstallCommand) console.log(`[Upgrade] ${report.devInstallCommand}`);
 	} else console.log("[OK] All declared dependencies meet minimum required versions.");
-	if (report.superseded.length > 0) for (const sup of report.superseded) console.log(`• [Superseded] ${sup.name} (${sup.declaredRange}): use ${sup.builtinModule} (${sup.builtinApi}, Node.js ${sup.sinceNode}+)`);
+	for (const sup of report.superseded) console.log(`• [Superseded] ${sup.name} (${sup.declaredRange}): use ${sup.builtinModule} (${sup.builtinApi}, Node.js ${sup.sinceNode}+)`);
 	if (!options.all && report.undeclaredCount > 0) console.log(`[Notice] ${report.undeclaredCount} governed libraries are not declared by this host (pass "--all" to view).`);
 }
 function runDependenciesReport(projectRoot = process.cwd(), options = {

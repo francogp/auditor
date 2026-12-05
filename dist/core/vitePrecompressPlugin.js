@@ -1,8 +1,8 @@
-import { toPosixRelative } from "./safePath.js";
-import path from "node:path";
 import fs from "node:fs/promises";
+import path from "node:path";
 import util, { styleText } from "node:util";
 import zlib from "node:zlib";
+import { toPosixRelative } from "./safePath.js";
 // src/core/vitePrecompressPlugin.ts
 /**
 * packages/auditor/src/core/vitePrecompressPlugin.ts

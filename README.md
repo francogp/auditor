@@ -93,10 +93,10 @@ Install `@francogp/auditor` in any consumer project (Vue/React applications, bac
 
 ### Direct Installation from GitHub via npm
 
-Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.19.2`):
+Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.20.0`):
 
 ```bash
-npm install -D github:francogp/auditor#v10.19.2 --allow-git=all
+npm install -D github:francogp/auditor#v10.20.0 --allow-git=all
 ```
 
 The `--allow-git=all` flag is needed only on the first install (npm 12+ blocks git dependencies by default and fails with `EALLOWGIT`). Afterwards the pre-flight bootstrap writes `allow-git=all` to `.npmrc`, so subsequent installations work without flags.
@@ -106,7 +106,7 @@ Or declare it directly in `package.json` using a **pinned release tag** (floatin
 ```json
 {
   "devDependencies": {
-    "@francogp/auditor": "github:francogp/auditor#v10.19.2"
+    "@francogp/auditor": "github:francogp/auditor#v10.20.0"
   }
 }
 ```
@@ -160,9 +160,9 @@ auditor-update
 You can also target a specific release version (including major version upgrades):
 
 ```bash
-npm run auditor:update v10.19.2
+npm run auditor:update v10.20.0
 # or directly:
-auditor-update v10.19.2
+auditor-update v10.20.0
 ```
 
 `auditor-update` snapshots `package.json`, `package-lock.json`, and `.npmrc` (rolling them back cleanly on failure), pre-elevates declared dependency ranges to SSoT minimums while pruning stale `vite-plus`/`vitest`/`@vitest/*` lockfile clusters to prevent `ERESOLVE` peer conflicts, installs the pinned `@francogp/auditor` tag, synchronizes agent skills registration and environment scripts (`setup-windows.ps1`, `setup-linux.sh`), runs `auditor fix`, and automatically upgrades any declared production or development dependencies below the newly installed auditor's `peerDependencies` floors.
@@ -249,7 +249,7 @@ import { defineAuditConfig } from '@francogp/auditor';
 export default defineAuditConfig({
   name: 'MyProject',
   // Automatically synchronized by the auditor pre-flight bootstrap (SemVer + Build ID):
-  auditorVersion: '10.19.2-build.20261204-091105',
+  auditorVersion: '10.20.0-build.20261205-024313',
   paths: {
     enabled: true,
     srcRoots: ['src'],
@@ -312,7 +312,7 @@ When an AI coding agent (Antigravity, Claude, Cursor, Copilot, etc.) integrates,
 
 #### Step 1: Declare the Dependency
 
-Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.19.2"`), or install via `npm install -D github:francogp/auditor#v10.19.2 --allow-git=all`.
+Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.20.0"`), or install via `npm install -D github:francogp/auditor#v10.20.0 --allow-git=all`.
 
 #### Step 2: Bootstrap the Environment
 
@@ -1126,6 +1126,7 @@ All binaries execute directly or through native `npm run` scripts. Running tools
 | `auditor:fallow:architecture`   | `src/cli/report_fallow.ts`                 | Package script shortcut auditing architectural boundary violations detected by Fallow across layer boundaries.                                                                                                                                                              |
 | `auditor:fallow:shared-state`   | `src/cli/report_fallow.ts`                 | Package script shortcut auditing mutable shared state (`imported_writes` and `globals`) across application layers.                                                                                                                                                          |
 | `auditor:fallow:mutation`       | `src/cli/report_fallow.ts`                 | Package script shortcut generating and inspecting Fallow mutation testing plan, mutants table, and mutation score.                                                                                                                                                          |
+| `auditor:mutation`              | `src/cli/report_fallow.ts`                 | Package script shortcut for opt-in Fallow mutation testing (`--plan` safe default, `tasks`, `inspect mutant=<id>`, `recheck`, `run base=<ref>`).                                                                                                                            |
 | `auditor:fallow:mutation:tasks` | `src/cli/report_fallow.ts`                 | Package script shortcut generating and inspecting atomic Fallow mutation test tasks.                                                                                                                                                                                        |
 | `auditor:fallow:suppressions`   | `src/cli/report_fallow.ts`                 | Package script shortcut displaying Box-Drawing table of all `// fallow-ignore` code suppressions, rules, and mandatory justifications.                                                                                                                                      |
 | `auditor:fallow:flags`          | `src/cli/report_fallow.ts`                 | Package script shortcut discovering and reporting active feature flags across the codebase.                                                                                                                                                                                 |

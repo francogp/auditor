@@ -1,7 +1,7 @@
 import { formatDurationMs } from "./durationFormatter.js";
+import { styleText } from "node:util";
 import { classifyExecutionSeverity, colorizeStreamSubLine, formatFindingCountBadge } from "./streamingFormat.js";
 import "./unifiedTheme.js";
-import { styleText } from "node:util";
 // src/core/taskStreamCoordinator.ts
 /**
 * packages/auditor/src/core/taskStreamCoordinator.ts

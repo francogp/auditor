@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import "../../core/auditConfig.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
@@ -8,9 +11,6 @@ import { tryCatchSync } from "../../core/safeUtils.js";
 import { stripComments } from "../../core/scannerUtils.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
 import { getEffectiveGlobalUtilityClasses } from "./validate_dead_css.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_component_styles.ts
 /**
 * scripts/auditors/architecture/validate_component_styles.ts
@@ -89,7 +89,7 @@ function resolveSassPath(importPath, fromFile, srcDir) {
 		path.resolve(baseDir, cleanImport, "_index.scss"),
 		path.resolve(baseDir, cleanImport, "index.scss")
 	];
-	for (const cand of candidates) if (fs.existsSync(cand) && fs.statSync(cand).isFile()) return cand;
+	for (const cand of candidates) if (fsSync.existsSync(cand) && fsSync.statSync(cand).isFile()) return cand;
 	return null;
 }
 function isCustomCandidateClass(c, globalUtilityClasses) {
@@ -101,11 +101,10 @@ function createScssTracker(srcDir) {
 		const normalized = path.normalize(filePath);
 		if (importedScssFiles.has(normalized)) return;
 		importedScssFiles.add(normalized);
-		if (fs.existsSync(normalized)) {
-			const matches = fs.readFileSync(normalized, "utf-8").matchAll(/@(?:use|import|forward)\s+["']([^"']+)["']/g);
+		if (fsSync.existsSync(normalized)) {
+			const matches = fsSync.readFileSync(normalized, "utf-8").matchAll(/@(?:use|import|forward)\s+["']([^"']+)["']/g);
 			for (const m of matches) {
-				const importTarget = m[1];
-				const resolved = resolveSassPath(importTarget, normalized, srcDir);
+				const resolved = resolveSassPath(m[1], normalized, srcDir);
 				if (resolved) trackScssFile(resolved);
 			}
 		}
@@ -122,7 +121,7 @@ function seedRootScssGraph(stylesRoots, projectRoot, trackScssFile) {
 			path.join(projectRoot, sRoot, "index.scss"),
 			path.join(projectRoot, sRoot, "main.scss")
 		];
-		for (const cand of candidates) if (fs.existsSync(cand)) trackScssFile(cand);
+		for (const cand of candidates) if (fsSync.existsSync(cand)) trackScssFile(cand);
 	}
 }
 function checkButtonStyleOverrides(relPath, styles, auditor) {
@@ -202,7 +201,7 @@ function auditScssEnforcement(file, relPath, content, styles, auditor) {
 			const fixedOpeningTag = addOrReplaceLangScss(updatedContent.slice(style.startIndex, style.contentStartIndex));
 			updatedContent = updatedContent.slice(0, style.startIndex) + fixedOpeningTag + updatedContent.slice(style.contentStartIndex);
 		}
-		fs.writeFileSync(file, updatedContent, "utf-8");
+		fsSync.writeFileSync(file, updatedContent, "utf-8");
 		return;
 	}
 	for (const style of violatingStyles) {
@@ -236,10 +235,10 @@ function rewriteCssReferencesInProject(projectRoot, roots, renamedPairs, auditor
 		".html"
 	]));
 	const indexHtml = path.resolve(projectRoot, "index.html");
-	if (fs.existsSync(indexHtml) && !codeFiles.includes(indexHtml)) codeFiles.push(indexHtml);
+	if (fsSync.existsSync(indexHtml) && !codeFiles.includes(indexHtml)) codeFiles.push(indexHtml);
 	for (const filePath of codeFiles) tryCatchSync(() => {
-		if (!fs.existsSync(filePath)) return;
-		let content = fs.readFileSync(filePath, "utf-8");
+		if (!fsSync.existsSync(filePath)) return;
+		let content = fsSync.readFileSync(filePath, "utf-8");
 		let modified = false;
 		for (const { oldBase, newBase } of renamedPairs) {
 			const escapedOld = oldBase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -249,7 +248,7 @@ function rewriteCssReferencesInProject(projectRoot, roots, renamedPairs, auditor
 				modified = true;
 			}
 		}
-		if (modified) fs.writeFileSync(filePath, content, "utf-8");
+		if (modified) fsSync.writeFileSync(filePath, content, "utf-8");
 	});
 }
 function auditRawCssFiles(cssFiles, projectRoot, exemptCssFiles, auditor) {
@@ -260,8 +259,8 @@ function auditRawCssFiles(cssFiles, projectRoot, exemptCssFiles, auditor) {
 		if (auditor.isFixActive()) {
 			const targetScss = file.slice(0, -4) + ".scss";
 			if (tryCatchSync(() => {
-				if (!fs.existsSync(targetScss)) fs.renameSync(file, targetScss);
-				else fs.rmSync(file, { force: true });
+				if (!fsSync.existsSync(targetScss)) fsSync.renameSync(file, targetScss);
+				else fsSync.rmSync(file, { force: true });
 			}).ok) {
 				renamedPairs.push({
 					oldBase: path.basename(file),
@@ -279,7 +278,7 @@ function auditRawCssFiles(cssFiles, projectRoot, exemptCssFiles, auditor) {
 	if (auditor.isFixActive() && renamedPairs.length > 0) rewriteCssReferencesInProject(projectRoot, auditor.roots, renamedPairs, auditor);
 }
 function auditVueComponent(file, projectRoot, srcDir, trackScssFile, config, auditor, enforceScss = false) {
-	const content = fs.readFileSync(file, "utf-8");
+	const content = fsSync.readFileSync(file, "utf-8");
 	const relPath = toPosixRelative(projectRoot, file);
 	const scssMatches = content.matchAll(/@(?:use|import|forward)\s+["']([^"']+)["']|src=["']([^"']+\.scss)["']/g);
 	for (const m of scssMatches) {

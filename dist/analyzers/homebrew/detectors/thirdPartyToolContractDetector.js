@@ -56,9 +56,7 @@ function isThirdPartyToolCall(call, sf) {
 	if (isSpawnOrExecCall(expr)) {
 		const firstArg = call.arguments[0];
 		if (!firstArg) return false;
-		const firstArgText = firstArg.getText(sf);
-		const secondArgText = call.arguments[1]?.getText(sf);
-		return isSpawnExecutionOfThirdParty(firstArgText, secondArgText);
+		return isSpawnExecutionOfThirdParty(firstArg.getText(sf), call.arguments[1]?.getText(sf));
 	}
 	return false;
 }

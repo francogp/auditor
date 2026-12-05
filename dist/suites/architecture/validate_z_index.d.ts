@@ -1,3 +1,17 @@
+/**
+ * scripts/auditors/architecture/validate_z_index.ts
+ *
+ * Z-INDEX CONSISTENCY & CSS VARIABLE AUDITOR (Node.js 26+ Native)
+ *
+ * Enforces unified Z-Index design system governance:
+ *   1. 1:1 parity between canonical TypeScript Z_LAYERS and CSS variables in _base.scss.
+ *   2. Detection of hardcoded numeric z-index literals with automated CSS variable autofix.
+ *   3. Prohibition of isolated Z-Index constants declared outside canonical Z_LAYERS.
+ *
+ * Usage:
+ *   node --permission --experimental-strip-types --allow-fs-read=* --allow-fs-write=* scripts/auditors/architecture/validate_z_index.ts
+ *   npm run validate:z-index
+ */
 import { RuleFixContext } from "../../core/auditContract.js";
 import { FileScanAuditor, FileScanRootsOptions } from "../../core/auditorBase.js";
 import { fixZIndexLiteral } from "../../analyzers/zIndexRules.js";

@@ -1,7 +1,7 @@
-import { GSAP_MIGRATION_RULE_GUIDES } from "../core/gsapMigrationGuides.js";
-import { themeStyles } from "../core/unifiedTheme.js";
 import { styleText } from "node:util";
 import boxen from "boxen";
+import { GSAP_MIGRATION_RULE_GUIDES } from "../core/gsapMigrationGuides.js";
+import { themeStyles } from "../core/unifiedTheme.js";
 // src/cli/guideRenderer.ts
 /**
 * src/cli/guideRenderer.ts

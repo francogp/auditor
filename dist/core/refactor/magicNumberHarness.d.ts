@@ -1,3 +1,10 @@
+/**
+ * src/core/refactor/magicNumberHarness.ts
+ *
+ * CANONICAL POLYGLOT MAGIC LITERAL & DESIGN TOKEN REFACTORING HARNESS
+ * Applies surgical AST span replacements across TypeScript, Vue SFCs, and SCSS.
+ * Enforces strict pre-flight constant hygiene to prevent duplicate/bad-name regressions.
+ */
 import { MagicRefactorPlan } from "./magicContracts.js";
 export declare const FORBIDDEN_GENERIC_NAMES_LIST: readonly ["ID", "NAME", "TYPE", "KEY", "INDEX", "COUNT", "DEFAULT", "SIZE", "MAX", "MIN", "VAL", "VALUE", "ITEM", "STATE", "MODE", "TAG", "DATA", "INFO", "OPTIONS", "CONFIG", "RESULT", "STATUS"];
 export type ForbiddenGenericName = (typeof FORBIDDEN_GENERIC_NAMES_LIST)[number];

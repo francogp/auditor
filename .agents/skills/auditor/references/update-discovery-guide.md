@@ -33,6 +33,8 @@ Inspect `package.json#name` at the active workspace root first:
 2. **Libraries, Compatibility Guard & Changelogs (Phase 2)**:
    - Run `npm outdated --json` AND `npm run auditor:dependencies` (plus `npm run auditor:update check` in `CONSUMER_PROJECT`). Never use `node -e` to inspect `package.json`.
    - **Compatibility & Ceiling Guard**: Cross-check every outdated package against `AUDITOR_MAXIMUM_VERSIONS` (e.g. `typescript >= 7.0.0`, which drops `ts.createProgram()` and breaks AST analyzers / `vue-tsc`) and `vite-plus` toolchain pinning (`@vitest/coverage-v8`, `vitest`, `vite`). Mark held/pinned packages explicitly as `HOLD / PINNED` — NEVER place them in "Safe Updates" batches.
+   - **Coupled Toolchain Upgrades (`vite-plus` + `@vitest/coverage-v8`)**: Only mark `@vitest/coverage-v8` as `HOLD / PINNED` when `vite-plus` itself is held; when upgrading `vite-plus`, update `@vitest/coverage-v8` concurrently to match `vite-plus`'s bundled `vitest` version.
+   - **Contract-First Verification**: Before adapting CLI reporters or config validators to a newly upgraded tool (`fallow`, `vite-plus`, etc.), inspect its installed `.d.ts` / `schema.json` output and config contracts rather than trusting legacy test mocks.
    - Fetch official changelogs or GitHub release notes for every outdated package so the **Changelog Summary** column explains real new features, deprecations, and breaking changes rather than version numbers alone.
 3. **Required Project Changes Plan (Phase 3)**:
    - Always close the report with a concrete **Required Project Changes** checklist covering:

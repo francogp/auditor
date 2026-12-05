@@ -1,5 +1,17 @@
-import { SharedAstContext } from "./astContext.js";
+/**
+ * packages/auditor/src/core/auditedDocument.ts
+ *
+ * CENTRAL AUDITED DOCUMENT ENGINE (Node.js 26+ Native)
+ *
+ * Provides a high-performance, immutable abstraction for scanned source files:
+ * 1. O(log N) line and column resolution via binary search over pre-computed line offsets.
+ * 2. Lexical indexing for comments (line, block, HTML) and strings with O(log K) range lookup.
+ * 3. Canonical Vue Single-File Component (SFC) extraction for <script>, <template>, and <style>.
+ * 4. Transparent TypeScript AST generation with line-offset preservation for SFC scripts.
+ * 5. Deterministic auto-fix replacement register applying non-overlapping transformations from end-to-start.
+ */
 import ts from "typescript";
+import { SharedAstContext } from "./astContext.js";
 export interface LineColumnPosition {
   readonly line: number;
   readonly column: number;

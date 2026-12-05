@@ -1,3 +1,14 @@
+/**
+ * src/core/refactor/hygieneRefactorEngine.ts
+ *
+ * CODEBASE HYGIENE REFACTORING ENGINE (Node.js 26+ Native)
+ *
+ * Provides deterministic discovery, Dirac micro-context extraction,
+ * and automated plan-based remediation for:
+ *   1. Explicit member accessibility (`@typescript-eslint/explicit-member-accessibility`)
+ *   2. Modern `globalThis` usage (`unicorn/prefer-global-this`)
+ *   3. Redundant `void` operator expressions (`eslint/no-void`)
+ */
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
 import { AstTextReplacement } from "../astScriptExtractor.js";
 import { BaseRefactorEngine, RefactorEngineOptions } from "./baseRefactorEngine.js";

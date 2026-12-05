@@ -1,8 +1,8 @@
+import childProcess from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
 import { getPackageJson } from "./packageJson.js";
 import { tryOrNull } from "./safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import childProcess from "node:child_process";
 // src/core/npmCommandUtils.ts
 /**
 * src/core/npmCommandUtils.ts
@@ -166,7 +166,7 @@ function populateBinsFromPackageJson(rootDir, scripts, declaredBins) {
 	addPackageDependenciesToBins(pkg.devDependencies, declaredBins);
 }
 function populateInstalledBins(binDir, installedBins) {
-	const entries = tryOrNull(() => fs.existsSync(binDir) ? fs.readdirSync(binDir) : []) ?? [];
+	const entries = tryOrNull(() => fsSync.existsSync(binDir) ? fsSync.readdirSync(binDir) : []) ?? [];
 	for (const entry of entries) {
 		const cleanName = entry.replace(/\.(cmd|ps1|exe)$/i, "");
 		installedBins.add(cleanName);

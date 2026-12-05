@@ -1,4 +1,7 @@
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { GSAP_SCSS_ANIMATION_RULES, MODERN_SCSS_RULES, SCSS_ANIMATION_RULES, UNIVERSAL_SCSS_ANIMATION_RULES, analyzeModernScss } from "../../analyzers/scssModernAnalyzer.js";
 import "../../core/auditConfig.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
@@ -6,9 +9,6 @@ import { BaseAuditor, FileScanAuditor, LIGHT_RULE_CAPABILITIES, createRuleCapabi
 import { hasPackageDependency } from "../../core/packageJson.js";
 import { stripCommentsAndStrings } from "../../core/scannerUtils.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_scss_architecture.ts
 enableCompileCache();
 const SCSS_ARCHITECTURE_RULES = [
@@ -135,9 +135,9 @@ var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 					sfcMutated = true;
 				});
 			}
-			if (isFix && sfcMutated) fs.writeFileSync(absFile, updatedSfc, "utf-8");
+			if (isFix && sfcMutated) fsSync.writeFileSync(absFile, updatedSfc, "utf-8");
 		} else if (isScssFile || isCssFile) this.auditStyleBlockRules(relPath, content, 1, false, (fixedStyle) => {
-			fs.writeFileSync(absFile, fixedStyle, "utf-8");
+			fsSync.writeFileSync(absFile, fixedStyle, "utf-8");
 		});
 	}
 	auditStyleBlockRules(relPath, styleContent, startLine, isScoped, onFixed) {

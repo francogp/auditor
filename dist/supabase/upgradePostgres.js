@@ -1,9 +1,9 @@
-import { safeReadFile, safeResolve, safeWriteFile } from "../core/safePath.js";
-import { tryCatchSync } from "../core/safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
+import fsSync from "node:fs";
+import path from "node:path";
+import { safeReadFile, safeResolve, safeWriteFile } from "../core/safePath.js";
+import { tryCatchSync } from "../core/safeUtils.js";
 // src/supabase/upgradePostgres.ts
 /**
 * src/supabase/upgradePostgres.ts
@@ -17,7 +17,7 @@ import crypto from "node:crypto";
 */
 function findUpstreamUpgradeScript(dockerDir, targetMajor) {
 	const exact = path.join(dockerDir, "utils", `upgrade-pg${targetMajor}.sh`);
-	if (fs.existsSync(exact)) return exact;
+	if (fsSync.existsSync(exact)) return exact;
 	return null;
 }
 /**
@@ -77,11 +77,11 @@ function queryTableCounts(containerName) {
 async function backupDbConfigVolume(dbConfigVolume, scratchDir) {
 	if (!dockerVolumeExists(dbConfigVolume)) return;
 	const dbConfigBackupDir = path.join(scratchDir, "db-config-backup");
-	await fs.promises.mkdir(dbConfigBackupDir, {
+	await fsSync.promises.mkdir(dbConfigBackupDir, {
 		recursive: true,
 		mode: 448
 	});
-	await fs.promises.chmod(dbConfigBackupDir, 448);
+	await fsSync.promises.chmod(dbConfigBackupDir, 448);
 	const srcMount = [dbConfigVolume, "/src:ro"].join(":");
 	const dstMount = [dbConfigBackupDir, "/dst"].join(":");
 	execFileSync("docker", [
@@ -110,11 +110,11 @@ async function runUpgradePostgres(projectRoot, config, options) {
 	if (!upstreamScript && !options.liteProfileName) throw new Error(`Official upstream upgrade script 'utils/upgrade-pg${options.targetMajor}.sh' not found in '${dockerDir}'. Run 'auditor-supabase clone' first.`);
 	const stamp = Temporal.Now.instant().toString().replaceAll(/[:.]/gu, "-");
 	const scratchDir = safeResolve(projectRoot, "scratch", "supabase-upgrades", stamp);
-	await fs.promises.mkdir(scratchDir, {
+	await fsSync.promises.mkdir(scratchDir, {
 		recursive: true,
 		mode: 448
 	});
-	await fs.promises.chmod(scratchDir, 448);
+	await fsSync.promises.chmod(scratchDir, 448);
 	const backupPath = path.join(scratchDir, "backup.sql");
 	if (!tryCatchSync(() => execFileSync("docker", ["info"], { stdio: "ignore" })).ok) throw new Error("Docker daemon is not running or accessible.");
 	if (!dockerVolumeExists(options.fromVolume)) throw new Error(`Source Docker volume '${options.fromVolume}' does not exist.`);
@@ -186,8 +186,8 @@ async function runUpgradePostgres(projectRoot, config, options) {
 			if (postCount !== void 0 && postCount !== preCount) process.stderr.write(`Warning: row count difference on '${tbl}' (before=${preCount}, after=${postCount}).\n`);
 		}
 	}
-	if (fs.existsSync(backupPath)) await fs.promises.chmod(backupPath, 384);
-	const backupBytes = fs.existsSync(backupPath) ? Buffer.from(await safeReadFile(backupPath), "utf8") : Buffer.from("");
+	if (fsSync.existsSync(backupPath)) await fsSync.promises.chmod(backupPath, 384);
+	const backupBytes = fsSync.existsSync(backupPath) ? Buffer.from(await safeReadFile(backupPath), "utf8") : Buffer.from("");
 	const manifest = createUpgradeManifest({
 		fromVolume: options.fromVolume,
 		toVolume: options.toVolume,
@@ -203,7 +203,7 @@ async function runUpgradePostgres(projectRoot, config, options) {
 		tableCounts: Object.fromEntries(manifest.tableCounts)
 	};
 	await safeWriteFile(manifestPath, `${JSON.stringify(serializableManifest, null, 2)}\n`);
-	await fs.promises.chmod(manifestPath, 384);
+	await fsSync.promises.chmod(manifestPath, 384);
 	process.stdout.write(`Cleanup: once verified, remove temporary upgrade artifacts with 'rm -rf ${scratchDir}'.\n`);
 	return manifest;
 }

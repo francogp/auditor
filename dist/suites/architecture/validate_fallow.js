@@ -1,3 +1,6 @@
+import { execSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES } from "../../cli/cliUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { ensureMandatoryDirectoriesExist } from "../../core/auditBootstrap.js";
@@ -9,9 +12,6 @@ import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { resolveFallowBinary } from "./validate_similar_code.js";
-import path from "node:path";
-import fs from "node:fs";
-import { execSync } from "node:child_process";
 // src/suites/architecture/validate_fallow.ts
 /**
 * packages/auditor/src/suites/architecture/validate_fallow.ts
@@ -561,7 +561,7 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 			const healthArgs = [];
 			healthArgs.push("--targets", "--report-only");
 			const covPath = path.resolve(this.projectRoot, "coverage/coverage-final.json");
-			if (fs.existsSync(covPath)) healthArgs.push("--coverage", "coverage/coverage-final.json");
+			if (fsSync.existsSync(covPath)) healthArgs.push("--coverage", "coverage/coverage-final.json");
 			const healthFindings = this.runFallowSubCommand("health", healthArgs, healthRules);
 			allFindings.push(...healthFindings.filter((f) => this.isRuleActiveForCurrentRun(f.ruleId)));
 		}

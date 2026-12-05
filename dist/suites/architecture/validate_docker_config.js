@@ -1,12 +1,12 @@
-import { DOCKERFILE_GOVERNANCE_RULES, DOCKER_GOVERNANCE_RULES, analyzeDockerGovernance, prependBuildkitSyntaxHeader } from "../../analyzers/dockerGovernanceAnalyzer.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import { DOCKERFILE_GOVERNANCE_RULES, DOCKER_GOVERNANCE_RULES, analyzeDockerGovernance, prependBuildkitSyntaxHeader } from "../../analyzers/dockerGovernanceAnalyzer.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
 import "../../core/safePath.js";
 import { parseSupabaseSchemaHeader } from "../../supabase/supabaseConfigTypes.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_docker_config.ts
 /**
 * src/suites/architecture/validate_docker_config.ts
@@ -87,9 +87,9 @@ function buildExcludeGlobs(options) {
 	return Array.from(excludes);
 }
 function discoverDockerTriggerFiles(projectRoot, options) {
-	if (!fs.existsSync(projectRoot)) return [];
+	if (!fsSync.existsSync(projectRoot)) return [];
 	const excludes = buildExcludeGlobs(options);
-	const matches = fs.globSync([...DOCKER_TRIGGER_PATTERNS], {
+	const matches = fsSync.globSync([...DOCKER_TRIGGER_PATTERNS], {
 		cwd: projectRoot,
 		exclude: excludes
 	});
@@ -111,7 +111,7 @@ function resolveDockerTriggerContext(projectRoot, supabaseDocker, dockerConfig, 
 	});
 	return {
 		triggerFiles,
-		isActive: triggerFiles.length > 0 || fs.existsSync(path.join(projectRoot, ".dockerignore")) || Boolean(supabaseDocker?.enabled)
+		isActive: triggerFiles.length > 0 || fsSync.existsSync(path.join(projectRoot, ".dockerignore")) || Boolean(supabaseDocker?.enabled)
 	};
 }
 function isDockerProjectContext(projectRoot, supabaseDocker, dockerConfig, pathsConfig) {
@@ -265,7 +265,7 @@ var ValidateDockerConfigAuditor = class extends BaseAuditor {
 	inspectDockerignoreContents(resolvedPath, relPath, isFix, supabaseDocker) {
 		let rawContent;
 		try {
-			rawContent = fs.readFileSync(resolvedPath, "utf8");
+			rawContent = fsSync.readFileSync(resolvedPath, "utf8");
 		} catch {
 			this.runSubAuditorSync("dockerignore-missing", () => {
 				this.addViolation({
@@ -324,7 +324,7 @@ var ValidateDockerConfigAuditor = class extends BaseAuditor {
 			let addition = "";
 			if (toAppend.length > 0) addition += "\n" + toAppend.join("\n") + "\n";
 			if (supabaseToAppend.length > 0) addition += "\n# Supabase Docker managed artifacts\n" + supabaseToAppend.join("\n") + "\n";
-			fs.appendFileSync(resolvedPath, addition, "utf8");
+			fsSync.appendFileSync(resolvedPath, addition, "utf8");
 		}
 	}
 	auditDockerGovernanceFiles(options) {
@@ -364,9 +364,9 @@ var ValidateDockerConfigAuditor = class extends BaseAuditor {
 					if (isFix && ruleId === "docker-missing-buildkit-syntax") {
 						const absPath = path.join(this.projectRoot, f.file);
 						try {
-							const raw = fs.readFileSync(absPath, "utf8");
+							const raw = fsSync.readFileSync(absPath, "utf8");
 							const updated = prependBuildkitSyntaxHeader(raw);
-							if (updated !== raw) fs.writeFileSync(absPath, updated, "utf8");
+							if (updated !== raw) fsSync.writeFileSync(absPath, updated, "utf8");
 						} catch {
 							this.addViolation({
 								ruleId: f.ruleId,
@@ -414,7 +414,7 @@ function collectExistingSupabaseArtifacts(projectRoot, config) {
 		if (!profile.enabled) continue;
 		pushCandidateArtifact(candidates, resolveWithinProjectRoot(projectRoot, config.supabaseDir, "generated", "lite", name, "docker-compose.yml"), false);
 	}
-	return candidates.filter((entry) => fs.existsSync(entry.absPath));
+	return candidates.filter((entry) => fsSync.existsSync(entry.absPath));
 }
 function auditSupabaseSchemaVersion(auditor, supabaseDocker) {
 	if (!supabaseDocker?.enabled || !supabaseDocker.supabaseDir.trim()) {
@@ -428,7 +428,7 @@ function auditSupabaseSchemaVersion(auditor, supabaseDocker) {
 	}
 	for (const artifact of artifacts) {
 		const relArtifact = normalizePosixPath(path.relative(auditor.projectRoot, artifact.absPath));
-		const content = fs.readFileSync(artifact.absPath, "utf8");
+		const content = fsSync.readFileSync(artifact.absPath, "utf8");
 		const foundVersion = parseSupabaseSchemaHeader(content);
 		if (foundVersion !== null && foundVersion >= 4) continue;
 		const foundLabel = foundVersion === null ? "unversioned" : `v${foundVersion}`;

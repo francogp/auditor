@@ -1,8 +1,8 @@
+import { createHash } from "node:crypto";
+import fsSync from "node:fs";
+import path from "node:path";
 import { runGit } from "../core/configRatchet.js";
 import { toPosixRelative } from "../core/safePath.js";
-import path from "node:path";
-import fs from "node:fs";
-import { createHash } from "node:crypto";
 // src/cli/auditRatchet.ts
 /**
 * src/cli/auditRatchet.ts
@@ -39,7 +39,7 @@ function createLineReader(projectRoot) {
 	return (file, line) => {
 		const text = cache.getOrInsertComputed(file, () => {
 			const absolute = path.resolve(projectRoot, file);
-			return fs.existsSync(absolute) && fs.statSync(absolute).isFile() ? fs.readFileSync(absolute, "utf-8").split(/\r?\n/u) : null;
+			return fsSync.existsSync(absolute) && fsSync.statSync(absolute).isFile() ? fsSync.readFileSync(absolute, "utf-8").split(/\r?\n/u) : null;
 		})?.[line - 1];
 		return text === void 0 ? null : text.trim().replaceAll(/\s+/gu, " ");
 	};
@@ -91,7 +91,7 @@ function parseBaseline(raw, origin) {
 }
 /** Returns a human-readable defect for a malformed local baseline, or null when it is valid. */
 function describeBaselineDefect(projectRoot, baselineFile) {
-	const raw = fs.readFileSync(path.resolve(projectRoot, baselineFile), "utf-8");
+	const raw = fsSync.readFileSync(path.resolve(projectRoot, baselineFile), "utf-8");
 	try {
 		parseBaseline(raw, baselineFile);
 		return null;
@@ -118,7 +118,7 @@ function readProductionBaseline(projectRoot, ratchet) {
 }
 function readLocalBaseline(projectRoot, ratchet) {
 	const absolute = path.resolve(projectRoot, ratchet.baselineFile);
-	return fs.existsSync(absolute) ? parseBaseline(fs.readFileSync(absolute, "utf-8"), ratchet.baselineFile) : null;
+	return fsSync.existsSync(absolute) ? parseBaseline(fsSync.readFileSync(absolute, "utf-8"), ratchet.baselineFile) : null;
 }
 function loadAuthoritativeBaseline(projectRoot, ratchet) {
 	const production = readProductionBaseline(projectRoot, ratchet);
@@ -167,8 +167,8 @@ function runWarningRatchet(projectRoot, ratchet, results, allowShrink) {
 	const resolvedCount = baseline.warnings.filter((w) => !skippedSuites.has(w.suiteId) && !currentSet.has(w.fingerprint)).length;
 	const absolute = path.resolve(projectRoot, ratchet.baselineFile);
 	const serialized = serializeBaseline([...current, ...carried]);
-	const baselineUpdated = allowShrink && newWarnings.length === 0 && fs.readFileSync(absolute, "utf-8") !== serialized;
-	if (baselineUpdated) fs.writeFileSync(absolute, serialized, "utf-8");
+	const baselineUpdated = allowShrink && newWarnings.length === 0 && fsSync.readFileSync(absolute, "utf-8") !== serialized;
+	if (baselineUpdated) fsSync.writeFileSync(absolute, serialized, "utf-8");
 	return {
 		source,
 		newWarnings,
@@ -181,8 +181,8 @@ function initWarningBaseline(projectRoot, ratchet, results) {
 	if (readProductionBaseline(projectRoot, ratchet) !== null) throw new Error(`[Ratchet] '${ratchet.baselineFile}' already exists at '${ratchet.productionRef}'. The baseline can only shrink; fix new warnings instead of re-initializing.`);
 	const current = fingerprintWarnings(results, projectRoot);
 	const absolute = path.resolve(projectRoot, ratchet.baselineFile);
-	fs.mkdirSync(path.dirname(absolute), { recursive: true });
-	fs.writeFileSync(absolute, serializeBaseline(current), "utf-8");
+	fsSync.mkdirSync(path.dirname(absolute), { recursive: true });
+	fsSync.writeFileSync(absolute, serializeBaseline(current), "utf-8");
 	return current.length;
 }
 export { RATCHET_SOURCES, describeBaselineDefect, initWarningBaseline, isBootstrapableUnresolvedRef, resolveGitCommit, runWarningRatchet };

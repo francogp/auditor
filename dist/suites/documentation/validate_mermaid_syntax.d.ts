@@ -1,3 +1,8 @@
+/**
+ * @file validate_mermaid_syntax.ts
+ * @description Sub-auditor that validates syntax and escapes in Mermaid diagrams within Markdown files
+ * using the official modern Mermaid engine (mermaid.parse).
+ */
 import { Brand } from "../../core/auditContract.js";
 import { FileScanAuditor, FileScanRootsOptions } from "../../core/auditorBase.js";
 export declare const MERMAID_SYNTAX_RULES: readonly ["mermaid-syntax-error", "mermaid-unquoted-special-chars"];

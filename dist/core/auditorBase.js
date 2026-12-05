@@ -1,16 +1,22 @@
-import { AUDITOR_DIR, AUDIT_CONFIG_FILE } from "./auditConfigTypes.js";
+import fsSync from "node:fs";
+import fs from "node:fs/promises";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import { styleText } from "node:util";
 import { AUDIT_EXECUTION_PHASES, AUDIT_EXECUTION_SPEEDS, SPEED_RANK, collectAuditorThirdPartyToolErrors, computeResultsFixableViolations, countFixableFindings, deriveCanonicalAuditorScript, normalizeSpeeds, resolveEffectiveSpeed } from "./auditContract.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "./cli/cittyHarness.js";
+import { AUDITOR_DIR, AUDIT_CONFIG_FILE } from "./auditConfigTypes.js";
 import "./permissionGuard.js";
 import { getAuditConfig, loadAuditConfig } from "./auditConfigLoader.js";
 import { ConfigFileRegistry } from "./configFileRegistry.js";
 import { GitIgnoreMatcher } from "./gitignoreMatcher.js";
 import { GitIgnoreRegistry } from "./gitIgnoreRegistry.js";
 import { PackageScriptRegistry } from "./packageScriptRegistry.js";
+import { REMEDIATION_PHASE_IDS, isRemediationPhaseId } from "./remediationPhases.js";
 import { Z_LAYERS, getEffectiveZLayers, resolveZLayersScssPath } from "./auditZLayers.js";
 import { isExemptFile } from "./auditPathPredicates.js";
-import { REMEDIATION_PHASE_IDS, isRemediationPhaseId } from "./remediationPhases.js";
 import { safeReadFileSync, safeStatSync, tryOrDefault, tryOrNull } from "./safeUtils.js";
+import ts from "typescript";
 import { isMainModule } from "../cli/cliUtils.js";
 import "./auditConfig.js";
 import { DEFAULT_AUDIT_CONFIG } from "./auditConfigDefaults.js";
@@ -26,12 +32,6 @@ import { renderAuditTaskRow, renderBanner, renderSimilarCodeWarningBanner } from
 import { ALWAYS_IGNORE_DIRS, SuiteIgnoreRegistry, getDynamicCachePaths, getEffectiveUnignoreDirs, registerDynamicCachePath } from "./canonicalIgnoreRegistry.js";
 import { renderFindingsDetail } from "./fileTreeRenderer.js";
 import { SKILLS_LOCK_CANDIDATE_PATHS, clearLockedSkillsCache, isLockedSkillPath, loadLockedSkills } from "./lockedSkills.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import fs$1 from "node:fs/promises";
-import { styleText } from "node:util";
-import ts from "typescript";
 // src/core/auditorBase.ts
 /**
 * scripts/lib/auditorBase.ts
@@ -180,11 +180,11 @@ function processDirentEntry(entry, dir, ctx) {
 	return [];
 }
 function walkRepositoryFiles(dir, ctx) {
-	if (!fs.existsSync(dir)) return [];
-	if (fs.statSync(dir).isFile()) return collectAllowedSingleFile(dir, ctx);
+	if (!fsSync.existsSync(dir)) return [];
+	if (fsSync.statSync(dir).isFile()) return collectAllowedSingleFile(dir, ctx);
 	let entries;
 	try {
-		entries = fs.readdirSync(dir, { withFileTypes: true });
+		entries = fsSync.readdirSync(dir, { withFileTypes: true });
 	} catch {
 		return [];
 	}
@@ -221,15 +221,15 @@ async function persistAuditJsonReport(result, config, outputOption) {
 	const targetJsonPath = path.join(scratchFamilyDir, `${config.id}.json`);
 	const latestJsonPath = path.resolve(process.cwd(), "scratch/audits", `latest_${config.id}.json`);
 	try {
-		await fs$1.mkdir(scratchFamilyDir, { recursive: true });
+		await fs.mkdir(scratchFamilyDir, { recursive: true });
 		const jsonString = JSON.stringify(result, null, 2);
-		await fs$1.writeFile(targetJsonPath, jsonString, "utf-8");
-		await fs$1.writeFile(latestJsonPath, jsonString, "utf-8");
+		await fs.writeFile(targetJsonPath, jsonString, "utf-8");
+		await fs.writeFile(latestJsonPath, jsonString, "utf-8");
 		if (typeof outputOption === "string" && outputOption) {
 			const relOut = path.relative(process.cwd(), path.resolve(process.cwd(), outputOption));
 			if (!relOut.startsWith("..") && !path.isAbsolute(relOut)) {
 				const outPath = path.resolve(process.cwd(), outputOption);
-				await fs$1.writeFile(outPath, jsonString, "utf-8");
+				await fs.writeFile(outPath, jsonString, "utf-8");
 			}
 		}
 	} catch (err) {
@@ -409,7 +409,7 @@ function setupAuditor(config) {
 		},
 		getAst: (relPath, content) => {
 			const fullPath = path.isAbsolute(relPath) ? relPath : path.resolve(projectRoot, relPath);
-			const raw = content !== void 0 ? content : fs.existsSync(fullPath) ? fs.readFileSync(fullPath, "utf-8") : "";
+			const raw = content !== void 0 ? content : fsSync.existsSync(fullPath) ? fsSync.readFileSync(fullPath, "utf-8") : "";
 			const sf = new AuditedDocument(fullPath, raw, relPath).getAst();
 			if (sf) return sf;
 			return ts.createSourceFile(path.basename(fullPath), raw, ts.ScriptTarget.Latest, true);
@@ -417,7 +417,7 @@ function setupAuditor(config) {
 		checkFiles: async () => {
 			if (!config.requiredFiles || config.requiredFiles.length === 0) return;
 			try {
-				for (const file of config.requiredFiles) await fs$1.access(file);
+				for (const file of config.requiredFiles) await fs.access(file);
 			} catch (_err) {
 				console.error(styleText("red", `❌ Required files not found or inaccessible:\n${config.requiredFiles.map((f) => `   - ${f}`).join("\n")}`));
 				if (isSubprocess) throw new Error(`Required files not found: ${config.requiredFiles.join(", ")}`, { cause: _err });
@@ -1415,7 +1415,7 @@ var BaseAuditor = class BaseAuditor {
 		const candidates = requirement.candidateFiles && requirement.candidateFiles.length > 0 ? requirement.candidateFiles : [requirement.file];
 		for (const candidate of candidates) {
 			const fullPath = path.resolve(this.projectRoot, candidate);
-			if (fs.existsSync(fullPath)) {
+			if (fsSync.existsSync(fullPath)) {
 				this.recordScanned(toPosixRelative(this.projectRoot, fullPath));
 				return fullPath;
 			}
@@ -1425,13 +1425,13 @@ var BaseAuditor = class BaseAuditor {
 	async scaffoldDefaultConfigFile(requirement, config) {
 		if (requirement.ruleId) this.markRuleEvaluated(requirement.ruleId);
 		const targetPath = path.resolve(this.projectRoot, requirement.file);
-		fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+		fsSync.mkdirSync(path.dirname(targetPath), { recursive: true });
 		const content = await requirement.generateDefaultContent({
 			projectRoot: this.projectRoot,
 			packageName: this.packageName,
 			config
 		});
-		if (!fs.existsSync(targetPath)) fs.writeFileSync(targetPath, content, "utf-8");
+		if (!fsSync.existsSync(targetPath)) fsSync.writeFileSync(targetPath, content, "utf-8");
 		this.recordScanned(toPosixRelative(this.projectRoot, targetPath));
 		return {
 			resolvedPath: targetPath,
@@ -1711,7 +1711,7 @@ var BaseAuditor = class BaseAuditor {
 			if (isPathExempt(relPath, exempts)) continue;
 			let content;
 			try {
-				content = fs.readFileSync(file, "utf-8");
+				content = fsSync.readFileSync(file, "utf-8");
 			} catch {
 				this.unrecordScanned(relPath);
 				continue;
@@ -2027,7 +2027,7 @@ var FileScanAuditor = class extends BaseAuditor {
 		const relPath = normalizePosixPath(path.relative(this.projectRoot, file));
 		let content;
 		try {
-			content = fs.readFileSync(file, "utf-8");
+			content = fsSync.readFileSync(file, "utf-8");
 		} catch {
 			this.unrecordScanned(relPath);
 			return;

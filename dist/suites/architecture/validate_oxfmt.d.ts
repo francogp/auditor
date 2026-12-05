@@ -1,3 +1,17 @@
+/**
+ * src/suites/architecture/validate_oxfmt.ts
+ *
+ * OXFMT & VITE+ CODE FORMATTING HYGIENE AUDITOR (Node.js 26+ Native)
+ *
+ * Validates project-wide source code formatting hygiene using Oxfmt via Vite+ (`vp fmt`).
+ * In check mode, detects files with formatting deviations.
+ * In fix mode (`auditor fix` or `auditor:fix`), automatically formats the files according
+ * to the canonical format options configured in `audit.config.ts` and `vite.config.ts`.
+ *
+ * Usage:
+ *   node src/suites/architecture/validate_oxfmt.ts
+ *   vp fmt --check
+ */
 import { BaseAuditor } from "../../core/auditorBase.js";
 export declare const OXFMT_RULES: readonly ["oxfmt-violation"];
 export type OxfmtRuleId = (typeof OXFMT_RULES)[number];

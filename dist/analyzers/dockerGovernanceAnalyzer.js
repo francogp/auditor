@@ -1,8 +1,8 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import { isMap, isNode, isScalar, isSeq, parseDocument } from "yaml";
 import { extractCommandsFromDockerfile } from "../core/scriptCommandExtractors.js";
 import { computeRawLineOffsets, getLineFromRawOffsets } from "./modernDomAstUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { isMap, isNode, isScalar, isSeq, parseDocument } from "yaml";
 // src/analyzers/dockerGovernanceAnalyzer.ts
 /**
 * src/analyzers/dockerGovernanceAnalyzer.ts
@@ -570,8 +570,8 @@ function prependBuildkitSyntaxHeader(content) {
 }
 function safeReadUtf8(absPath) {
 	try {
-		if (!fs.existsSync(absPath)) return null;
-		return fs.readFileSync(absPath, "utf8");
+		if (!fsSync.existsSync(absPath)) return null;
+		return fsSync.readFileSync(absPath, "utf8");
 	} catch {
 		return null;
 	}

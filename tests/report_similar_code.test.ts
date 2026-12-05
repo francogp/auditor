@@ -249,4 +249,27 @@ describe('report_similar_code CLI', () => {
 
     logSpy.mockRestore();
   });
+
+  it('fails loud when --min-lines is not a positive integer', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+
+    try {
+      for (const badVal of ['0', 'abc']) {
+        errorSpy.mockClear();
+        exitSpy.mockClear();
+        process.argv = ['node', 'report_similar_code.ts', `--min-lines=${badVal}`];
+        expect(() => runSimilarCodeReport()).toThrow('process.exit');
+        expect(exitSpy).toHaveBeenCalledWith(1);
+        expect(errorSpy.mock.calls.map((c) => c[0]).join('\n')).toContain(
+          'Invalid --min-lines value'
+        );
+      }
+    } finally {
+      errorSpy.mockRestore();
+      exitSpy.mockRestore();
+    }
+  });
 });

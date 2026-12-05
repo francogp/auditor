@@ -1,3 +1,15 @@
+/**
+ * src/suites/architecture/validate_file_encoding.ts
+ *
+ * FILE ENCODING & CHARSET AUDITOR (Node.js 26+ Native)
+ *
+ * Enforces standardized file encoding across the entire repository:
+ *   1. Guarantees all text files are strictly encoded in valid UTF-8.
+ *   2. Prohibits Byte Order Mark (BOM) markers (UTF-8 BOM 0xEF, 0xBB, 0xBF or UTF-16 BOM).
+ *   3. Detects corrupted double-encoded mojibake artifacts (e.g. broken UTF-8 in Latin-1).
+ *   4. Provides auto-fix (--fix / auditor fix) to strip BOM and auto-transcode legacy
+ *      UTF-16LE or Windows-1252 files into clean UTF-8.
+ */
 import { RemediationPhaseId } from "../../core/remediationPhases.js";
 import "../../core/auditContract.js";
 import { FileScanAuditor, FileScanRootsOptions } from "../../core/auditorBase.js";

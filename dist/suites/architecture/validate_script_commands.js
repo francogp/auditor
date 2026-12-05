@@ -1,3 +1,5 @@
+import fsSync from "node:fs";
+import path from "node:path";
 import "../../core/auditConfig.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
@@ -7,8 +9,6 @@ import { evaluateGenericCommandViolation, loadPackageScriptsAndBins } from "../.
 import { isPathContained } from "../../core/safePath.js";
 import { tryOrNull } from "../../core/safeUtils.js";
 import { extractScriptCommands } from "../../core/scriptCommandExtractors.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_script_commands.ts
 /**
 * src/suites/architecture/validate_script_commands.ts
@@ -68,8 +68,8 @@ function collectDockerfiles(rootDir) {
 	const dockerfiles = [];
 	for (const d of CANDIDATE_DOCKER_DIRS) {
 		const absDir = path.resolve(rootDir, d);
-		if (!fs.existsSync(absDir)) continue;
-		const entries = tryOrNull(() => fs.readdirSync(absDir, { withFileTypes: true })) ?? [];
+		if (!fsSync.existsSync(absDir)) continue;
+		const entries = tryOrNull(() => fsSync.readdirSync(absDir, { withFileTypes: true })) ?? [];
 		for (const entry of entries) if (entry.isFile() && isDockerfile(entry.name)) dockerfiles.push(path.resolve(absDir, entry.name));
 	}
 	return dockerfiles;
@@ -77,8 +77,8 @@ function collectDockerfiles(rootDir) {
 function collectWorkflowFiles(rootDir) {
 	const workflowFiles = [];
 	const workflowsDir = path.resolve(rootDir, ".github", "workflows");
-	if (!fs.existsSync(workflowsDir)) return workflowFiles;
-	const entries = tryOrNull(() => fs.readdirSync(workflowsDir, { withFileTypes: true })) ?? [];
+	if (!fsSync.existsSync(workflowsDir)) return workflowFiles;
+	const entries = tryOrNull(() => fsSync.readdirSync(workflowsDir, { withFileTypes: true })) ?? [];
 	for (const entry of entries) if (entry.isFile() && (entry.name.endsWith(".yml") || entry.name.endsWith(".yaml"))) workflowFiles.push(path.resolve(workflowsDir, entry.name));
 	return workflowFiles;
 }
@@ -176,7 +176,7 @@ var ValidateScriptCommandsAuditor = class extends BaseAuditor {
 			this.recordScanned(relPosix);
 			let content;
 			try {
-				content = fs.readFileSync(absFile, "utf8");
+				content = fsSync.readFileSync(absFile, "utf8");
 			} catch {
 				continue;
 			}

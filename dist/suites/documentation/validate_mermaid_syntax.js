@@ -1,9 +1,9 @@
-import { BaseAuditor, FileScanAuditor, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
-import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
 import { JSDOM } from "jsdom";
+import { BaseAuditor, FileScanAuditor, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
+import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
 // src/suites/documentation/validate_mermaid_syntax.ts
 /**
 * @file validate_mermaid_syntax.ts
@@ -242,7 +242,7 @@ var ValidateMermaidSyntaxAuditor = class extends FileScanAuditor {
 		}
 		if (isFix && fileModified) {
 			const absPath = path.resolve(this.projectRoot, relPath);
-			if (fs.existsSync(absPath)) fs.writeFileSync(absPath, lines.join("\n"), "utf-8");
+			if (fsSync.existsSync(absPath)) fsSync.writeFileSync(absPath, lines.join("\n"), "utf-8");
 		}
 	}
 	async runAudit() {

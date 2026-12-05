@@ -1,3 +1,9 @@
+/**
+ * packages/auditor/src/core/auditConfigLayout.ts
+ *
+ * Layout governance and rule disablement assertions for audit configurations.
+ * Enforces pre-.auditor/ directory migration and rule severity evaluation.
+ */
 import { AUDITOR_DIR, AUDIT_CONFIG_FILE, LEGACY_ROOT_CONFIG_FILES } from "./auditConfigTypes.js";
 /**
  * Fails loudly when a configuration still lives at the project root (pre-`.auditor/` layout).

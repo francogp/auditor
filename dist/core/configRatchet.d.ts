@@ -1,5 +1,22 @@
-import { TranscriptVerifierOptions } from "./transcriptAuthorizationVerifier.js";
+/**
+ * src/core/configRatchet.ts
+ *
+ * UNIDIRECTIONAL ONLINE CONFIG RATCHET (Phase: 'setup')
+ *
+ * Protects project architectural configurations against unauthorized rule relaxations
+ * or exemptions introduced by AI agents or developers to make tests pass:
+ *
+ * 1. Online SSoT: Compares local configurations against `origin/main` (or configured productionRef).
+ * 2. Hardening Allowed (Local >= OnlineMain): Removing exemptions, raising coverage/similarity floors,
+ *    lowering complexity ceilings, enabling suites, promoting linter rules passes automatically with 0 friction.
+ * 3. Relaxation Blocked (Local < OnlineMain): Adding exemptions, disabling suites, lowering floors,
+ *    raising ceilings, or changing ratchet.productionRef generates a deterministic `RELAX-<8hex>` code
+ *    and blocks in phase: 'setup'.
+ * 4. Antigravity Native Authorization: If `RELAX-<8hex>` is verified in Antigravity's conversation transcript
+ *    from a USER_EXPLICIT step with zero model tampering, the relaxation is accepted.
+ */
 import ts from "typescript";
+import { TranscriptVerifierOptions } from "./transcriptAuthorizationVerifier.js";
 export declare function astExpressionToPlainValue(expr: ts.Expression): unknown;
 export declare function parseAuditConfigTextToRecord(code: string): Record<string, unknown> | null;
 export type RelaxationCode = `RELAX-${string}` & {

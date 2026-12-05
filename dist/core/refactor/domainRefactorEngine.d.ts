@@ -1,3 +1,10 @@
+/**
+ * src/core/refactor/domainRefactorEngine.ts
+ *
+ * DOMAIN TYPE & BRANDED ID GOVERNANCE REFACTORING ENGINE (Node.js 26+ Native)
+ * Provides deterministic discovery, Dirac micro-context extraction,
+ * and automated plan-based remediation for naked strings, unfrozen catalogs, and unbranded IDs.
+ */
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
 import { BaseRefactorEngine, RefactorEngineOptions } from "./baseRefactorEngine.js";
 import { DomainFindingItem, DomainFindingKind, DomainRefactorPlan } from "./refactorContracts.js";

@@ -1,8 +1,8 @@
+import fsSync from "node:fs";
+import path from "node:path";
 import { getAuditConfig } from "./auditConfigLoader.js";
 import { normalizePosixPath } from "./reportUtils.js";
 import { safeJsonParse, safeReadFileSync, tryOrNull } from "./safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/core/lockedSkills.ts
 /**
 * src/core/lockedSkills.ts
@@ -37,7 +37,7 @@ function resolveSkillsLockCandidates(projectRoot) {
 	const config = tryOrNull(() => getAuditConfig(projectRoot));
 	if (config?.paths?.skillsLockFile && !candidatePaths.includes(config.paths.skillsLockFile)) candidatePaths.unshift(config.paths.skillsLockFile);
 	const inheritedLock = "node_modules/@francogp/auditor/skills-lock.json";
-	if (fs.existsSync(path.resolve(projectRoot, inheritedLock))) candidatePaths.push(inheritedLock);
+	if (fsSync.existsSync(path.resolve(projectRoot, inheritedLock))) candidatePaths.push(inheritedLock);
 	return candidatePaths;
 }
 /**
@@ -48,10 +48,10 @@ function resolveSkillsLockCandidates(projectRoot) {
 function loadAuditorOwnedSkills(projectRoot = process.cwd()) {
 	const owned = /* @__PURE__ */ new Set();
 	const auditorLockPath = path.resolve(projectRoot, "node_modules/@francogp/auditor/skills-lock.json");
-	if (fs.existsSync(auditorLockPath)) for (const skill of parseLockedSkillsFile(auditorLockPath)) owned.add(skill);
+	if (fsSync.existsSync(auditorLockPath)) for (const skill of parseLockedSkillsFile(auditorLockPath)) owned.add(skill);
 	const auditorSkillsDir = path.resolve(projectRoot, "node_modules/@francogp/auditor/.agents/skills");
-	if (fs.existsSync(auditorSkillsDir)) {
-		const entries = tryOrNull(() => fs.readdirSync(auditorSkillsDir, { withFileTypes: true }));
+	if (fsSync.existsSync(auditorSkillsDir)) {
+		const entries = tryOrNull(() => fsSync.readdirSync(auditorSkillsDir, { withFileTypes: true }));
 		for (const entry of entries ?? []) if (entry.isDirectory()) owned.add(entry.name.toLowerCase());
 	}
 	return owned;

@@ -1,3 +1,16 @@
+/**
+ * src/suites/architecture/validate_playwright_config.ts
+ *
+ * PLAYWRIGHT E2E CONFIGURATION & HYGIENE AUDITOR (Node.js 26+ Native)
+ *
+ * Enforces standardized end-to-end testing configurations across Playwright suites:
+ *   1. Conditionally active only when @playwright/test is declared in package.json or an e2e directory exists.
+ *   2. Guarantees playwright.config.ts exists on disk; auto-scaffolds in --fix mode.
+ *   3. Enforces standard baseline directives:
+ *      - timeout (bounded execution time)
+ *      - reporter (structured output)
+ *      - trace / screenshot on failure
+ */
 import { AuditorConfigFileRequirement } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
 export declare const PLAYWRIGHT_CONFIG_RULES: readonly ["playwright-config-missing", "playwright-config-missing-setting", "playwright-browser-missing"];

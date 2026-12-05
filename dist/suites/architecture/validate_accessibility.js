@@ -1,14 +1,14 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { MODERN_ACCESSIBILITY_RULES, analyzeModernAccessibility, fixViewportZoomLockContent } from "../../analyzers/accessibilityModernAnalyzer.js";
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { SharedAstContext } from "../../core/astContext.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, createUniformRemediationPhases, createUniformRuleCapabilities } from "../../core/auditorBase.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { extractSfcScriptContent, parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_accessibility.ts
 enableCompileCache();
 const INDEX_HTML_FILE = "index.html";
@@ -221,7 +221,7 @@ var ValidateAccessibilityAuditor = class extends BaseAuditor {
 			this.recordScanned(relFile);
 			let content;
 			try {
-				content = fs.readFileSync(absFile, "utf-8");
+				content = fsSync.readFileSync(absFile, "utf-8");
 			} catch {
 				continue;
 			}
@@ -245,7 +245,7 @@ var ValidateAccessibilityAuditor = class extends BaseAuditor {
 			});
 			if (isFix && modernRes.fixedContent !== void 0) {
 				const updatedSfc = content.slice(0, blocks.template.contentStartIndex) + modernRes.fixedContent + content.slice(blocks.template.contentStartIndex + templateContent.length);
-				fs.writeFileSync(absFile, updatedSfc, "utf-8");
+				fsSync.writeFileSync(absFile, updatedSfc, "utf-8");
 			}
 		}
 		this.runSubAuditorSync("a11y-img-alt", () => {
@@ -392,11 +392,11 @@ var ValidateAccessibilityAuditor = class extends BaseAuditor {
 	}
 	auditIndexViewport() {
 		const indexPath = path.resolve(this.projectRoot, INDEX_HTML_FILE);
-		if (!fs.existsSync(indexPath)) {
+		if (!fsSync.existsSync(indexPath)) {
 			this.markRuleNotApplicable("a11y-viewport-zoom-lock", `${INDEX_HTML_FILE} does not exist at project root`);
 			return;
 		}
-		const content = fs.readFileSync(indexPath, "utf-8");
+		const content = fsSync.readFileSync(indexPath, "utf-8");
 		this.recordScanned(INDEX_HTML_FILE);
 		const viewportMatch = content.match(/<meta\s+name=["']viewport["'][^>]*>/i);
 		if (!viewportMatch) return;
@@ -415,7 +415,7 @@ var ValidateAccessibilityAuditor = class extends BaseAuditor {
 			});
 			if (this.isFixActive()) {
 				const fixed = fixViewportZoomLockContent(content);
-				if (fixed !== void 0) fs.writeFileSync(indexPath, fixed, "utf-8");
+				if (fixed !== void 0) fsSync.writeFileSync(indexPath, fixed, "utf-8");
 			}
 		}
 	}

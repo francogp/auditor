@@ -1,5 +1,16 @@
-import { SharedAstContext } from "../core/astContext.js";
+/**
+ * src/analyzers/vueModernHygieneAnalyzer.ts
+ *
+ * AST-DRIVEN VUE SFC IME & TEMPLATE PURITY ANALYZER (Node.js 26+ Native)
+ *
+ * Uses TypeScript Compiler AST (`SharedAstContext`) to detect:
+ * 1. `ime-unsafe-enter-submit`: Enter key handlers that omit `!event.isComposing`
+ *    guards, causing premature form/chat submission during CJK/mobile IME composition.
+ * 2. `vue-template-no-side-effects`: In-place array mutations (`.sort()`, `.reverse()`,
+ *    `.splice()`) or state assignments inside non-event Vue `<template>` bindings.
+ */
 import ts from "typescript";
+import { SharedAstContext } from "../core/astContext.js";
 export declare const MODERN_VUE_HYGIENE_RULES: readonly ["ime-unsafe-enter-submit", "vue-template-no-side-effects"];
 export type ModernVueHygieneRuleId = (typeof MODERN_VUE_HYGIENE_RULES)[number];
 export interface ModernVueHygieneFinding {

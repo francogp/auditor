@@ -1,3 +1,8 @@
+/**
+ * packages/auditor/src/analyzers/constantRules.ts
+ *
+ * Architecture rules for constant naming hygiene, numeric suffixes, and redundant aliases.
+ */
 import { AuditEngineConfig } from "../core/auditConfigTypes.js";
 import "../index.js";
 import { AuditRule } from "./auditRuleTypes.js";

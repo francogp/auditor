@@ -1,3 +1,10 @@
+/**
+ * packages/auditor/src/core/vitePlusConfigSync.ts
+ *
+ * CANONICAL VITE+ (vp) CONFIGURATION BUILDER & SYNCHRONIZER (Node.js 26+ Native)
+ * Generates and synchronizes vite.config.ts from .auditor/audit.config.ts (SSoT)
+ * using TypeScript Compiler AST (viteConfigAst.ts) and native JSON DTOs.
+ */
 import { AuditConfig } from "./auditConfigTypes.js";
 import "./auditConfig.js";
 import { extractAstPropertyBlock } from "./viteConfigAst.js";

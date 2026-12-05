@@ -2,10 +2,10 @@ import { safeReadFileSync } from "../../core/safeUtils.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
-import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
+import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 // src/suites/persistence/validate_sql_anti_patterns.ts
 /**
 * scripts/auditors/persistence/validate_sql_anti_patterns.ts
@@ -194,7 +194,7 @@ var SqlAntiPatternsAuditor = class extends BaseAuditor {
 	}
 	resolveMigrationScanDirs(migrationsDir, config) {
 		const candidateRoots = /* @__PURE__ */ new Set([this.configuredMigrationsDir]);
-		if (fs.existsSync(migrationsDir)) candidateRoots.add(normalizePosixPath(path.relative(this.projectRoot, migrationsDir)) || this.configuredMigrationsDir);
+		if (fsSync.existsSync(migrationsDir)) candidateRoots.add(normalizePosixPath(path.relative(this.projectRoot, migrationsDir)) || this.configuredMigrationsDir);
 		const allowedDbDirs = config.persistence?.allowedDatabaseDirs ?? [];
 		const supabaseDir = config.persistence?.supabaseDir;
 		for (const sub of allowedDbDirs) {

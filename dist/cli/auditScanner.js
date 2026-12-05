@@ -1,3 +1,6 @@
+import fsSync from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
 import "../core/auditConfig.js";
 import { loadAuditConfig } from "../core/auditConfigLoader.js";
 import { getActiveFamilies } from "../core/auditContract.js";
@@ -9,9 +12,6 @@ import { tryOrNullAsync } from "../core/safeUtils.js";
 import { isSimilarCodeSkipped } from "../suites/architecture/validate_similar_code.js";
 import { buildTaskCliArguments, createAuditTaskDefinition, formatTaskTitle, getPermissionsForTask, getTimeoutForTask, shouldSkipTaskByCapabilities, shouldSkipTaskByFilters } from "./auditTaskFactory.js";
 import { extractAuditorMetadataFromFile, extractStaticMetadataFromFile } from "./auditorMetadata.js";
-import path from "node:path";
-import fs from "node:fs";
-import fs$1 from "node:fs/promises";
 // src/cli/auditScanner.ts
 /**
 * packages/auditor/src/cli/auditScanner.ts
@@ -53,12 +53,12 @@ function isIgnoredFileEntry(entry) {
 	return entry.includes(".spec.") || entry.includes(".test.") || entry.startsWith("report_") || entry === "audit_rules.ts" || entry === "audit_rules.js" || entry.endsWith("Plugin.ts") || entry.endsWith("Plugin.js");
 }
 async function scanSuiteDirectory(params) {
-	const entries = await tryOrNullAsync(() => fs$1.readdir(params.currentDir));
+	const entries = await tryOrNullAsync(() => fs.readdir(params.currentDir));
 	if (!entries) return;
 	const isBuiltin = params.isBuiltin ?? true;
 	for (const entry of entries) {
 		const fullPath = path.join(params.currentDir, entry);
-		const stat = await fs$1.stat(fullPath);
+		const stat = await fs.stat(fullPath);
 		if (stat.isDirectory()) {
 			if (!entry.startsWith("_") && entry !== "node_modules" && entry !== "lib") await scanSuiteDirectory({
 				...params,
@@ -87,8 +87,8 @@ async function scanSingleExtensionFile(fullPath, extPath, params) {
 async function scanConfigExtensionEntry(extPath, params) {
 	const rootDir = params.options.projectRoot || process.cwd();
 	const fullPath = path.resolve(rootDir, extPath);
-	if (!fs.existsSync(fullPath)) return;
-	const stat = await fs$1.stat(fullPath);
+	if (!fsSync.existsSync(fullPath)) return;
+	const stat = await fs.stat(fullPath);
 	if (stat.isDirectory()) await scanSuiteDirectory({
 		currentDir: fullPath,
 		rootDir: fullPath,

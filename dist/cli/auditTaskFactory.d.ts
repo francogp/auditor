@@ -1,3 +1,9 @@
+/**
+ * packages/auditor/src/cli/auditTaskFactory.ts
+ *
+ * Task definition construction, permission resolution, and execution filtering
+ * for auditor auto-discovery.
+ */
 import { loadAuditConfig } from "../core/auditConfigLoader.js";
 import "../core/auditConfig.js";
 import { AuditExecutionPhase, AuditExecutionSpeed, AuditFamily, AuditTaskDefinition, AuditorCapabilities } from "../core/auditContract.js";

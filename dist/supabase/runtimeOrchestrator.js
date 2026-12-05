@@ -1,9 +1,9 @@
+import { execFileSync } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
 import { safeResolve } from "../core/safePath.js";
 import { tryCatchSync } from "../core/safeUtils.js";
 import "./supabaseCryptoUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { execFileSync } from "node:child_process";
 // src/supabase/runtimeOrchestrator.ts
 /**
 * src/supabase/runtimeOrchestrator.ts
@@ -19,9 +19,9 @@ const DEFAULT_MIGRATION_EXCLUDE_PATTERNS = ["*.sqlite.sql"];
 * skipping any filename matching `excludePatterns` (defaults to `['*.sqlite.sql']`).
 */
 function listOrderedMigrationFiles(migrationsDir, options = {}) {
-	if (!fs.existsSync(migrationsDir)) return [];
+	if (!fsSync.existsSync(migrationsDir)) return [];
 	const excludePatterns = options.excludePatterns ?? DEFAULT_MIGRATION_EXCLUDE_PATTERNS;
-	const entries = fs.readdirSync(migrationsDir, { withFileTypes: true });
+	const entries = fsSync.readdirSync(migrationsDir, { withFileTypes: true });
 	const files = [];
 	for (const entry of entries) {
 		if (!entry.isFile()) continue;
@@ -119,7 +119,7 @@ function syncDatabaseMigrations(containerName, migrationsDir, options = {}) {
 	const pendingFiles = files.filter((file) => !appliedSet.has(file.version));
 	const skipped = files.length - pendingFiles.length;
 	const pendingEntries = pendingFiles.map((file) => {
-		const sql = fs.readFileSync(file.filePath, "utf8");
+		const sql = fsSync.readFileSync(file.filePath, "utf8");
 		return {
 			file,
 			sql,

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import path from "node:path";
+import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { loadAuditConfig } from "../core/auditConfigLoader.js";
 import { readCoverageLedgers, readLatestCoverageLedgers } from "../core/auditCoverage.js";
@@ -10,8 +12,6 @@ import { AUDITOR_VERSION } from "../core/version.js";
 import { isCoveredBy, listTrackedFiles } from "../suites/architecture/validate_audit_coverage.js";
 import { isHumanConsoleMode, isMainModule } from "./cliUtils.js";
 import "../core/permissionGuard.js";
-import path from "node:path";
-import { styleText } from "node:util";
 // src/cli/report_coverage_map.ts
 /**
 * src/cli/report_coverage_map.ts

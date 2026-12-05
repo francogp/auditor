@@ -1,12 +1,12 @@
 #!/usr/bin/env node
+import { spawn } from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import "./auditTaskFactory.js";
 import { DEFAULT_PERMISSIONS } from "../core/permissionGuard.js";
 import { isMainModule } from "./cliUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
 // src/cli/audit_post_build.ts
 /**
 * src/cli/audit_post_build.ts
@@ -20,7 +20,7 @@ async function runAuditPostBuild(extraArgs = []) {
 	const currentDir = path.dirname(fileURLToPath(import.meta.url));
 	const fullAuditorPath = path.resolve(currentDir, "audit_full.ts");
 	const fullAuditorJsPath = path.resolve(currentDir, "audit_full.js");
-	const targetScript = fs.existsSync(fullAuditorPath) ? fullAuditorPath : fullAuditorJsPath;
+	const targetScript = fsSync.existsSync(fullAuditorPath) ? fullAuditorPath : fullAuditorJsPath;
 	const nodeArgs = [
 		...DEFAULT_PERMISSIONS,
 		targetScript,

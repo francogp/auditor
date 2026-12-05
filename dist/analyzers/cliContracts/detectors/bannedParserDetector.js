@@ -1,5 +1,5 @@
-import { BANNED_CLI_PACKAGES, UTIL_MODULE_SPECIFIERS, getStaticStringValue, unwrapCliExpression } from "../cliContractHeuristics.js";
 import ts from "typescript";
+import { BANNED_CLI_PACKAGES, UTIL_MODULE_SPECIFIERS, getStaticStringValue, unwrapCliExpression } from "../cliContractHeuristics.js";
 // src/analyzers/cliContracts/detectors/bannedParserDetector.ts
 /**
 * src/analyzers/cliContracts/detectors/bannedParserDetector.ts

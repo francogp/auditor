@@ -1,3 +1,7 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import ts from "typescript";
 import "../../core/auditConfig.js";
 import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
@@ -5,10 +9,6 @@ import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } f
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
 import { safeReadFileSync, tryOrNull } from "../../core/safeUtils.js";
 import { getAllowedSatellitePathExcludes, validateSatelliteUndeclaredEntries } from "../../core/satelliteGlobMatcher.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/suites/architecture/validate_tsconfig.ts
 /**
 * src/suites/architecture/validate_tsconfig.ts
@@ -168,7 +168,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 		const relPath = path.relative(this.projectRoot, resolvedPath) || TSCONFIG_REQUIREMENT.file;
 		this.recordScanned(relPath);
 		const extraTsconfigs = [];
-		const entries = tryOrNull(() => fs.readdirSync(this.projectRoot)) ?? [];
+		const entries = tryOrNull(() => fsSync.readdirSync(this.projectRoot)) ?? [];
 		for (const entry of entries) if (/^tsconfig\..+\.json$/.test(entry)) {
 			this.recordScanned(entry);
 			extraTsconfigs.push(entry);
@@ -198,7 +198,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 			for (const extraFile of extraTsconfigs) {
 				const extraFullPath = path.resolve(this.projectRoot, extraFile);
 				try {
-					const extraRaw = fs.readFileSync(extraFullPath, "utf8");
+					const extraRaw = fsSync.readFileSync(extraFullPath, "utf8");
 					const extraRes = ts.parseConfigFileTextToJson(extraFile, extraRaw);
 					if (extraRes.error || !extraRes.config || typeof extraRes.config !== "object") this.addViolation({
 						ruleId: "tsconfig-syntax",
@@ -244,7 +244,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 				});
 			}
 			const modRes = compilerOptions.moduleResolution ? String(compilerOptions.moduleResolution).toLowerCase() : "";
-			if (fs.existsSync(path.resolve(this.projectRoot, "vite.config.ts")) || fs.existsSync(path.resolve(this.projectRoot, ".auditor/audit.config.ts"))) {
+			if (fsSync.existsSync(path.resolve(this.projectRoot, "vite.config.ts")) || fsSync.existsSync(path.resolve(this.projectRoot, ".auditor/audit.config.ts"))) {
 				if (this.verifyVitePlusCompilerOptions(compilerOptions, modRes, relPath, isFix)) modified = true;
 			} else if (!VALID_MODULE_RESOLUTIONS.some((v) => v === modRes)) {
 				if (isFix) {
@@ -314,7 +314,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 				}
 				if (isFix && extraModified) {
 					extraCfg.compilerOptions = extraOpts;
-					fs.writeFileSync(path.resolve(this.projectRoot, extraFile), JSON.stringify(extraCfg, null, 2) + "\n", "utf8");
+					fsSync.writeFileSync(path.resolve(this.projectRoot, extraFile), JSON.stringify(extraCfg, null, 2) + "\n", "utf8");
 				}
 			}
 		});
@@ -358,7 +358,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 					relFile: extraFile,
 					isFix
 				}, this);
-				if (isFix && extraModified) fs.writeFileSync(extraFullPath, JSON.stringify(extraCfg, null, 2) + "\n", "utf8");
+				if (isFix && extraModified) fsSync.writeFileSync(extraFullPath, JSON.stringify(extraCfg, null, 2) + "\n", "utf8");
 			}
 		});
 		this.runSubAuditorSync("tsconfig-undeclared-config-entry", () => {
@@ -367,7 +367,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 		});
 		if (isFix && modified) {
 			parsedConfig.compilerOptions = compilerOptions;
-			fs.writeFileSync(resolvedPath, JSON.stringify(parsedConfig, null, 2) + "\n", "utf8");
+			fsSync.writeFileSync(resolvedPath, JSON.stringify(parsedConfig, null, 2) + "\n", "utf8");
 		}
 	}
 	verifyVitePlusCompilerOptions(compilerOptions, modRes, relPath, isFix) {
@@ -422,7 +422,7 @@ function validateUndeclaredTsconfigEntries(config, relFile, auditor) {
 	});
 }
 function isDeadLiteralTsconfigEntry(entry, baseDir) {
-	return typeof entry === "string" && entry.trim().length > 0 && !/[*?[{]/u.test(entry) && !fs.existsSync(path.resolve(baseDir, entry));
+	return typeof entry === "string" && entry.trim().length > 0 && !/[*?[{]/u.test(entry) && !fsSync.existsSync(path.resolve(baseDir, entry));
 }
 function auditDeadTsconfigField(entries, target, auditor) {
 	const baseDir = path.dirname(target.fullPath);

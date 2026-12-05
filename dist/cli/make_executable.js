@@ -1,8 +1,8 @@
+import fsSync from "node:fs";
+import path from "node:path";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { tryCatchSync } from "../core/safeUtils.js";
 import { isMainModule } from "./cliUtils.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/cli/make_executable.ts
 /**
 * src/cli/make_executable.ts
@@ -21,14 +21,14 @@ function extractDistBaseName(fileName) {
 	return name;
 }
 function purgeOrphanedDistFiles(distDir = path.resolve(process.cwd(), "dist"), srcDir = path.resolve(process.cwd(), "src")) {
-	if (!fs.existsSync(distDir) || !fs.existsSync(srcDir)) return;
+	if (!fsSync.existsSync(distDir) || !fsSync.existsSync(srcDir)) return;
 	function traverseAndClean(currentDist, currentSrc) {
-		const entries = fs.readdirSync(currentDist, { withFileTypes: true });
+		const entries = fsSync.readdirSync(currentDist, { withFileTypes: true });
 		for (const entry of entries) {
 			const distPath = path.join(currentDist, entry.name);
 			if (entry.isDirectory()) {
 				const srcSubdir = path.join(currentSrc, entry.name);
-				if (!fs.existsSync(srcSubdir)) fs.rmSync(distPath, {
+				if (!fsSync.existsSync(srcSubdir)) fsSync.rmSync(distPath, {
 					recursive: true,
 					force: true
 				});
@@ -38,19 +38,19 @@ function purgeOrphanedDistFiles(distDir = path.resolve(process.cwd(), "dist"), s
 				if (baseName === "index") continue;
 				const candidateTs = path.join(currentSrc, `${baseName}.ts`);
 				const candidateIndexTs = path.join(currentSrc, baseName, "index.ts");
-				if (!fs.existsSync(candidateTs) && !fs.existsSync(candidateIndexTs)) fs.rmSync(distPath, { force: true });
+				if (!fsSync.existsSync(candidateTs) && !fsSync.existsSync(candidateIndexTs)) fsSync.rmSync(distPath, { force: true });
 			}
 		}
 	}
 	traverseAndClean(distDir, srcDir);
 }
 function makeCliBinariesExecutable(distDir = path.resolve(process.cwd(), "dist/cli")) {
-	if (!fs.existsSync(distDir)) return;
-	const entries = fs.readdirSync(distDir);
+	if (!fsSync.existsSync(distDir)) return;
+	const entries = fsSync.readdirSync(distDir);
 	for (const entry of entries) if (entry.endsWith(".js")) {
 		const fullPath = path.join(distDir, entry);
 		tryCatchSync(() => {
-			fs.chmodSync(fullPath, 493);
+			fsSync.chmodSync(fullPath, 493);
 		});
 	}
 }

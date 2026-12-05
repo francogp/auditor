@@ -1,3 +1,5 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
 import "../../core/auditConfig.js";
 import { buildTestCoverageConfig } from "../../core/auditConfigBuilders.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
@@ -7,8 +9,6 @@ import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } f
 import { isProductionEnvironment } from "../../core/auditorEnvironment.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { analyzeTestCoverage, resolveCoverageFile } from "../../core/testCoverageCore.js";
-import { enableCompileCache } from "node:module";
-import fs from "node:fs";
 // src/suites/architecture/validate_test_coverage.ts
 /**
 * @file validate_test_coverage.ts
@@ -118,7 +118,7 @@ var ValidateTestCoverageAuditor = class extends BaseAuditor {
 			return;
 		}
 		try {
-			const rawJson = JSON.parse(fs.readFileSync(coverageFile, "utf8"));
+			const rawJson = JSON.parse(fsSync.readFileSync(coverageFile, "utf8"));
 			const report = analyzeTestCoverage(rawJson, projectRoot, resolvedCovConfig);
 			this.runSubAuditorSync("test-coverage-below-threshold", () => {
 				if (report.overall.statements.pct < threshold) this.addViolation({

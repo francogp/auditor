@@ -1,3 +1,12 @@
+/**
+ * packages/auditor/src/suites/architecture/validate_audit_config.ts
+ *
+ * AUDIT CONFIGURATION INTEGRITY VALIDATOR (Node.js 26+)
+ *
+ * Validates that 100% of files, paths, directories, modules, and extensions
+ * declared in audit.config.ts physically exist on disk.
+ * Emits severity: 'error' if any referenced path is missing.
+ */
 import { AuditEngineConfig } from "../../core/auditConfigTypes.js";
 import "../../core/auditConfig.js";
 import { AuditTaskDefinition, AuditorConfigFileRequirement } from "../../core/auditContract.js";

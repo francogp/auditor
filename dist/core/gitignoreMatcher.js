@@ -1,6 +1,6 @@
-import { isPathContained, toPosixRelative } from "./safePath.js";
+import fsSync from "node:fs";
 import path from "node:path";
-import fs from "node:fs";
+import { isPathContained, toPosixRelative } from "./safePath.js";
 // src/core/gitignoreMatcher.ts
 /**
 * scripts/lib/gitignoreMatcher.ts
@@ -80,8 +80,8 @@ var GitIgnoreMatcher = class {
 		this.loadRules(gitignorePath);
 	}
 	loadRules(gitignorePath) {
-		if (!fs.existsSync(gitignorePath)) return;
-		const lines = fs.readFileSync(gitignorePath, "utf8").split(/\r?\n/);
+		if (!fsSync.existsSync(gitignorePath)) return;
+		const lines = fsSync.readFileSync(gitignorePath, "utf8").split(/\r?\n/);
 		for (const rawLine of lines) {
 			const trimmed = rawLine.trim();
 			if (!trimmed || trimmed.startsWith("#")) continue;
@@ -138,7 +138,7 @@ function findMissingGitIgnoreRequirements(projectRoot, gitignorePath, requiremen
 * Appends missing gitignore entry patterns to the specified .gitignore file.
 */
 function appendGitIgnoreEntries(gitignorePath, patterns) {
-	let existingContent = fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath, "utf8") : "";
+	let existingContent = fsSync.existsSync(gitignorePath) ? fsSync.readFileSync(gitignorePath, "utf8") : "";
 	if (existingContent.length > 0 && !existingContent.endsWith("\n")) existingContent += "\n";
 	const additionLines = [
 		"# Auditor tool caches (Added by @francogp/auditor)",
@@ -146,6 +146,6 @@ function appendGitIgnoreEntries(gitignorePath, patterns) {
 		""
 	];
 	const separator = existingContent.length === 0 || existingContent.endsWith("\n\n") ? "" : "\n";
-	fs.writeFileSync(gitignorePath, existingContent + separator + additionLines.join("\n"), "utf8");
+	fsSync.writeFileSync(gitignorePath, existingContent + separator + additionLines.join("\n"), "utf8");
 }
 export { GitIgnoreMatcher, appendGitIgnoreEntries, findMissingGitIgnoreRequirements };

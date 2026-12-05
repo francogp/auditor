@@ -1,8 +1,12 @@
 #!/usr/bin/env node
+import childProcess from "node:child_process";
+import fsSync from "node:fs";
+import path from "node:path";
+import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { evaluateProjectDependencies, findDeclaredDependency, getAuditorMaximumVersions, getAuditorMinimumVersions, normalizeToCaretRange, pruneStaleVitestClusterFromLockfile, readHostInstalledAuditorMinimums, repairPackageJsonMinimumRanges } from "../core/auditorMinimums.js";
-import { isSelfProviderProject } from "../core/auditProjectIdentity.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
+import { isSelfProviderProject } from "../core/auditProjectIdentity.js";
 import { runNpmCommandSync } from "../core/npmCommandUtils.js";
 import { ensureNpmrcAllowGit } from "../core/npmrcAllowGit.js";
 import { getPackageJson, writePackageJson } from "../core/packageJson.js";
@@ -13,10 +17,6 @@ import { syncPackageJsonForVitePlus } from "../core/vitePlusConfigSync.js";
 import { bootstrapCliProject, isMainModule } from "./cliUtils.js";
 import { initAgentSkill } from "./init_agent.js";
 import { syncEnvScripts } from "./sync_env_scripts.js";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
-import childProcess from "node:child_process";
 // src/cli/update_package.ts
 /**
 * src/cli/update_package.ts
@@ -29,7 +29,7 @@ function findHostProjectRoot(startDir = process.cwd(), stopAt) {
 	const boundary = stopAt ? path.resolve(stopAt) : void 0;
 	while (true) {
 		const pkgPath = path.join(current, "package.json");
-		if (fs.existsSync(pkgPath)) return current;
+		if (fsSync.existsSync(pkgPath)) return current;
 		if (boundary && current === boundary) break;
 		const parent = path.dirname(current);
 		if (parent === current) break;
@@ -39,7 +39,7 @@ function findHostProjectRoot(startDir = process.cwd(), stopAt) {
 }
 function readInstalledAuditorVersion(projectRoot) {
 	const pkgJsonPath = path.join(projectRoot, "node_modules/@francogp/auditor/package.json");
-	if (fs.existsSync(pkgJsonPath)) {
+	if (fsSync.existsSync(pkgJsonPath)) {
 		const raw = safeReadFileSync(pkgJsonPath);
 		if (raw) return safeJsonParse(raw)?.version || "(unknown)";
 	}
@@ -190,10 +190,10 @@ function enforceHostMinimumDependencies(projectRoot, options = {}) {
 	const prodUpdates = [...report.prodUpdates];
 	const devUpdates = [...report.devUpdates];
 	const lockPath = path.join(projectRoot, "package-lock.json");
-	const lockSnapshot = fs.existsSync(lockPath) ? fs.readFileSync(lockPath, "utf-8") : null;
+	const lockSnapshot = fsSync.existsSync(lockPath) ? fsSync.readFileSync(lockPath, "utf-8") : null;
 	if (pruneStaleVitestClusterFromLockfile(projectRoot)) appendPrunedClusterSpecs(projectRoot, installedMinimums, prodUpdates, devUpdates);
 	const restoreLockOnFailure = () => {
-		if (lockSnapshot !== null) fs.writeFileSync(lockPath, lockSnapshot, "utf-8");
+		if (lockSnapshot !== null) fsSync.writeFileSync(lockPath, lockSnapshot, "utf-8");
 	};
 	const prodRes = installMinimumBatch({
 		projectRoot,
@@ -307,7 +307,7 @@ function tryHandoffToInstalledUpdater(projectRoot, options) {
 		ok: true
 	};
 	const installedUpdaterPath = path.join(projectRoot, "node_modules/@francogp/auditor/dist/cli/update_package.js");
-	if (!fs.existsSync(installedUpdaterPath)) return {
+	if (!fsSync.existsSync(installedUpdaterPath)) return {
 		handled: false,
 		ok: true
 	};
@@ -333,7 +333,7 @@ function tryHandoffToInstalledUpdater(projectRoot, options) {
 function updateAuditorPackage(options = {}) {
 	const projectRoot = findHostProjectRoot(options.cwd ?? process.cwd(), options.stopAt);
 	const hostPkgJsonPath = path.join(projectRoot, "package.json");
-	if (!fs.existsSync(hostPkgJsonPath)) return {
+	if (!fsSync.existsSync(hostPkgJsonPath)) return {
 		success: false,
 		projectRoot,
 		previousVersion: "(n/a)",
@@ -341,7 +341,7 @@ function updateAuditorPackage(options = {}) {
 		updated: false,
 		error: `package.json not found in ${projectRoot}`
 	};
-	const originalPkgRaw = fs.readFileSync(hostPkgJsonPath, "utf-8");
+	const originalPkgRaw = fsSync.readFileSync(hostPkgJsonPath, "utf-8");
 	let hostPkg;
 	try {
 		hostPkg = JSON.parse(originalPkgRaw);
@@ -395,14 +395,14 @@ function updateAuditorPackage(options = {}) {
 	}
 	const hostLockJsonPath = path.join(projectRoot, "package-lock.json");
 	const hostNpmrcPath = path.join(projectRoot, ".npmrc");
-	const originalLockRaw = fs.existsSync(hostLockJsonPath) ? fs.readFileSync(hostLockJsonPath, "utf-8") : null;
-	const originalNpmrcRaw = fs.existsSync(hostNpmrcPath) ? fs.readFileSync(hostNpmrcPath, "utf-8") : null;
+	const originalLockRaw = fsSync.existsSync(hostLockJsonPath) ? fsSync.readFileSync(hostLockJsonPath, "utf-8") : null;
+	const originalNpmrcRaw = fsSync.existsSync(hostNpmrcPath) ? fsSync.readFileSync(hostNpmrcPath, "utf-8") : null;
 	const restoreHostManifestSnapshot = () => {
-		fs.writeFileSync(hostPkgJsonPath, originalPkgRaw, "utf-8");
-		if (originalLockRaw !== null) fs.writeFileSync(hostLockJsonPath, originalLockRaw, "utf-8");
-		else if (fs.existsSync(hostLockJsonPath)) fs.rmSync(hostLockJsonPath, { force: true });
-		if (originalNpmrcRaw !== null) fs.writeFileSync(hostNpmrcPath, originalNpmrcRaw, "utf-8");
-		else if (fs.existsSync(hostNpmrcPath)) fs.rmSync(hostNpmrcPath, { force: true });
+		fsSync.writeFileSync(hostPkgJsonPath, originalPkgRaw, "utf-8");
+		if (originalLockRaw !== null) fsSync.writeFileSync(hostLockJsonPath, originalLockRaw, "utf-8");
+		else if (fsSync.existsSync(hostLockJsonPath)) fsSync.rmSync(hostLockJsonPath, { force: true });
+		if (originalNpmrcRaw !== null) fsSync.writeFileSync(hostNpmrcPath, originalNpmrcRaw, "utf-8");
+		else if (fsSync.existsSync(hostNpmrcPath)) fsSync.rmSync(hostNpmrcPath, { force: true });
 	};
 	ensureNpmrcAllowGit(projectRoot);
 	if (!options.silent) {
@@ -478,7 +478,7 @@ function runHostAuditorSubprocess(projectRoot, options) {
 	const hostAuditorPkg = path.join(projectRoot, "node_modules/@francogp/auditor/dist/cli/audit_full.js");
 	let cmd = process.platform === "win32" ? "npm.cmd" : "npm";
 	let args = ["run", options.scriptName];
-	if (!isSelf && fs.existsSync(hostAuditorPkg)) {
+	if (!isSelf && fsSync.existsSync(hostAuditorPkg)) {
 		cmd = "node";
 		args = [
 			"--permission",
@@ -513,14 +513,14 @@ function runAuditorSetupCheck(projectRoot, silent) {
 function runAuditorFixAutoRemediation(projectRoot, silent) {
 	try {
 		const pkgPath = path.join(projectRoot, "package.json");
-		const pkgBefore = fs.existsSync(pkgPath) ? fs.readFileSync(pkgPath, "utf-8") : "";
+		const pkgBefore = fsSync.existsSync(pkgPath) ? fsSync.readFileSync(pkgPath, "utf-8") : "";
 		const proc = runHostAuditorSubprocess(projectRoot, {
 			scriptName: "auditor:fix",
 			directCliArg: "fix",
 			logMessage: "[Fix] Running auditor fix automatically to synchronize scripts and configs...\n",
 			silent
 		});
-		const pkgAfter = fs.existsSync(pkgPath) ? fs.readFileSync(pkgPath, "utf-8") : "";
+		const pkgAfter = fsSync.existsSync(pkgPath) ? fsSync.readFileSync(pkgPath, "utf-8") : "";
 		if (pkgBefore && pkgAfter && pkgBefore !== pkgAfter) {
 			pruneStaleVitestClusterFromLockfile(projectRoot);
 			runNpmCommandSync([

@@ -1,6 +1,6 @@
-import ts from "typescript";
-import MagicString from "magic-string";
 import { JSDOM, VirtualConsole } from "jsdom";
+import MagicString from "magic-string";
+import ts from "typescript";
 // src/analyzers/modernDomAstUtils.ts
 /**
 * src/analyzers/modernDomAstUtils.ts

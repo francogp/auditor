@@ -42,6 +42,7 @@ import {
 
 const MAX_FUNCTION_NAME_COL_WIDTH = 16;
 const MAX_LOCATION_COL_WIDTH = 20;
+const DEFAULT_MIN_LINES = 3;
 
 interface SimilarCodeRow {
   index: string;
@@ -64,7 +65,7 @@ export function runSimilarCodeReport(projectRoot: string = process.cwd()): void 
     },
     'min-lines': {
       type: 'string',
-      default: String(fallowCfg?.minLines ?? 3),
+      default: String(fallowCfg?.minLines ?? DEFAULT_MIN_LINES),
       description: 'Minimum function lines to evaluate'
     },
     'include-same-file': {
@@ -77,7 +78,17 @@ export function runSimilarCodeReport(projectRoot: string = process.cwd()): void 
   const parsed = parseCittyArgs(SIMILAR_CODE_ARGS, getProcessCliArgs());
 
   const threshold = parseFloat(String(parsed.threshold || String(DEFAULT_SIMILAR_CODE_THRESHOLD)));
-  const minLines = parseInt(String(parsed['min-lines'] || '3'), 10);
+  const rawMinLines = parsed['min-lines'];
+  const minLines = Number(rawMinLines ?? DEFAULT_MIN_LINES);
+  if (!Number.isInteger(minLines) || minLines < 1) {
+    console.error(
+      styleText(
+        'red',
+        `[Error] Invalid --min-lines value: '${String(rawMinLines)}'. Must be a positive integer.`
+      )
+    );
+    process.exit(1);
+  }
   const ignoreSameFile = !parsed['include-same-file'];
   const isJson = Boolean(parsed.json);
 

@@ -1,3 +1,9 @@
+/**
+ * packages/auditor/src/core/streamingFormat.ts
+ *
+ * Presentation and severity formatters for streaming task execution output.
+ * Formats badges, colored sublines, and step-by-step progress reports.
+ */
 import { SubAuditorReport } from "./auditContract.js";
 import { SubAuditorSeverityTarget, isSubAuditorFailed, isSubAuditorWarning, resolveEffectiveErrorsCount, resolveEffectiveWarningsCount } from "./subAuditorSeverity.js";
 export interface AuditExecutionVerdict {

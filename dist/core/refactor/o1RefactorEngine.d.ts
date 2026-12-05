@@ -1,3 +1,11 @@
+/**
+ * src/core/refactor/o1RefactorEngine.ts
+ *
+ * O(1) DATA STRUCTURE & LINEAR SEARCH REFACTORING ENGINE (Node.js 26+ Native)
+ * Provides deterministic discovery, Dirac micro-context extraction,
+ * and automated plan-based remediation for linear search anti-patterns,
+ * structuredClone migration, and ReadonlySet hoists.
+ */
 import { O1DataStructuresAuditor } from "../../suites/domain_data/validate_o1_data_structures.js";
 import { BaseRefactorEngine, RefactorEngineOptions } from "./baseRefactorEngine.js";
 import { O1FindingItem, O1RefactorPlan } from "./refactorContracts.js";

@@ -1,3 +1,9 @@
+/**
+ * src/core/lintOverridesResolver.ts
+ *
+ * Lightweight SSoT lint override resolution and per-file rule evaluation.
+ * Decouples refactoring engines from the heavy vite.config.ts AST transformer.
+ */
 import { AuditConfig } from "./auditConfigTypes.js";
 import "./auditConfig.js";
 export interface EffectiveLintOverride {

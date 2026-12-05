@@ -1,3 +1,5 @@
+import path from "node:path";
+import ts from "typescript";
 import { SharedAstContext, unwrapExpression } from "../core/astContext.js";
 import "../core/auditConfig.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
@@ -6,8 +8,6 @@ import { isInCodeRoots, isScriptPath } from "../core/auditCodeRoots.js";
 import { isDataPath, isDemoPath, isExemptFile } from "../core/auditPathPredicates.js";
 import { isPathContained, toPosixRelative } from "../core/safePath.js";
 import { safeReadFileAsync } from "../core/safeUtils.js";
-import path from "node:path";
-import ts from "typescript";
 // src/analyzers/constantAnalyzer.ts
 /**
 * scripts/maintenance/analyzers/constantAnalyzer.ts

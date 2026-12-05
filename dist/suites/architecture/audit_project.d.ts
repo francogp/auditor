@@ -1,3 +1,10 @@
+/**
+ * scripts/audit_project.ts
+ *
+ * STABLE PROJECT AUDIT ENGINE (Node.js 26+)
+ *
+ * Final Safe Version: Context-aware GPU checking.
+ */
 import { AuditRule, Violation } from "../../analyzers/auditRuleTypes.js";
 import { RemediationPhaseId } from "../../core/remediationPhases.js";
 import { BaseAuditor } from "../../core/auditorBase.js";

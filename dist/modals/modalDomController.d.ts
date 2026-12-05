@@ -1,3 +1,13 @@
+/**
+ * src/modals/modalDomController.ts
+ *
+ * Optional, framework-agnostic browser DOM adapter for ModalStackManager:
+ * - Single global Escape key router respecting defaultPrevented and IME composition
+ * - Two-step backdrop pointer guard preventing accidental drag-selection dismissal
+ * - Configurable history back-navigation trap, mouse side-button blocker, and
+ *   editable-aware Backspace guard
+ * - Automatic prefers-reduced-motion media query synchronization
+ */
 import { ModalStackController } from "./modalStackTypes.js";
 export interface ModalEventListenerOptions {
   readonly capture?: boolean;

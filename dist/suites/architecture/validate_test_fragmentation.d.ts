@@ -1,3 +1,20 @@
+/**
+ * scripts/auditors/architecture/validate_test_fragmentation.ts
+ *
+ * TEST ANTI-FRAGMENTATION & JSDOM GOVERNANCE AUDITOR (Node.js 26+ Native)
+ *
+ * Enforces test suite architecture standards across the test suite:
+ *   - Prevents proliferation of micro-files (< 60 lines or configurable minimum).
+ *   - Encourages domain-cohesive test suites (300-800 lines) to eliminate
+ *     Vitest worker thread setup/teardown and module boot overhead.
+ *   - Detects unnecessary @vitest-environment jsdom annotations on tests that do not
+ *     mount Vue components or use browser DOM globals, saving ~250ms per suite.
+ *   - Generates test suite size distribution analytics (summary=true).
+ *
+ * Usage:
+ *   npm run validate:test-fragmentation
+ *   npm run validate:test-fragmentation:summary
+ */
 import { FileScanAuditor, FileScanRootsOptions } from "../../core/auditorBase.js";
 export declare const TEST_FRAGMENTATION_RULES: readonly ["no-fragmented-tests", "unnecessary-jsdom"];
 export type TestFragmentationRuleId = (typeof TEST_FRAGMENTATION_RULES)[number];

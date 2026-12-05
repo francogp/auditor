@@ -1,3 +1,9 @@
+/**
+ * src/modals/index.ts
+ *
+ * Public browser-safe entrypoint for `@francogp/auditor/modals`.
+ * Zero Node.js built-ins or UI framework runtime dependencies.
+ */
 import { CANONICAL_Z_LAYERS, CanonicalZLayerKey, CustomModalCssVarName, CustomModalCssVars, CustomModalZLayers, MODAL_CSS_VAR_NAMES, ModalCssVarName, ModalCssVars, ModalCssVarsOptions, ModalDomIds, ModalLayerValues, ModalZLayerOverrides, ModalZLayerScale, resolveModalCssVars, resolveModalDomIds, resolveModalZLayers } from "./modalZLayers.js";
 import { DEFAULT_MODAL_ENTER_CSS_EASING, DEFAULT_MODAL_ENTER_EASE, DEFAULT_MODAL_MOTION_PRESETS, MODAL_CONTENT_POSITIONS, MODAL_DISPLAY_MODES, MODAL_FLEX_ALIGNMENTS, MODAL_MOTION_PRESET_NAMES, MODAL_OVERSCROLL_STRATEGIES, MODAL_POINTER_EVENTS_MODES, MODAL_POSITION_STRATEGIES, MODAL_RESOLVED_MOTION_NAMES, MODAL_SURFACE_PLACEMENTS, ModalContentPosition, ModalDisplayMode, ModalFlexAlignment, ModalKeyframeState, ModalMotionInput, ModalMotionOverrides, ModalMotionPreset, ModalMotionPresetName, ModalOverscrollStrategy, ModalPhaseTiming, ModalPointerEventsMode, ModalPositionStrategy, ModalPreventedMotionConfig, ModalResolvedMotionName, ModalResolvedSurfaceStyles, ModalStructuralStyleConfig, ModalSurfacePlacement, ResolveMotionOptions, resolveModalMotionPreset, resolveModalPlacementMotionPreset, resolveModalStructuralStyles } from "./modalMotionPresets.js";
 import { GSAP_OVERWRITE_MODES, GsapContextLike, GsapContextScope, GsapEngineLike, GsapOverwriteMode, GsapTweenTarget, GsapTweenVars, MODAL_WAAPI_FILL_MODES, ModalAnimatePhaseParams, ModalAnimatePreventedParams, ModalAnimationController, ModalAnimationControllerConfig, ModalAnimationDriver, ModalBindSurfaceOptions, ModalSurfaceElements, ModalWaapiFillMode, ModalWaapiKeyframe, createGsapModalDriver, createWaapiModalDriver } from "./modalAnimationDrivers.js";

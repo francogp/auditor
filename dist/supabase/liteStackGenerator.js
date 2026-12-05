@@ -1,12 +1,12 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import { parseDocument, stringify } from "yaml";
 import { safeReadFile, safeResolve, safeWriteFile } from "../core/safePath.js";
 import { tryOrNull } from "../core/safeUtils.js";
 import { mergeOverlay } from "./composeAstEngine.js";
 import { isInsecurePlaceholder, parseEnvContent, signSupabaseJwtPair } from "./envOrchestrator.js";
 import { stampSupabaseSchemaHeader } from "./supabaseConfigTypes.js";
 import { SCHEMA_MIGRATIONS_BOOTSTRAP_SQL, randomAlphanumeric } from "./supabaseCryptoUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { parseDocument, stringify } from "yaml";
 // src/supabase/liteStackGenerator.ts
 /**
 * src/supabase/liteStackGenerator.ts
@@ -25,7 +25,7 @@ async function resolveLiteCredentials(projectRoot, config, profileName) {
 	const localEnvPath = path.join(outDir, ".env");
 	const prefix = `LITE_${profileName.toUpperCase().replaceAll(/[^A-Z0-9]/gu, "_")}_`;
 	const masterPath = safeResolve(projectRoot, config.masterEnvFile);
-	const masterContent = fs.existsSync(masterPath) ? await safeReadFile(masterPath) : "";
+	const masterContent = fsSync.existsSync(masterPath) ? await safeReadFile(masterPath) : "";
 	const masterVars = parseEnvContent(masterContent);
 	const masterPg = masterVars.get(`${prefix}POSTGRES_PASSWORD`) ?? masterVars.get("POSTGRES_PASSWORD");
 	const masterJwt = masterVars.get(`${prefix}JWT_SECRET`) ?? masterVars.get("JWT_SECRET");
@@ -34,7 +34,7 @@ async function resolveLiteCredentials(projectRoot, config, profileName) {
 		jwtSecret: masterJwt,
 		envFilePath: masterPath
 	};
-	const existingLocal = tryOrNull(() => fs.readFileSync(localEnvPath, "utf8"));
+	const existingLocal = tryOrNull(() => fsSync.readFileSync(localEnvPath, "utf8"));
 	if (existingLocal) {
 		const parsed = parseEnvContent(existingLocal);
 		const localPg = parsed.get("POSTGRES_PASSWORD");

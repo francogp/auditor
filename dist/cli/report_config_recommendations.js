@@ -1,12 +1,12 @@
 #!/usr/bin/env node
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import { styleText } from "node:util";
 import { appendMissingSectionsToConfigFile } from "../core/auditConfigAst.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { evaluateProjectConfigAsync } from "../core/configAdvisor.js";
 import { buildNoticeBox, renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
 import { bootstrapCliProject, isHumanConsoleMode, isMainModule } from "./cliUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import { styleText } from "node:util";
 // src/cli/report_config_recommendations.ts
 /**
 * src/cli/report_config_recommendations.ts

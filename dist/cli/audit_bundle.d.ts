@@ -1,3 +1,15 @@
+/**
+ * src/cli/audit_bundle.ts
+ *
+ * PRODUCTION BUNDLE & CHUNK BOTTLENECK AUDITOR (Node.js 26+ Native)
+ *
+ * Audits production bundle artifacts and module compositions:
+ *   1. Inspects compiled chunks in `dist/` or `dist/assets/` against architectural budgets
+ *      configured in `audit.config.ts` (bundle.budgets).
+ *   2. Computes exact file size and native gzip compression metrics via `node:zlib`.
+ *   3. Enforces client chunk budgets and detects oversized bundle bottlenecks.
+ *   4. Outputs standardized 80-column Box-Drawing tables via `unifiedTheme`.
+ */
 import { ChunkBudgetConfig } from "../core/auditConfigTypes.js";
 import "../core/auditConfig.js";
 import { SubAuditorStatus } from "../core/auditContract.js";

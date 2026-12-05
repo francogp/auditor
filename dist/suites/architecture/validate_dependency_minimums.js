@@ -1,12 +1,12 @@
 import { loadAuditConfig } from "../../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import semver from "semver";
 import "../../core/auditConfig.js";
 import { BaseAuditor, createRuleCapabilities } from "../../core/auditorBase.js";
 import { defaultLockfileInstaller, evaluateConflictingOverrides, evaluateLockfileSync, evaluateSupersededDependencies, extractExactPinnedVersion, findDeclaredDependency, getAuditorMaximumVersions, getAuditorMinimumVersions, repairPackageJsonMinimumRanges } from "../../core/auditorMinimums.js";
 import { getPackageJson } from "../../core/packageJson.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import semver from "semver";
 // src/suites/architecture/validate_dependency_minimums.ts
 /**
 * src/suites/architecture/validate_dependency_minimums.ts
@@ -112,9 +112,9 @@ var ValidateDependencyMinimumsAuditor = class extends BaseAuditor {
 	}
 	readInstalledVersions() {
 		const lockPath = path.resolve(this.projectRoot, "package-lock.json");
-		if (!fs.existsSync(lockPath)) return null;
+		if (!fsSync.existsSync(lockPath)) return null;
 		try {
-			return JSON.parse(fs.readFileSync(lockPath, "utf8"));
+			return JSON.parse(fsSync.readFileSync(lockPath, "utf8"));
 		} catch {
 			return null;
 		}

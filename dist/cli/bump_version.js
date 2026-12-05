@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import fsSync from "node:fs";
+import path from "node:path";
+import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
@@ -8,9 +11,6 @@ import { renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
 import { AUDITOR_BUILD_DATE, AUDITOR_BUILD_ID, AUDITOR_VERSION } from "../core/version.js";
 import { VERSION_BUMP_TYPES, analyzeVersionBump, calculateNextBaseVersion, generateBuildId } from "../core/versionAnalyzer.js";
 import { isMainModule } from "./cliUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { styleText } from "node:util";
 // src/cli/bump_version.ts
 /**
 * src/cli/bump_version.ts
@@ -28,11 +28,11 @@ function isCliBumpType(val) {
 	return CLI_BUMP_TYPE_SET.has(val);
 }
 function updatePackageJsonVersion(pkgPath, newVersion) {
-	const rawPkg = fs.readFileSync(pkgPath, "utf-8");
+	const rawPkg = fsSync.readFileSync(pkgPath, "utf-8");
 	const pkg = JSON.parse(rawPkg);
 	const previousVersion = pkg.version ?? "1.0.0";
 	pkg.version = newVersion;
-	fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, "utf-8");
+	fsSync.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, "utf-8");
 	return {
 		previousVersion,
 		isAuditorPackage: pkg.name === "@francogp/auditor"
@@ -50,8 +50,8 @@ export const AUDITOR_BUILD_ID = '${buildId}';
 export const AUDITOR_BUILD_DATE = '${buildDate}';
 `;
 	return tryOrNull(() => {
-		fs.mkdirSync(path.dirname(targetVersionTs), { recursive: true });
-		fs.writeFileSync(targetVersionTs, versionTsContent, "utf-8");
+		fsSync.mkdirSync(path.dirname(targetVersionTs), { recursive: true });
+		fsSync.writeFileSync(targetVersionTs, versionTsContent, "utf-8");
 		return targetVersionTs;
 	});
 }
@@ -59,7 +59,7 @@ function resolveNormalizedSyncTargets(cwd, options, auditConfig) {
 	const normalizedTargets = (options.syncTargets ?? auditConfig?.version?.syncTargets ?? []).map((t) => typeof t === "string" ? { path: t } : t);
 	const shouldAutoSyncPublic = options.autoSyncPublicVersionJson ?? auditConfig?.version?.autoSyncPublicVersionJson ?? true;
 	const publicVersionPath = path.resolve(cwd, "public/version.json");
-	if (shouldAutoSyncPublic && fs.existsSync(publicVersionPath)) {
+	if (shouldAutoSyncPublic && fsSync.existsSync(publicVersionPath)) {
 		if (!normalizedTargets.some((t) => path.resolve(cwd, t.path) === publicVersionPath)) normalizedTargets.push({ path: "public/version.json" });
 	}
 	return normalizedTargets;
@@ -72,14 +72,14 @@ export const ${target.tsExportName ?? "APP_VERSION"} = '${newVersion}';
 export const BUILD_ID = '${buildId}';
 export const BUILD_DATE = '${buildDate}';
 `;
-	fs.mkdirSync(path.dirname(targetAbsPath), { recursive: true });
-	fs.writeFileSync(targetAbsPath, tsContent, "utf-8");
+	fsSync.mkdirSync(path.dirname(targetAbsPath), { recursive: true });
+	fsSync.writeFileSync(targetAbsPath, tsContent, "utf-8");
 }
 function syncJsonTarget(targetAbsPath, target, newVersion) {
 	const jsonField = target.jsonField ?? "version";
 	let jsonObj = {};
 	let startsWithV = false;
-	if (fs.existsSync(targetAbsPath)) {
+	if (fsSync.existsSync(targetAbsPath)) {
 		const rawContent = safeReadFileSync(targetAbsPath);
 		if (rawContent) {
 			const parsed = safeJsonParse(rawContent);
@@ -92,8 +92,8 @@ function syncJsonTarget(targetAbsPath, target, newVersion) {
 	}
 	const versionValue = target.prefixV ?? startsWithV ? newVersion.startsWith("v") ? newVersion : `v${newVersion}` : newVersion.startsWith("v") ? newVersion.slice(1) : newVersion;
 	jsonObj[jsonField] = versionValue;
-	fs.mkdirSync(path.dirname(targetAbsPath), { recursive: true });
-	fs.writeFileSync(targetAbsPath, `${JSON.stringify(jsonObj, null, 2)}\n`, "utf-8");
+	fsSync.mkdirSync(path.dirname(targetAbsPath), { recursive: true });
+	fsSync.writeFileSync(targetAbsPath, `${JSON.stringify(jsonObj, null, 2)}\n`, "utf-8");
 }
 function syncAdditionalTargets(cwd, normalizedTargets, pkgPath, targetVersionTs, newVersion, buildId, buildDate) {
 	const syncedFiles = [];
@@ -134,7 +134,7 @@ function resolveNextVersionAndBump(cwd, options, buildId) {
 function applyVersionBump(options = {}) {
 	const cwd = options.cwd ?? process.cwd();
 	const pkgPath = path.join(cwd, "package.json");
-	if (!fs.existsSync(pkgPath)) throw new Error(`package.json not found in ${cwd}`);
+	if (!fsSync.existsSync(pkgPath)) throw new Error(`package.json not found in ${cwd}`);
 	const { buildId, buildDate } = generateBuildId(options.customNow);
 	const { newVersion, resolvedBump } = resolveNextVersionAndBump(cwd, options, buildId);
 	const auditConfig = tryOrNull(() => getAuditConfig(cwd));

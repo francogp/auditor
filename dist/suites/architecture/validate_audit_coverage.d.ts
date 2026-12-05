@@ -1,3 +1,15 @@
+/**
+ * src/suites/architecture/validate_audit_coverage.ts
+ *
+ * AUDIT COVERAGE & BLIND-SPOT AUDITOR (Node.js 26+ Native)
+ * Post-run suite that consumes every coverage ledger written during a full orchestrated run and
+ * reports blind spots that would otherwise produce false-clean results:
+ *   - tracked files that no suite analyzed (uncovered),
+ *   - files whose rules are silenced by configured exemption policies (degraded),
+ *   - drift between a suite's static declaration and what it actually scanned,
+ *   - rules evaluated zero times without an explicit non-applicability justification (dormant),
+ *   - exemptions that match nothing (dead), and executed suites that left no ledger.
+ */
 import { AuditEngineConfig } from "../../core/auditConfigTypes.js";
 import "../../core/auditConfig.js";
 import { CoverageLedger } from "../../core/auditContract.js";

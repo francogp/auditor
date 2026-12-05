@@ -1,5 +1,7 @@
-import { AUDIT_CONFIG_FILE, AUDIT_CONFIG_JSON_FILE, LEGACY_ROOT_CONFIG_FILES } from "./auditConfigTypes.js";
+import fsSync from "node:fs";
+import path from "node:path";
 import { collectAllGitIgnoreRequirements, discoverAuditors } from "../cli/auditScanner.js";
+import { AUDIT_CONFIG_FILE, AUDIT_CONFIG_JSON_FILE, LEGACY_ROOT_CONFIG_FILES } from "./auditConfigTypes.js";
 import { initAgentSkill } from "../cli/init_agent.js";
 import { loadAuditConfig, resetAuditConfig } from "./auditConfigLoader.js";
 import { isSelfProviderProject } from "./auditProjectIdentity.js";
@@ -15,8 +17,6 @@ import { getPackageJson } from "./packageJson.js";
 import { tryCatchSync, tryOrNull, tryOrNullAsync, tryOrUndefinedAsync } from "./safeUtils.js";
 import { AUDITOR_VERSION } from "./version.js";
 import { repairVitePlusProject } from "./vitePlusConfigSync.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/core/auditBootstrap.ts
 /**
 * src/core/auditBootstrap.ts
@@ -47,7 +47,7 @@ const EMPTY_BOOTSTRAP_RESULT = {
 	sectionsInjected: []
 };
 function handleLegacyConfigMigration(projectRoot) {
-	if (!LEGACY_ROOT_CONFIG_FILES.find((f) => fs.existsSync(path.resolve(projectRoot, f)))) return;
+	if (!LEGACY_ROOT_CONFIG_FILES.find((f) => fsSync.existsSync(path.resolve(projectRoot, f)))) return;
 	tryCatchSync(() => {
 		migrateLegacyAuditConfig(projectRoot);
 	});
@@ -64,13 +64,13 @@ function resolvePackageName(projectRoot) {
 }
 function ensurePackageJsonModule(projectRoot) {
 	const pkgPath = path.resolve(projectRoot, "package.json");
-	if (!fs.existsSync(pkgPath)) return false;
+	if (!fsSync.existsSync(pkgPath)) return false;
 	return tryOrNull(() => {
-		const raw = fs.readFileSync(pkgPath, "utf-8");
+		const raw = fsSync.readFileSync(pkgPath, "utf-8");
 		const parsed = JSON.parse(raw);
 		if (parsed.type !== "module") {
 			parsed.type = "module";
-			fs.writeFileSync(pkgPath, JSON.stringify(parsed, null, 2) + "\n", "utf-8");
+			fsSync.writeFileSync(pkgPath, JSON.stringify(parsed, null, 2) + "\n", "utf-8");
 			return true;
 		}
 		return false;
@@ -79,15 +79,15 @@ function ensurePackageJsonModule(projectRoot) {
 function ensureInitialSourceAndTests(projectRoot) {
 	const srcDir = path.resolve(projectRoot, "src");
 	const testsDir = path.resolve(projectRoot, "tests");
-	if (!fs.existsSync(srcDir)) fs.mkdirSync(srcDir, { recursive: true });
+	if (!fsSync.existsSync(srcDir)) fsSync.mkdirSync(srcDir, { recursive: true });
 	const srcIndex = path.resolve(srcDir, "index.ts");
-	if (!fs.existsSync(srcIndex)) {
-		if ((tryOrNull(() => fs.readdirSync(srcDir)) ?? []).length === 0) tryCatchSync(() => fs.writeFileSync(srcIndex, "export const version = '0.0.0';\n", "utf-8"));
+	if (!fsSync.existsSync(srcIndex)) {
+		if ((tryOrNull(() => fsSync.readdirSync(srcDir)) ?? []).length === 0) tryCatchSync(() => fsSync.writeFileSync(srcIndex, "export const version = '0.0.0';\n", "utf-8"));
 	}
-	if (!fs.existsSync(testsDir)) fs.mkdirSync(testsDir, { recursive: true });
+	if (!fsSync.existsSync(testsDir)) fsSync.mkdirSync(testsDir, { recursive: true });
 	const testIndex = path.resolve(testsDir, "index.test.ts");
-	if (!fs.existsSync(testIndex)) {
-		if ((tryOrNull(() => fs.readdirSync(testsDir)) ?? []).length === 0) {
+	if (!fsSync.existsSync(testIndex)) {
+		if ((tryOrNull(() => fsSync.readdirSync(testsDir)) ?? []).length === 0) {
 			const initialTest = `import { describe, it, expect } from 'vitest';
 import { version } from '../src/index.ts';
 
@@ -97,7 +97,7 @@ describe('project initialization', () => {
   });
 });
 `;
-			tryCatchSync(() => fs.writeFileSync(testIndex, initialTest, "utf-8"));
+			tryCatchSync(() => fsSync.writeFileSync(testIndex, initialTest, "utf-8"));
 		}
 	}
 }
@@ -107,8 +107,8 @@ function ensureVirginConfigScaffolded(projectRoot, tasks) {
 	const pkgName = resolvePackageName(projectRoot);
 	const content = createDefaultAuditConfigContent(pkgName, tasks, projectRoot);
 	const targetConfigPath = path.resolve(projectRoot, AUDIT_CONFIG_FILE);
-	fs.mkdirSync(path.dirname(targetConfigPath), { recursive: true });
-	fs.writeFileSync(targetConfigPath, content, "utf-8");
+	fsSync.mkdirSync(path.dirname(targetConfigPath), { recursive: true });
+	fsSync.writeFileSync(targetConfigPath, content, "utf-8");
 	resetAuditConfig();
 	return true;
 }
@@ -119,7 +119,7 @@ async function ensureMissingSectionsInjected(projectRoot, configPath, jsonConfig
 	const rawConfig = activeConfig._rawConfig ?? {};
 	const missing = collectMissingSections(tasks, rawConfig, projectRoot);
 	if (missing.size === 0) return injectedKeys;
-	const targetPath = fs.existsSync(configPath) ? configPath : jsonConfigPath;
+	const targetPath = fsSync.existsSync(configPath) ? configPath : jsonConfigPath;
 	const sectionsToInsert = {};
 	for (const [rootKey, entry] of missing.entries()) {
 		const payload = entry.missingTree && Object.keys(entry.missingTree).length > 0 ? entry.missingTree : entry.defaultConfig;
@@ -170,10 +170,10 @@ function ensureMandatoryDirectoriesExist(projectRoot) {
 	ensurePackageJsonModule(projectRoot);
 	for (const relDir of MANDATORY_PROJECT_DIRS) {
 		const targetPath = path.resolve(projectRoot, relDir);
-		if (!fs.existsSync(targetPath)) fs.mkdirSync(targetPath, { recursive: true });
+		if (!fsSync.existsSync(targetPath)) fsSync.mkdirSync(targetPath, { recursive: true });
 	}
 	const scratchKeepPath = path.resolve(projectRoot, "scratch/.gitkeep");
-	if (!fs.existsSync(scratchKeepPath)) tryCatchSync(() => fs.writeFileSync(scratchKeepPath, "", "utf-8"));
+	if (!fsSync.existsSync(scratchKeepPath)) tryCatchSync(() => fsSync.writeFileSync(scratchKeepPath, "", "utf-8"));
 }
 async function ensureProjectBootstrapped(options = {}) {
 	const projectRoot = path.resolve(options.projectRoot ?? process.cwd());
@@ -182,8 +182,8 @@ async function ensureProjectBootstrapped(options = {}) {
 	handleLegacyConfigMigration(projectRoot);
 	const configPath = path.resolve(projectRoot, AUDIT_CONFIG_FILE);
 	const jsonConfigPath = path.resolve(projectRoot, AUDIT_CONFIG_JSON_FILE);
-	const targetConfigPath = fs.existsSync(configPath) ? configPath : jsonConfigPath;
-	const hasExistingConfig = fs.existsSync(configPath) || fs.existsSync(jsonConfigPath);
+	const targetConfigPath = fsSync.existsSync(configPath) ? configPath : jsonConfigPath;
+	const hasExistingConfig = fsSync.existsSync(configPath) || fsSync.existsSync(jsonConfigPath);
 	const tasks = await safeDiscoverAuditors(projectRoot);
 	let configCreated = false;
 	let versionUpdated = false;
@@ -199,7 +199,7 @@ async function ensureProjectBootstrapped(options = {}) {
 		sectionsInjected = await ensureMissingSectionsInjected(projectRoot, configPath, jsonConfigPath, tasks);
 		await enforceCriticalConfigurations(projectRoot, tasks);
 		if (versionDiverged) {
-			if (syncAuditorVersionInConfigFile(targetConfigPath, "10.19.2-build.20261204-091105")) {
+			if (syncAuditorVersionInConfigFile(targetConfigPath, "10.20.0-build.20261205-024313")) {
 				versionUpdated = true;
 				resetAuditConfig();
 			}

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
+import { styleText } from "node:util";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { renderBanner } from "../core/unifiedTheme.js";
 import { resolveFallowBinary } from "../suites/architecture/validate_similar_code.js";
 import { isMainModule } from "./cliUtils.js";
-import { styleText } from "node:util";
-import { spawnSync } from "node:child_process";
 // src/cli/report_review.ts
 /**
 * packages/auditor/src/cli/report_review.ts

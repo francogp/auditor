@@ -1,3 +1,8 @@
+/**
+ * src/supabase/liteStackGenerator.ts
+ *
+ * Deterministic 3-container (`db` + `rest` + `gateway`) stack generator for `lite` profiles.
+ */
 import { SupabaseDockerConfig, SupabaseLiteComposeTarget, SupabaseLiteCredentials, SupabaseLiteNginxConfig, SupabaseLiteRuntimeEnv } from "./supabaseConfigTypes.js";
 /**
  * Resolves `POSTGRES_PASSWORD` and `JWT_SECRET` for a `lite` profile:

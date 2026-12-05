@@ -1,3 +1,11 @@
+/**
+ * src/core/auditCoverage.ts
+ *
+ * AUDIT COVERAGE LEDGER (Node.js 26+ Native)
+ * Records, per suite and per run, which files were actually analyzed and how many times every rule
+ * was evaluated. Ledgers are consumed by `validate_audit_coverage` to detect blind spots:
+ * uncovered files, declaration/observation drift and dormant rules (false-clean results).
+ */
 import { AuditorCoverageDeclaration, CoverageLedger, CoverageSource } from "./auditContract.js";
 import { toPosixRelative } from "./safePath.js";
 export declare const COVERAGE_LEDGER_DIR = "scratch/audits/coverage";

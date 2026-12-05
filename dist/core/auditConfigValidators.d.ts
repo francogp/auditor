@@ -1,3 +1,9 @@
+/**
+ * packages/auditor/src/core/auditConfigValidators.ts
+ *
+ * Completeness assertions for the audit configuration engine.
+ * Validates that all required subsystems have valid active or explicitly disabled settings.
+ */
 import { AuditEngineConfig } from "./auditConfigTypes.js";
 import { checkInfrastructureSubsystems } from "./auditConfigInfra.js";
 import { checkUiSubsystems } from "./auditConfigUi.js";

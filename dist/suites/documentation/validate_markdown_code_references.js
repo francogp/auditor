@@ -1,15 +1,15 @@
-import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { tryOrDefault, tryOrNull } from "../../core/safeUtils.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
+import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases, isPathIgnored } from "../../core/auditorBase.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { getEffectiveIgnoreGlobs, getEffectiveUnignoreDirs } from "../../core/canonicalIgnoreRegistry.js";
 import { GitIgnoreMatcher } from "../../core/gitignoreMatcher.js";
 import { resolveProjectVersionInfo, scanAndFixMarkdownProjectVersions } from "../../core/markdownVersionValidator.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/documentation/validate_markdown_code_references.ts
 /**
 * scripts/auditors/documentation/validate_markdown_code_references.ts
@@ -51,7 +51,7 @@ function getPersistenceDirs(config) {
 	return res;
 }
 function getRootMarkdownFiles(root) {
-	return tryOrDefault(() => fs.readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".md")).map((entry) => entry.name), []);
+	return tryOrDefault(() => fsSync.readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".md")).map((entry) => entry.name), []);
 }
 function extractTopLevelRoots(dirs) {
 	return dirs.map((d) => normalizePosixPath(d).split("/")[0]).filter(Boolean);
@@ -81,12 +81,12 @@ function resolveMarkdownScanDirectories(projectRoot, explicitRoots) {
 	if (explicitRoots && explicitRoots.length > 0) return explicitRoots;
 	const config = getAuditConfig(projectRoot);
 	const effectiveRoot = projectRoot || process.cwd();
-	const defaultSkillsRoots = (DEFAULT_AUDIT_CONFIG.documentation?.skillsRoots ?? []).filter((r) => fs.existsSync(path.join(effectiveRoot, r)));
+	const defaultSkillsRoots = (DEFAULT_AUDIT_CONFIG.documentation?.skillsRoots ?? []).filter((r) => fsSync.existsSync(path.join(effectiveRoot, r)));
 	const skillsRoots = config.documentation?.skillsRoots?.length ? config.documentation.skillsRoots : defaultSkillsRoots;
 	const skillsTopSegments = new Set(skillsRoots.map((r) => normalizePosixPath(r).split("/")[0]).filter(Boolean));
 	const topLevelDirs = tryOrDefault(() => {
 		const dirs = [];
-		const entries = fs.readdirSync(effectiveRoot, { withFileTypes: true });
+		const entries = fsSync.readdirSync(effectiveRoot, { withFileTypes: true });
 		for (const entry of entries) if (entry.isDirectory() && !skillsTopSegments.has(entry.name) && !isPathIgnored(entry.name, [], [], effectiveRoot)) dirs.push(entry.name);
 		return dirs;
 	}, []);
@@ -215,11 +215,11 @@ function checkExactCase(startDir, relativePath) {
 	let current = startDir;
 	for (let idx = 0; idx < segments.length; idx++) {
 		const seg = segments[idx];
-		if (!fs.existsSync(current)) return {
+		if (!fsSync.existsSync(current)) return {
 			exists: false,
 			exactMatch: false
 		};
-		const result = resolveSegmentCasing(fs.readdirSync(current), seg, idx === segments.length - 1);
+		const result = resolveSegmentCasing(fsSync.readdirSync(current), seg, idx === segments.length - 1);
 		if (!result.exists || !result.exactMatch) return result;
 		current = path.join(current, seg);
 	}
@@ -229,8 +229,8 @@ function checkExactCase(startDir, relativePath) {
 	};
 }
 function addSkillsFromDir(targetDir, skillsSet) {
-	if (fs.existsSync(targetDir)) tryOrNull(() => {
-		for (const entry of fs.readdirSync(targetDir, { withFileTypes: true })) if (entry.isDirectory() && !entry.name.startsWith(".")) skillsSet.add(entry.name);
+	if (fsSync.existsSync(targetDir)) tryOrNull(() => {
+		for (const entry of fsSync.readdirSync(targetDir, { withFileTypes: true })) if (entry.isDirectory() && !entry.name.startsWith(".")) skillsSet.add(entry.name);
 	});
 }
 function discoverRegisteredSkills(rootDir) {
@@ -472,13 +472,13 @@ var MarkdownCodeReferencesAuditor = class extends BaseAuditor {
 		for (const filePath of mdFiles) {
 			this.recordScanned(filePath);
 			const relPath = toPosixRelative(this.rootDir, filePath);
-			const rawContent = fs.readFileSync(filePath, "utf8");
+			const rawContent = fsSync.readFileSync(filePath, "utf8");
 			const rawLines = rawContent.split("\n");
 			const lines = stripCodeBlocks(rawContent).split("\n");
 			const isSkillDoc = relPath.startsWith(".agents/skills/") || relPath.startsWith("skills/");
 			const fileDir = path.dirname(filePath);
 			let dirEntries = [];
-			if (relPath.endsWith("AGENTS.md")) dirEntries = tryOrDefault(() => fs.readdirSync(fileDir), []);
+			if (relPath.endsWith("AGENTS.md")) dirEntries = tryOrDefault(() => fsSync.readdirSync(fileDir), []);
 			docs.push({
 				filePath,
 				relPath,
@@ -513,7 +513,7 @@ var MarkdownCodeReferencesAuditor = class extends BaseAuditor {
 				if (matches.length === 0) continue;
 				referencesChecked += matches.length;
 				if (this.isFixActive() && updatedContent !== null && updatedContent !== doc.rawContent) {
-					fs.writeFileSync(doc.filePath, updatedContent, "utf-8");
+					fsSync.writeFileSync(doc.filePath, updatedContent, "utf-8");
 					continue;
 				}
 				for (const m of matches) this.addViolation({
@@ -537,10 +537,10 @@ var MarkdownCodeReferencesAuditor = class extends BaseAuditor {
 		for (const relFile of mdFiles) {
 			const fullPath = path.resolve(this.rootDir, relFile);
 			try {
-				const raw = fs.readFileSync(fullPath, "utf8");
+				const raw = fsSync.readFileSync(fullPath, "utf8");
 				const lines = raw.split(/\r?\n/);
 				const { updatedContent } = scanAndFixMarkdownProjectVersions(relFile, lines, versionInfo);
-				if (updatedContent !== null && updatedContent !== raw) fs.writeFileSync(fullPath, updatedContent, "utf8");
+				if (updatedContent !== null && updatedContent !== raw) fsSync.writeFileSync(fullPath, updatedContent, "utf8");
 			} catch (err) {
 				if (err.code !== "ENOENT") process.stderr.write(`[validate_markdown_code_references] Error reading ${relFile}: ${String(err)}\n`);
 			}

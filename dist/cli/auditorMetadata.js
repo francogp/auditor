@@ -1,10 +1,10 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import "../core/auditContract.js";
 import { BaseAuditor, DEFAULT_AUDITOR_CAPABILITIES } from "../core/auditorBase.js";
 import { getProcessExecutedScript } from "../core/cli/cittyHarness.js";
 import { tryCatchSync, tryOrDefault } from "../core/safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { pathToFileURL } from "node:url";
 // src/cli/auditorMetadata.ts
 /**
 * packages/auditor/src/cli/auditorMetadata.ts
@@ -21,7 +21,7 @@ function extractStaticMetadataFromFile(fullPath) {
 		gitIgnoreEntries: []
 	};
 	return tryOrDefault(() => {
-		const content = fs.readFileSync(fullPath, "utf-8");
+		const content = fsSync.readFileSync(fullPath, "utf-8");
 		const iconMatch = content.match(/icon\s*:\s*['"]([^'"]+)['"]/);
 		if (iconMatch?.[1]) result.icon = iconMatch[1];
 		const hasLight = content.includes("speed: 'light'") || content.includes("['light'");

@@ -1,12 +1,12 @@
 import { getAuditConfig } from "../auditConfigLoader.js";
 import { isTestPath } from "../auditTestPredicates.js";
+import fsSync from "node:fs";
+import path from "node:path";
 import "../auditConfig.js";
 import { collectRepositoryFiles } from "../auditorBase.js";
 import { isExemptFile } from "../auditPathPredicates.js";
 import { toPosixRelative } from "../safePath.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/core/refactor/refactorFileScanner.ts
 /**
 * src/core/refactor/refactorFileScanner.ts
@@ -57,10 +57,10 @@ function isInsideStringRange(index, ranges) {
 */
 function scanProjectSourceFiles(dir, allowedExtensions = DEFAULT_REFACTOR_EXTENSIONS) {
 	const normalizedDir = path.resolve(dir);
-	if (!fs.existsSync(normalizedDir)) return [];
+	if (!fsSync.existsSync(normalizedDir)) return [];
 	const config = getAuditConfig(normalizedDir);
 	const configuredRoots = config.paths.codeRoots;
-	const roots = configuredRoots.some((r) => fs.existsSync(path.resolve(normalizedDir, r))) ? configuredRoots : ["."];
+	const roots = configuredRoots.some((r) => fsSync.existsSync(path.resolve(normalizedDir, r))) ? configuredRoots : ["."];
 	const combinedIgnores = [
 		...config.paths.ignoreGlobs ?? [],
 		"node_modules/**",
@@ -71,7 +71,7 @@ function scanProjectSourceFiles(dir, allowedExtensions = DEFAULT_REFACTOR_EXTENS
 	const results = [];
 	for (const root of roots) {
 		const fullRoot = path.resolve(normalizedDir, root);
-		if (!fs.existsSync(fullRoot)) continue;
+		if (!fsSync.existsSync(fullRoot)) continue;
 		const collected = collectRepositoryFiles(fullRoot, normalizedDir, combinedIgnores, allowedExtensions);
 		for (const absFile of collected) {
 			const relPosix = toPosixRelative(normalizedDir, absFile);
@@ -88,8 +88,8 @@ function scanProjectSourceFiles(dir, allowedExtensions = DEFAULT_REFACTOR_EXTENS
 * Extracts script content and line offset from TypeScript, JavaScript, or Vue SFC files.
 */
 function extractFileScriptContent(filePath) {
-	if (!fs.existsSync(filePath)) return null;
-	const content = fs.readFileSync(filePath, "utf8");
+	if (!fsSync.existsSync(filePath)) return null;
+	const content = fsSync.readFileSync(filePath, "utf8");
 	if (filePath.endsWith(".vue")) {
 		const parsed = parseVueSfcBlocks(content);
 		const activeScript = parsed.scripts.find((s) => s.isSetup) || parsed.scripts[0];
@@ -148,8 +148,8 @@ function executePlanFileReplacements(baseDir, targetFiles, replacementGroups, cu
 	let changesApplied = 0;
 	for (const relFile of targetFiles ?? []) {
 		const fullPath = path.isAbsolute(relFile) ? path.normalize(relFile) : path.resolve(baseDir, relFile);
-		if (!fs.existsSync(fullPath)) continue;
-		let content = fs.readFileSync(fullPath, "utf8");
+		if (!fsSync.existsSync(fullPath)) continue;
+		let content = fsSync.readFileSync(fullPath, "utf8");
 		const originalContent = content;
 		for (const group of replacementGroups) {
 			if (!group) continue;
@@ -163,7 +163,7 @@ function executePlanFileReplacements(baseDir, targetFiles, replacementGroups, cu
 			changesApplied += res.count;
 		}
 		if (content !== originalContent) {
-			fs.writeFileSync(fullPath, content, "utf8");
+			fsSync.writeFileSync(fullPath, content, "utf8");
 			filesChanged++;
 		}
 	}

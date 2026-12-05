@@ -1,3 +1,7 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
+import stylelint from "stylelint";
 import "../../core/auditConfig.js";
 import { SATELLITE_CONFIG_EXPLANATIONS } from "../../core/auditContract.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
@@ -8,10 +12,6 @@ import { normalizePosixPath } from "../../core/reportUtils.js";
 import { safeJsonParse, safeReadFileSync, tryOrNull } from "../../core/safeUtils.js";
 import { flattenStylelintJsonConfig } from "../../core/stylelintConfigResolver.js";
 import { SASS_TRAPS_RULE_NAME, sassTrapsPlugin } from "./stylelintSassTrapsPlugin.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import stylelint from "stylelint";
 // src/suites/architecture/validate_stylelint.ts
 /**
 * packages/auditor/src/suites/architecture/validate_stylelint.ts
@@ -45,7 +45,7 @@ const STYLELINT_RULES = [
 function resolveStylelintConfigFile(projectRoot, configuredConfigFile) {
 	if (configuredConfigFile) {
 		const customCandidate = path.resolve(projectRoot, configuredConfigFile);
-		if (fs.existsSync(customCandidate)) return customCandidate;
+		if (fsSync.existsSync(customCandidate)) return customCandidate;
 	}
 	for (const name of [
 		".stylelintrc.json",
@@ -59,7 +59,7 @@ function resolveStylelintConfigFile(projectRoot, configuredConfigFile) {
 		"stylelint.config.mjs"
 	]) {
 		const candidate = path.resolve(projectRoot, name);
-		if (fs.existsSync(candidate)) return candidate;
+		if (fsSync.existsSync(candidate)) return candidate;
 	}
 	const pkgJsonPath = path.resolve(projectRoot, "package.json");
 	const pkgRaw = safeReadFileSync(pkgJsonPath);
@@ -67,7 +67,7 @@ function resolveStylelintConfigFile(projectRoot, configuredConfigFile) {
 		if (safeJsonParse(pkgRaw)?.stylelint) return pkgJsonPath;
 	}
 	const canonicalConfig = path.resolve(import.meta.dirname, "../../../.stylelintrc.json");
-	if (fs.existsSync(canonicalConfig)) return canonicalConfig;
+	if (fsSync.existsSync(canonicalConfig)) return canonicalConfig;
 	return ".stylelintrc.json";
 }
 function categorizeStylelintRule(ruleName) {
@@ -165,12 +165,12 @@ function repairDeprecatedCssPropertiesInRoots(projectRoot, roots) {
 	let repairedCount = 0;
 	for (const root of roots) {
 		const fullRoot = path.resolve(projectRoot, root);
-		if (!fs.existsSync(fullRoot)) continue;
+		if (!fsSync.existsSync(fullRoot)) continue;
 		const files = collectRepositoryFiles(fullRoot, projectRoot, [], DEPRECATED_CSS_SCANNABLE_EXTENSIONS);
 		for (const filePath of files) tryOrNull(() => {
-			const { modified, content } = repairDeprecatedWordBreak(fs.readFileSync(filePath, "utf8"));
+			const { modified, content } = repairDeprecatedWordBreak(fsSync.readFileSync(filePath, "utf8"));
 			if (modified) {
-				fs.writeFileSync(filePath, content, "utf8");
+				fsSync.writeFileSync(filePath, content, "utf8");
 				repairedCount++;
 			}
 		});
@@ -265,10 +265,10 @@ function processStylelintResults(results, projectRoot, isFixMode = false) {
 }
 function persistStylelintReport(projectRoot, suiteId, filesScanned, totals, results, durationMs) {
 	const reportDir = path.resolve(projectRoot, "scratch/audits/architecture");
-	fs.mkdirSync(reportDir, { recursive: true });
+	fsSync.mkdirSync(reportDir, { recursive: true });
 	const reportFile = path.resolve(reportDir, `${suiteId}.json`);
 	tryOrNull(() => {
-		fs.writeFileSync(reportFile, JSON.stringify({
+		fsSync.writeFileSync(reportFile, JSON.stringify({
 			summary: {
 				filesScanned,
 				totalErrors: totals.totalErrors,
@@ -408,14 +408,14 @@ var StylelintAuditor = class StylelintAuditor extends BaseAuditor {
 			source: "runtime"
 		});
 		const configFile = resolveStylelintConfigFile(this.projectRoot, stylelintConfig?.configFile);
-		if (fs.existsSync(configFile)) {
+		if (fsSync.existsSync(configFile)) {
 			const relConfig = normalizePosixPath(configFile, this.projectRoot);
 			if (!relConfig.startsWith("..") && !path.isAbsolute(relConfig)) this.recordScanned(configFile);
 		}
 		const isFixMode = this.isFixActive();
 		const cacheDir = path.resolve(this.projectRoot, "scratch/cache");
 		const cacheLocation = path.resolve(cacheDir, "stylelint_cache.json");
-		fs.mkdirSync(cacheDir, { recursive: true });
+		fsSync.mkdirSync(cacheDir, { recursive: true });
 		const filesGlobs = roots.map((r) => `${normalizePosixPath(r, this.projectRoot)}/**/*.{css,scss,sass,vue}`);
 		const ignoreGlobs = buildStylelintIgnoreGlobs([...config.paths.ignoreGlobs ?? [], ...this.extraIgnorePatterns ?? []], stylelintConfig?.ignoreGlobs, [...this.exemptPaths ?? [], ...stylelintConfig?.exemptPaths ?? []], stylelintConfig?.exemptFiles);
 		const lintConfig = await buildStylelintConfig(configFile, stylelintConfig?.rules);

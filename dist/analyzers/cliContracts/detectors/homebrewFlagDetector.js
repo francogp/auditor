@@ -1,6 +1,6 @@
+import ts from "typescript";
 import { KNOWN_BARE_MODE_FLAGS } from "../../../core/cli/cittyHarness.js";
 import { CLI_ARG_COLLECTION_NAMES, CLI_ARG_ITEM_NAMES, getStaticStringValue, unwrapCliExpression } from "../cliContractHeuristics.js";
-import ts from "typescript";
 // src/analyzers/cliContracts/detectors/homebrewFlagDetector.ts
 /**
 * src/analyzers/cliContracts/detectors/homebrewFlagDetector.ts

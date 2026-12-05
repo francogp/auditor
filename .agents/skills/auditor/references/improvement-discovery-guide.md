@@ -44,6 +44,7 @@ Inspect `package.json` and `.auditor/audit.config.ts` (if present) directly usin
 3. **Targeted Refactor Engine Discovery**:
    - Avoid running all 7 `discover` engines blindly (which creates hundreds of low-impact candidates). Select only the engines matching the user's request or project signals:
      - General code health: `npm run auditor:dupes discover`, `npm run auditor:o1 discover`, `npm run auditor:types discover`, `npm run auditor:domain discover`, `npm run auditor:hygiene discover`.
+     - Test strength & surviving mutants (opt-in, safe plan): `npm run auditor:mutation` (`--plan` runs no tests; delegate test-hardening runs to `/fallow-mutation` only upon user approval).
      - Web UI only (`WEB_PROJECT`): `npm run auditor:magic discover`, `npm run auditor:motion discover`.
 
 ---

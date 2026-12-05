@@ -1,10 +1,10 @@
+import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
+import fsSync from "node:fs";
+import path from "node:path";
 import { safeReadFile, safeResolve, safeWriteFile } from "../core/safePath.js";
 import { tryCatchSync } from "../core/safeUtils.js";
 import { randomAlphanumeric } from "./supabaseCryptoUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { execFileSync } from "node:child_process";
-import crypto from "node:crypto";
 // src/supabase/envOrchestrator.ts
 /**
 * src/supabase/envOrchestrator.ts
@@ -203,12 +203,12 @@ function signEs256Jwt(payload, privateKey, kid) {
 }
 function mergeUpstreamAuthKeys(projectRoot, config, baseKeys) {
 	const addKeysScript = safeResolve(projectRoot, config.supabaseDir, "docker", "utils", "add-new-auth-keys.sh");
-	if (!fs.existsSync(addKeysScript)) return;
+	if (!fsSync.existsSync(addKeysScript)) return;
 	const tmpEnvPath = safeResolve(projectRoot, "scratch", `supabase-auth-keys-${process.pid}.env`);
 	try {
-		fs.mkdirSync(path.dirname(tmpEnvPath), { recursive: true });
+		fsSync.mkdirSync(path.dirname(tmpEnvPath), { recursive: true });
 		const envLines = [...baseKeys.entries()].map(([k, v]) => `${k}=${v}`).join("\n");
-		fs.writeFileSync(tmpEnvPath, `${envLines}\n`, "utf8");
+		fsSync.writeFileSync(tmpEnvPath, `${envLines}\n`, "utf8");
 		if (tryCatchSync(() => execFileSync("bash", [addKeysScript, tmpEnvPath], {
 			cwd: path.dirname(addKeysScript),
 			encoding: "utf8",
@@ -217,12 +217,12 @@ function mergeUpstreamAuthKeys(projectRoot, config, baseKeys) {
 				"pipe",
 				"pipe"
 			]
-		})).status === "success" && fs.existsSync(tmpEnvPath)) {
-			const updated = parseEnvContent(fs.readFileSync(tmpEnvPath, "utf8"));
+		})).status === "success" && fsSync.existsSync(tmpEnvPath)) {
+			const updated = parseEnvContent(fsSync.readFileSync(tmpEnvPath, "utf8"));
 			for (const [k, v] of updated.entries()) if (v) baseKeys.set(k, v);
 		}
 	} finally {
-		fs.rmSync(tmpEnvPath, { force: true });
+		fsSync.rmSync(tmpEnvPath, { force: true });
 	}
 }
 /**
@@ -231,7 +231,7 @@ function mergeUpstreamAuthKeys(projectRoot, config, baseKeys) {
 */
 function generateSupabaseKeys(projectRoot, config) {
 	const genScript = safeResolve(projectRoot, config.supabaseDir, "docker", "utils", "generate-keys.sh");
-	if (fs.existsSync(genScript)) {
+	if (fsSync.existsSync(genScript)) {
 		const res = tryCatchSync(() => execFileSync("bash", [genScript, "--json"], {
 			cwd: path.dirname(genScript),
 			encoding: "utf8",
@@ -394,7 +394,7 @@ async function generateServerEnvFiles(projectRoot, config, options = {}) {
 	const masterVars = parseEnvContent(masterContent);
 	const servers = listMasterServers(masterContent);
 	const examplePath = safeResolve(projectRoot, config.supabaseDir, "docker", ".env.example");
-	const baseVars = fs.existsSync(examplePath) ? parseEnvContent(await safeReadFile(examplePath)) : /* @__PURE__ */ new Map();
+	const baseVars = fsSync.existsSync(examplePath) ? parseEnvContent(await safeReadFile(examplePath)) : /* @__PURE__ */ new Map();
 	const emitted = [];
 	let masterMutated = false;
 	for (const serverName of servers) {

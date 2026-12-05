@@ -1,3 +1,5 @@
+import fsSync from "node:fs";
+import path from "node:path";
 import { discoverAuditors } from "../cli/auditScanner.js";
 import { getAuditConfig } from "./auditConfigLoader.js";
 import "./auditConfig.js";
@@ -5,8 +7,6 @@ import { AUDIT_EXECUTION_PHASES, AUDIT_EXECUTION_SPEEDS, AUDIT_FIX_CAPABILITIES,
 import { BaseAuditor } from "./auditorBase.js";
 import { toPosixRelative } from "./safePath.js";
 import { safeRmSync, tryOrNull } from "./safeUtils.js";
-import path from "node:path";
-import fs from "node:fs";
 // src/core/auditorContractConformance.ts
 /**
 * src/core/auditorContractConformance.ts
@@ -47,7 +47,7 @@ function registerExtensionAuditor(fullPath, entryName, projectRoot, tasks) {
 	});
 }
 function processExtensionDir(currentDir, projectRoot, queue, tasks) {
-	const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+	const entries = fsSync.readdirSync(currentDir, { withFileTypes: true });
 	for (const entry of entries) {
 		const fullPath = path.join(currentDir, entry.name);
 		if (entry.isDirectory()) {
@@ -57,7 +57,7 @@ function processExtensionDir(currentDir, projectRoot, queue, tasks) {
 }
 function scanExtensionAuditors(projectRoot, tasks) {
 	const scriptsAuditorsDir = path.join(projectRoot, "scripts/auditors");
-	if (!fs.existsSync(scriptsAuditorsDir)) return;
+	if (!fsSync.existsSync(scriptsAuditorsDir)) return;
 	const queue = [scriptsAuditorsDir];
 	while (queue.length > 0) processExtensionDir(queue.shift(), projectRoot, queue, tasks);
 }
@@ -67,7 +67,7 @@ function scanExtensionAuditors(projectRoot, tasks) {
 async function scanAllAuditorTasks(projectRoot = process.cwd()) {
 	const tasks = [];
 	const candidateSuitesDirs = [path.join(projectRoot, "src/suites"), path.join(projectRoot, "packages/auditor/src/suites")];
-	for (const suitesDir of candidateSuitesDirs) if (fs.existsSync(suitesDir)) {
+	for (const suitesDir of candidateSuitesDirs) if (fsSync.existsSync(suitesDir)) {
 		const builtinTasks = await discoverAuditors({
 			baseDir: suitesDir,
 			withBuild: true
@@ -256,7 +256,7 @@ function findDedicatedTestFile(projectRoot, taskId, testRoots = ["tests"]) {
 	let testFileRel = candidateRelPaths[0];
 	for (const rel of candidateRelPaths) {
 		const abs = path.resolve(projectRoot, rel);
-		if (fs.existsSync(abs)) {
+		if (fsSync.existsSync(abs)) {
 			testFileAbs = abs;
 			testFileRel = rel;
 			break;
@@ -264,10 +264,10 @@ function findDedicatedTestFile(projectRoot, taskId, testRoots = ["tests"]) {
 	}
 	const combinedSources = [];
 	if (testFileAbs) {
-		combinedSources.push(fs.readFileSync(testFileAbs, "utf-8"));
+		combinedSources.push(fsSync.readFileSync(testFileAbs, "utf-8"));
 		const parentDir = path.dirname(testFileAbs);
-		const siblings = tryOrNull(() => fs.readdirSync(parentDir)) ?? [];
-		for (const sib of siblings) if (sib.startsWith(`${taskId}_`) && sib.endsWith(".test.ts")) combinedSources.push(fs.readFileSync(path.join(parentDir, sib), "utf-8"));
+		const siblings = tryOrNull(() => fsSync.readdirSync(parentDir)) ?? [];
+		for (const sib of siblings) if (sib.startsWith(`${taskId}_`) && sib.endsWith(".test.ts")) combinedSources.push(fsSync.readFileSync(path.join(parentDir, sib), "utf-8"));
 	}
 	return {
 		testFileAbs,
@@ -307,7 +307,7 @@ function validateAuditorTestFileContent(testSource, testFileRel, auditor) {
 */
 async function evaluateTaskContract(task, projectRoot, testRoots, tempDir) {
 	const suitePath = path.isAbsolute(task.scriptPath) ? task.scriptPath : path.resolve(projectRoot, task.scriptPath);
-	if (!fs.existsSync(suitePath)) return [`Auditor source code file not found at '${suitePath}'.`];
+	if (!fsSync.existsSync(suitePath)) return [`Auditor source code file not found at '${suitePath}'.`];
 	let mod;
 	try {
 		mod = await import(suitePath);
@@ -325,7 +325,7 @@ async function evaluateTaskContract(task, projectRoot, testRoots, tempDir) {
 	const constructionErrors = validateAuditorConstruction(auditor, task.id);
 	const { testFileAbs, testFileRel, allTestSources } = findDedicatedTestFile(projectRoot, task.id, testRoots);
 	if (!testFileAbs) return [...constructionErrors, `Missing dedicated test file for '${task.id}'. Expected '${testFileRel}'.`];
-	const testFileErrors = validateAuditorTestFileContent(allTestSources ?? fs.readFileSync(testFileAbs, "utf-8"), testFileRel, auditor);
+	const testFileErrors = validateAuditorTestFileContent(allTestSources ?? fsSync.readFileSync(testFileAbs, "utf-8"), testFileRel, auditor);
 	return [...constructionErrors, ...testFileErrors];
 }
 function registerConformanceSuite(hooks, projectRoot) {
@@ -334,7 +334,7 @@ function registerConformanceSuite(hooks, projectRoot) {
 	let tasks = [];
 	beforeAllFn(async () => {
 		process.env.AUDIT_SUBPROCESS = "true";
-		tempDir = fs.mkdtempSync(path.join(path.resolve(projectRoot, "scratch"), "auditor-conformance-"));
+		tempDir = fsSync.mkdtempSync(path.join(path.resolve(projectRoot, "scratch"), "auditor-conformance-"));
 		tasks = await scanAllAuditorTasks(projectRoot);
 	});
 	afterAllFn(() => {

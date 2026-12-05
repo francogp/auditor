@@ -1,3 +1,10 @@
+/**
+ * src/core/refactor/microContextExtractor.ts
+ *
+ * HASH-ANCHORED MICRO-CONTEXT EXTRACTOR (Dirac Pattern)
+ * Extracts ±5 lines around clone instances, computes sha256 integrity anchor,
+ * analyzes variable dataflow (parameters vs return values), and quantifies token savings.
+ */
 import { FallowCloneGroup, MicroContextPacket } from "./refactorContracts.js";
 export declare const MIN_DIRAC_TOKEN_THRESHOLD = 100;
 export declare class MicroContextExtractor {

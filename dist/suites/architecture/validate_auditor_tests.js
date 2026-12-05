@@ -1,11 +1,11 @@
 import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { isSelfProviderProject } from "../../core/auditProjectIdentity.js";
 import { checkCleanVerification, checkConstructionVerification, checkViolationVerification, findDedicatedTestFile, scanAllAuditorTasks } from "../../core/auditorContractConformance.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/suites/architecture/validate_auditor_tests.ts
 /**
 * packages/auditor/src/suites/architecture/validate_auditor_tests.ts
@@ -88,7 +88,7 @@ function deriveAuditorTestsCoverage(projectRoot) {
 	const isSelfRepo = isSelfProviderProject(projectRoot);
 	const srcRoot = config.paths.srcRoots[0] ?? "src";
 	const suitesDir = path.posix.join(srcRoot, "suites");
-	const hasCoreSuites = fs.existsSync(path.join(projectRoot, suitesDir));
+	const hasCoreSuites = fsSync.existsSync(path.join(projectRoot, suitesDir));
 	const defaultAuditorRoots = DEFAULT_AUDIT_CONFIG.auditorHygiene?.roots ?? ["scripts/auditors"];
 	const auditorRoots = isSelfRepo && hasCoreSuites ? [suitesDir] : config.auditorHygiene?.roots?.length ? config.auditorHygiene.roots : defaultAuditorRoots;
 	const testPatterns = isSelfRepo && hasCoreSuites ? (tr) => [path.posix.join(tr, "**", "validate_*.test.ts"), path.posix.join(tr, "audit_project.test.ts")] : (tr) => [path.posix.join(tr, "**", "{validate,audit}_*.test.ts")];
@@ -160,10 +160,10 @@ var AuditorTestsAuditor = class extends BaseAuditor {
 			let suiteSource = null;
 			let testSource = null;
 			if (testFileAbs) {
-				const suiteAbs = path.isAbsolute(task.scriptPath) ? task.scriptPath : fs.existsSync(path.resolve(this.projectRoot, task.scriptPath)) ? path.resolve(this.projectRoot, task.scriptPath) : path.resolve(task.scriptPath);
-				if (fs.existsSync(suiteAbs)) {
-					suiteSource = fs.readFileSync(suiteAbs, "utf-8");
-					testSource = allTestSources ?? fs.readFileSync(testFileAbs, "utf-8");
+				const suiteAbs = path.isAbsolute(task.scriptPath) ? task.scriptPath : fsSync.existsSync(path.resolve(this.projectRoot, task.scriptPath)) ? path.resolve(this.projectRoot, task.scriptPath) : path.resolve(task.scriptPath);
+				if (fsSync.existsSync(suiteAbs)) {
+					suiteSource = fsSync.readFileSync(suiteAbs, "utf-8");
+					testSource = allTestSources ?? fsSync.readFileSync(testFileAbs, "utf-8");
 					this.recordScanned(suiteAbs);
 					this.recordScanned(testFileAbs);
 				}

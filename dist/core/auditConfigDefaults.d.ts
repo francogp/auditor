@@ -1,3 +1,8 @@
+/**
+ * packages/auditor/src/core/auditConfigDefaults.ts
+ *
+ * Canonical default configuration schema and subsystem key collectors.
+ */
 import { AuditDockerConfig, AuditEngineConfig, AuditPathsConfig, AuditVitePlusConfig, DeepPartial } from "./auditConfigTypes.js";
 import { GsapDomMigrationRuleId } from "./gsapMigrationGuides.js";
 export declare const DEFAULT_DOCKER_AUDIT_CONFIG: AuditDockerConfig;

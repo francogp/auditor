@@ -1,3 +1,8 @@
+/**
+ * @file reportUtils.ts
+ * @description Shared utilities for report formatting and validation script output.
+ * Avoids duplication of report file generation logic.
+ */
 import { AuditFinding } from "./auditContract.js";
 export interface ValidationSummary {
   title: string;

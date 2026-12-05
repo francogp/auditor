@@ -1,10 +1,10 @@
 #!/usr/bin/env node
+import fsSync from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { tryCatchSync } from "../core/safeUtils.js";
 import { bootstrapCliProject, isMainModule } from "./cliUtils.js";
-import path from "node:path";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
 // src/cli/sync_env_scripts.ts
 /**
 * src/cli/sync_env_scripts.ts
@@ -16,20 +16,20 @@ import { fileURLToPath } from "node:url";
 function syncCanonicalScriptFile(file, packageRootDir, targetDir, dryRun) {
 	const srcPath = path.resolve(packageRootDir, file);
 	const destPath = path.resolve(targetDir, file);
-	if (srcPath === destPath || !fs.existsSync(srcPath)) return false;
+	if (srcPath === destPath || !fsSync.existsSync(srcPath)) return false;
 	if (!dryRun) {
-		fs.copyFileSync(srcPath, destPath);
+		fsSync.copyFileSync(srcPath, destPath);
 		if (file.endsWith(".sh")) tryCatchSync(() => {
-			fs.chmodSync(destPath, 493);
+			fsSync.chmodSync(destPath, 493);
 		});
 	}
 	return true;
 }
 function ensurePluginsDirectory(targetDir, dryRun) {
 	const pluginsDir = path.join(targetDir, "scripts/setup/plugins");
-	if (fs.existsSync(pluginsDir) || dryRun) return;
-	fs.mkdirSync(pluginsDir, { recursive: true });
-	fs.writeFileSync(path.join(pluginsDir, ".gitkeep"), "", "utf8");
+	if (fsSync.existsSync(pluginsDir) || dryRun) return;
+	fsSync.mkdirSync(pluginsDir, { recursive: true });
+	fsSync.writeFileSync(path.join(pluginsDir, ".gitkeep"), "", "utf8");
 	const sampleSh = `#!/usr/bin/env bash
 # Project-specific initialization plugin (Linux/macOS)
 # Place post-install tasks here (e.g. copy templates, configure DB)
@@ -39,8 +39,8 @@ function ensurePluginsDirectory(targetDir, dryRun) {
 # Place post-install tasks here (e.g. copy templates, configure DB)
 # Write-Host "Running local configuration plugin..." -ForegroundColor Cyan
 `;
-	fs.writeFileSync(path.join(pluginsDir, "01_sample.sh.sample"), sampleSh, "utf8");
-	fs.writeFileSync(path.join(pluginsDir, "01_sample.ps1.sample"), samplePs1, "utf8");
+	fsSync.writeFileSync(path.join(pluginsDir, "01_sample.sh.sample"), sampleSh, "utf8");
+	fsSync.writeFileSync(path.join(pluginsDir, "01_sample.ps1.sample"), samplePs1, "utf8");
 }
 function syncEnvScripts(options = {}) {
 	const targetDir = path.resolve(options.targetDir || process.cwd());

@@ -2168,8 +2168,7 @@ function isFfiModuleLiteral(node) {
 	return node?.type === "Literal" && (node.value === "node:ffi" || node.value === "ffi");
 }
 function isFfiDynamicLoadCall(node) {
-	const firstArg = node.arguments?.[0];
-	if (!isFfiModuleLiteral(firstArg)) return false;
+	if (!isFfiModuleLiteral(node.arguments?.[0])) return false;
 	if (node.callee?.type === "Identifier" && node.callee.name === "require") return true;
 	if (node.callee?.type === "CallExpression" && node.callee.callee?.type === "Identifier" && node.callee.callee.name === "createRequire") return true;
 	return node.callee?.type === "MemberExpression" && node.callee.object?.type === "Identifier" && node.callee.object.name === "process" && node.callee.property?.name === "getBuiltinModule";

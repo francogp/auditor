@@ -1,3 +1,13 @@
+/**
+ * src/suites/documentation/validate_documented_commands.ts
+ *
+ * DOCUMENTED COMMANDS AUDITOR (Node.js 26+)
+ * Recursively audits ALL repository documentation (.md, AGENTS.md, docs/, .agents/skills/)
+ * and guarantees that:
+ * 1. Every documented `npm run <script>` strictly exists in `package.json.scripts`.
+ * 2. Every direct `npm <cmd>` is a valid npm lifecycle or builtin command.
+ * 3. Every `npx <bin>` references a binary installed in node_modules/.bin or declared in package.json.
+ */
 import { BaseAuditor } from "../../core/auditorBase.js";
 import { COMMAND_INVOCATION_TYPES, CommandInvocationType, ExtractedCommand, NpmCommandValidationEnv, VALID_NPM_BUILTINS, loadPackageScriptsAndBins } from "../../core/npmCommandUtils.js";
 export type DocumentedCommandsRuleId = 'documented-cmd-unregistered-npm' | 'documented-cmd-invalid-npm-syntax' | 'documented-cmd-unregistered-npx';

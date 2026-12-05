@@ -1,10 +1,10 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import { getAuditConfig, sanitizePath } from "./auditConfigLoader.js";
 import { createDomainSet } from "./domainCollections.js";
 import { isLockedSkillPath } from "./lockedSkills.js";
 import { normalizePosixPath } from "./reportUtils.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
 // src/core/safePath.ts
 /**
 * src/core/safePath.ts
@@ -42,8 +42,8 @@ function assertNotLockedSkill(filePath) {
 function safeWriteFileSync(filePath, content) {
 	const resolved = assertNotLockedSkill(filePath);
 	const dir = path.dirname(resolved);
-	if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-	fs.writeFileSync(resolved, content);
+	if (!fsSync.existsSync(dir)) fsSync.mkdirSync(dir, { recursive: true });
+	fsSync.writeFileSync(resolved, content);
 }
 /**
 * Safely writes to a file with boundary validation and recursive directory creation (async).
@@ -51,15 +51,15 @@ function safeWriteFileSync(filePath, content) {
 async function safeWriteFile(filePath, content) {
 	const resolved = assertNotLockedSkill(filePath);
 	const dir = path.dirname(resolved);
-	if (!fs.existsSync(dir)) await fs.promises.mkdir(dir, { recursive: true });
-	await fs.promises.writeFile(resolved, content, typeof content === "string" ? "utf-8" : void 0);
+	if (!fsSync.existsSync(dir)) await fsSync.promises.mkdir(dir, { recursive: true });
+	await fsSync.promises.writeFile(resolved, content, typeof content === "string" ? "utf-8" : void 0);
 }
 /**
 * Safely reads a file with boundary validation (async).
 */
 async function safeReadFile(filePath, encoding = "utf-8") {
 	const resolved = safeResolve(filePath);
-	return fs.promises.readFile(resolved, encoding);
+	return fsSync.promises.readFile(resolved, encoding);
 }
 /**
 * Performs a safe fetch request verifying host against an allowlist (SSRF CWE-918).
@@ -136,7 +136,7 @@ function buildRepositoryFileIndex(rootDir, isIgnoredFn) {
 		if (isSkippableDirectory(path.basename(currentDir))) return;
 		let entries;
 		try {
-			entries = fs.readdirSync(currentDir, { withFileTypes: true });
+			entries = fsSync.readdirSync(currentDir, { withFileTypes: true });
 		} catch {
 			return;
 		}

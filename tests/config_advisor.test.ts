@@ -260,7 +260,7 @@ describe('configAdvisor - Unidirectional Configuration Hardening Engine', () => 
 
   it('executes runConfigAdvisor in json mode cleanly', async () => {
     const { runConfigAdvisor } = await import('../src/cli/report_config_recommendations.ts');
-    const logSpy = (msg?: unknown) => void msg;
+    const logSpy = (): void => {};
     const origLog = console.log;
     console.log = logSpy;
     try {

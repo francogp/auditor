@@ -1,9 +1,9 @@
+import fsSync from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { CANONICAL_Z_LAYERS } from "../modals/modalZLayers.js";
 import { getAuditConfig } from "./auditConfigLoader.js";
 import { createDomainSet } from "./domainCollections.js";
-import path from "node:path";
-import fs from "node:fs";
-import ts from "typescript";
 // src/core/auditZLayers.ts
 /**
 * packages/auditor/src/core/auditZLayers.ts
@@ -18,7 +18,7 @@ function resolveZLayersScssPath(projectRoot = process.cwd()) {
 	const rawTarget = config.styles?.zLayersScssFile ?? config.styles?.baseScssFile;
 	if (rawTarget) {
 		const configuredPath = path.resolve(projectRoot, rawTarget);
-		if (fs.existsSync(configuredPath)) return configuredPath;
+		if (fsSync.existsSync(configuredPath)) return configuredPath;
 	}
 	const stylesRoots = config.paths.stylesRoots;
 	const baseNames = [
@@ -30,7 +30,7 @@ function resolveZLayersScssPath(projectRoot = process.cwd()) {
 	];
 	for (const r of stylesRoots) for (const b of baseNames) {
 		const candidate = path.resolve(projectRoot, r, b);
-		if (fs.existsSync(candidate)) return candidate;
+		if (fsSync.existsSync(candidate)) return candidate;
 	}
 }
 /**
@@ -121,9 +121,9 @@ function parseZLayersFromSource(content) {
 	return null;
 }
 function parseZLayersFromTs(tsPath) {
-	if (!fs.existsSync(tsPath)) return null;
+	if (!fsSync.existsSync(tsPath)) return null;
 	try {
-		return parseZLayersFromSource(fs.readFileSync(tsPath, "utf-8"));
+		return parseZLayersFromSource(fsSync.readFileSync(tsPath, "utf-8"));
 	} catch {
 		return null;
 	}

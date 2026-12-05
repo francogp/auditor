@@ -1,6 +1,6 @@
+import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
-import fs from "node:fs";
 import ts from "typescript";
 // src/core/astScriptExtractor.ts
 /**
@@ -60,7 +60,7 @@ function applyAstReplacements(sourceText, replacements) {
 		return b.end - a.end;
 	});
 	const filtered = [];
-	let lastStart = Infinity;
+	let lastStart = 1e400;
 	for (const rep of sorted) if (rep.end <= lastStart) {
 		filtered.push(rep);
 		lastStart = rep.start;
@@ -77,13 +77,13 @@ function applyAstReplacementsAcrossFiles(targetDir, targetFiles, computeReplacem
 	let changesApplied = 0;
 	for (const relFile of targetFiles) {
 		const fullPath = path.isAbsolute(relFile) ? relFile : path.resolve(targetDir, relFile);
-		if (!fs.existsSync(fullPath)) continue;
-		const sourceText = fs.readFileSync(fullPath, "utf-8");
+		if (!fsSync.existsSync(fullPath)) continue;
+		const sourceText = fsSync.readFileSync(fullPath, "utf-8");
 		const replacements = computeReplacements(fullPath, sourceText);
 		if (replacements.length === 0) continue;
 		const updated = applyAstReplacements(sourceText, replacements);
 		if (updated !== sourceText) {
-			fs.writeFileSync(fullPath, updated, "utf-8");
+			fsSync.writeFileSync(fullPath, updated, "utf-8");
 			filesChanged++;
 			changesApplied += replacements.length;
 		}

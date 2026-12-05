@@ -1,3 +1,7 @@
+import fsSync from "node:fs";
+import { enableCompileCache } from "node:module";
+import os from "node:os";
+import path from "node:path";
 import { executeNodeCli, resolvePackageBin } from "../../cli/cliUtils.js";
 import { SATELLITE_CONFIG_EXPLANATIONS } from "../../core/auditContract.js";
 import { BaseAuditor, collectRepositoryFiles, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
@@ -5,10 +9,6 @@ import { buildSmartAppControlViolationFields, detectWindowsSmartAppControlBlock 
 import { normalizePosixPath, parseJsonObjectOutput, parseLintResultsToFindings } from "../../core/reportUtils.js";
 import { findForbiddenSuppressions } from "../../core/suppressionDirectives.js";
 import { getVitePlusDefaultExcludeGlobs } from "../../core/vitePlusConfigSync.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import os from "node:os";
 // src/suites/architecture/validate_oxlint.ts
 /**
 * src/suites/architecture/validate_oxlint.ts
@@ -584,7 +584,7 @@ var OxlintAuditor = class extends BaseAuditor {
 			const absPath = path.resolve(this.projectRoot, relPath);
 			let content;
 			try {
-				content = fs.readFileSync(absPath, "utf8");
+				content = fsSync.readFileSync(absPath, "utf8");
 			} catch {
 				continue;
 			}

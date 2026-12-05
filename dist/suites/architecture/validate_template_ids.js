@@ -1,9 +1,9 @@
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import { enableCompileCache } from "node:module";
+import path from "node:path";
 import "../../core/auditConfig.js";
 import { BaseAuditor, FileScanAuditor, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
-import { enableCompileCache } from "node:module";
-import path from "node:path";
 // src/suites/architecture/validate_template_ids.ts
 /**
 * scripts/auditors/architecture/validate_template_ids.ts

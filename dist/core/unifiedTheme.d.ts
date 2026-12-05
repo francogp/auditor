@@ -1,3 +1,10 @@
+/**
+ * scripts/lib/unifiedTheme.ts
+ *
+ * UNIFIED CLI & REPORT THEME ENGINE (Node.js 26+)
+ * Provides the single source of truth for visual presentation, Unicode Box-Drawing,
+ * fixed-width column alignment, status badges, and Markdown generation.
+ */
 import { AuditFinding, AuditTaskDefinition, FamilyMetadata, StandardAuditResult } from "./auditContract.js";
 import { RemediationPhaseId } from "./remediationPhases.js";
 import { TEXT_ALIGNMENTS, TextAlignment, padVisual, stringWidth, truncateVisual } from "./terminalVisuals.js";

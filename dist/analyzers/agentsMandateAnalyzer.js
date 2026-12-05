@@ -1,4 +1,4 @@
-import fs from "node:fs";
+import fsSync from "node:fs";
 // src/analyzers/agentsMandateAnalyzer.ts
 /**
 * src/analyzers/agentsMandateAnalyzer.ts
@@ -52,18 +52,18 @@ function injectOrUpdateMandateInAgentsMd(options) {
 		const firstIndex = matchingIndices[0];
 		lines[firstIndex] = canonicalSnippet;
 		for (let i = matchingIndices.length - 1; i > 0; i--) lines.splice(matchingIndices[i], 1);
-		fs.writeFileSync(agentsMdPath, lines.join("\n"), "utf8");
+		fsSync.writeFileSync(agentsMdPath, lines.join("\n"), "utf8");
 		return;
 	}
 	const contractHeaderIndex = lines.findIndex((l) => l.trim().startsWith("## Local Contracts"));
 	if (contractHeaderIndex !== -1) {
 		if (lines[contractHeaderIndex + 1] === "") lines.splice(contractHeaderIndex + 2, 0, canonicalSnippet);
 		else lines.splice(contractHeaderIndex + 1, 0, "", canonicalSnippet);
-		fs.writeFileSync(agentsMdPath, lines.join("\n"), "utf8");
+		fsSync.writeFileSync(agentsMdPath, lines.join("\n"), "utf8");
 		return;
 	}
 	const appended = content.trimEnd() + "\n\n## Local Contracts\n\n" + canonicalSnippet + "\n";
-	fs.writeFileSync(agentsMdPath, appended, "utf8");
+	fsSync.writeFileSync(agentsMdPath, appended, "utf8");
 }
 /**
 * Finds the 1-indexed line number of the `## Local Contracts` header in AGENTS.md content.

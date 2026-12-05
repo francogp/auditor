@@ -1,3 +1,10 @@
+/**
+ * src/modals/modalZLayers.ts
+ *
+ * Default customizable browser-safe Z-Layers scale, CSS custom property bridge,
+ * and W3C ARIA deterministic DOM identifier generator for modal stacks.
+ * Zero Node.js or framework runtime dependencies.
+ */
 import { Brand } from "../core/auditContract.js";
 export type ModalDomId = Brand<string, 'ModalDomId'>;
 /**
