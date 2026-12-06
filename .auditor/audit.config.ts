@@ -231,7 +231,17 @@ export default defineAuditConfig({
     knownValidAbstractPaths: ['scripts/auditors/'],
     allowedNpxBinaries: ['@modelcontextprotocol/inspector', 'playwright'],
     languageExemptions: ['docs/**'],
-    skillsRoots: ['.agents/skills']
+    skillsRoots: ['.agents/skills'],
+    agentsSizeBudget: {
+      safeBytes: 18000,
+      maxBytes: 24000,
+      readFileMaxBytes: 46080,
+      recommendedMaxLines: 150,
+      readFileMaxLines: 800,
+      maxEstimatedTokens: 5000,
+      modularizationSectionBytes: 6000,
+      modularizationLongLineBytes: 1000
+    }
   },
   dox: {
     enabled: true,

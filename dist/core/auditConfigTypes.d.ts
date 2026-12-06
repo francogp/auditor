@@ -239,6 +239,16 @@ export type DocumentationLanguage = 'en' | 'es';
 export interface AuditDoxConfig extends BaseAuditSubsystemConfig {
   readonly ignoreGlobs?: readonly string[];
 }
+export interface AuditAgentsSizeBudgetConfig {
+  readonly safeBytes: number;
+  readonly maxBytes: number;
+  readonly readFileMaxBytes: number;
+  readonly recommendedMaxLines: number;
+  readonly readFileMaxLines: number;
+  readonly maxEstimatedTokens: number;
+  readonly modularizationSectionBytes: number;
+  readonly modularizationLongLineBytes: number;
+}
 export interface AuditDocumentationConfig extends BaseAuditSubsystemConfig {
   readonly language: DocumentationLanguage;
   readonly chatLanguage: DocumentationLanguage;
@@ -247,6 +257,7 @@ export interface AuditDocumentationConfig extends BaseAuditSubsystemConfig {
   readonly unignoreDirs?: readonly string[];
   readonly allowedNpxBinaries?: readonly string[];
   readonly languageExemptions?: readonly string[];
+  readonly agentsSizeBudget: AuditAgentsSizeBudgetConfig;
   readonly markdownLint?: {
     readonly rules?: Readonly<Record<string, unknown>>;
     readonly disabledRules?: readonly string[];

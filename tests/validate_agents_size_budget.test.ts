@@ -28,6 +28,7 @@ import {
   READ_FILE_MAX_BYTES,
   READ_FILE_MAX_LINES
 } from '../src/analyzers/agentsSizeBudgetAnalyzer.ts';
+import { defineAuditConfig, resetAuditConfig, setAuditConfig } from '../src/core/auditConfig.ts';
 import {
   AgentsSizeBudgetAuditor,
   AGENTS_SIZE_BUDGET_RULES
@@ -71,6 +72,7 @@ describe('AgentsSizeBudgetAuditor', () => {
 
   afterEach(() => {
     delete process.env.AUDIT_SUBPROCESS;
+    resetAuditConfig();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -249,6 +251,46 @@ describe('AgentsSizeBudgetAuditor', () => {
     );
 
     expect(hints).toHaveLength(0);
+  });
+
+  it('respects custom documentation.agentsSizeBudget overrides for other AI agents', async () => {
+    const lines = Array.from({ length: 180 }, (_, i) => `- Custom rule ${i}: ${'x'.repeat(120)}`);
+    fs.writeFileSync(
+      path.join(tempDir, 'AGENTS.md'),
+      buildMinimalAgentsMd(lines.join('\n')),
+      'utf8'
+    );
+
+    // Fails under Antigravity defaults (> 24,000 B, > 150 lines, > 5,000 tokens)
+    const defaultAuditor = new AgentsSizeBudgetAuditor({ projectRoot: tempDir });
+    const defaultResult = await defaultAuditor.audit();
+    expect(defaultResult.status).toBe('failed');
+
+    // Passes when configured with custom thresholds (e.g., 32 KiB agent budget)
+    setAuditConfig(
+      defineAuditConfig({
+        name: 'custom-agent-budget',
+        documentation: {
+          enabled: true,
+          language: 'en',
+          chatLanguage: 'es',
+          agentsSizeBudget: {
+            safeBytes: 28_000,
+            maxBytes: 32_768,
+            recommendedMaxLines: 250,
+            maxEstimatedTokens: 8_500,
+            modularizationSectionBytes: 30_000,
+            modularizationLongLineBytes: 2_000
+          }
+        }
+      }),
+      tempDir
+    );
+
+    const customAuditor = new AgentsSizeBudgetAuditor({ projectRoot: tempDir });
+    const customResult = await customAuditor.audit();
+    expect(customResult.status).toBe('passed');
+    expect(customResult.findings).toHaveLength(0);
   });
 
   it('validates the real repository root AGENTS.md as a live test case', async () => {

@@ -1,3 +1,4 @@
+import { DEFAULT_AGENTS_SIZE_BUDGET } from "../analyzers/agentsSizeBudgetAnalyzer.js";
 import { DEFAULT_SUPABASE_DOCKER_CONFIG } from "../supabase/supabaseConfigTypes.js";
 import "./auditConfigTypes.js";
 import { GSAP_DOM_MIGRATION_RULE_IDS } from "./gsapMigrationGuides.js";
@@ -609,7 +610,8 @@ const DEFAULT_AUDIT_CONFIG = {
 		allowedNpxBinaries: [],
 		language: "en",
 		chatLanguage: "es",
-		languageExemptions: []
+		languageExemptions: [],
+		agentsSizeBudget: { ...DEFAULT_AGENTS_SIZE_BUDGET }
 	},
 	dox: {
 		enabled: true,

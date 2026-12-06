@@ -6,6 +6,7 @@
 
 import path from 'node:path';
 
+import { DEFAULT_AGENTS_SIZE_BUDGET } from '../analyzers/agentsSizeBudgetAnalyzer.ts';
 import {
   DEFAULT_SUPABASE_DOCKER_CONFIG,
   type SupabaseDockerConfig,
@@ -435,6 +436,24 @@ function buildDocumentationSubConfig(
     languageExemptions: d?.languageExemptions
       ? [...d.languageExemptions]
       : (DEFAULT_AUDIT_CONFIG.documentation?.languageExemptions ?? []),
+    agentsSizeBudget: {
+      safeBytes: d?.agentsSizeBudget?.safeBytes ?? DEFAULT_AGENTS_SIZE_BUDGET.safeBytes,
+      maxBytes: d?.agentsSizeBudget?.maxBytes ?? DEFAULT_AGENTS_SIZE_BUDGET.maxBytes,
+      readFileMaxBytes:
+        d?.agentsSizeBudget?.readFileMaxBytes ?? DEFAULT_AGENTS_SIZE_BUDGET.readFileMaxBytes,
+      recommendedMaxLines:
+        d?.agentsSizeBudget?.recommendedMaxLines ?? DEFAULT_AGENTS_SIZE_BUDGET.recommendedMaxLines,
+      readFileMaxLines:
+        d?.agentsSizeBudget?.readFileMaxLines ?? DEFAULT_AGENTS_SIZE_BUDGET.readFileMaxLines,
+      maxEstimatedTokens:
+        d?.agentsSizeBudget?.maxEstimatedTokens ?? DEFAULT_AGENTS_SIZE_BUDGET.maxEstimatedTokens,
+      modularizationSectionBytes:
+        d?.agentsSizeBudget?.modularizationSectionBytes ??
+        DEFAULT_AGENTS_SIZE_BUDGET.modularizationSectionBytes,
+      modularizationLongLineBytes:
+        d?.agentsSizeBudget?.modularizationLongLineBytes ??
+        DEFAULT_AGENTS_SIZE_BUDGET.modularizationLongLineBytes
+    },
     markdownLint: d?.markdownLint
       ? {
           rules: d.markdownLint.rules ? { ...d.markdownLint.rules } : undefined,

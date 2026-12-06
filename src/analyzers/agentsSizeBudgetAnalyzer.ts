@@ -19,6 +19,17 @@ export const AGENTS_ROOT_MAX_ESTIMATED_TOKENS = 5_000;
 export const MODULARIZATION_SECTION_BYTES_THRESHOLD = 6_000;
 export const MODULARIZATION_LONG_LINE_BYTES_THRESHOLD = 1_000;
 
+export const DEFAULT_AGENTS_SIZE_BUDGET = {
+  safeBytes: AGENTS_SAFE_BYTES,
+  maxBytes: AGENTS_MAX_BYTES,
+  readFileMaxBytes: READ_FILE_MAX_BYTES,
+  recommendedMaxLines: AGENTS_RECOMMENDED_MAX_LINES,
+  readFileMaxLines: READ_FILE_MAX_LINES,
+  maxEstimatedTokens: AGENTS_ROOT_MAX_ESTIMATED_TOKENS,
+  modularizationSectionBytes: MODULARIZATION_SECTION_BYTES_THRESHOLD,
+  modularizationLongLineBytes: MODULARIZATION_LONG_LINE_BYTES_THRESHOLD
+} as const;
+
 const INLINE_INCLUDE_PATTERN = /@\[([^\]]+)\]\(([^)\s]+)\)/g;
 const SECTION_HEADER_PATTERN = /^#{1,2}\s+(.+?)\s*$/;
 
@@ -46,7 +57,7 @@ export interface AgentsLongLineMetric {
   readonly preview: string;
 }
 
-interface AgentsSizeBudgetMetrics {
+export interface AgentsSizeBudgetMetrics {
   readonly exists: boolean;
   readonly rawBytes: number;
   readonly expandedBytes: number;
@@ -117,7 +128,10 @@ function collectInlineIncludes(
   return includes;
 }
 
-function collectSectionAndLineMetrics(lines: readonly string[]): {
+function collectSectionAndLineMetrics(
+  lines: readonly string[],
+  longLineBytesThreshold: number
+): {
   sections: AgentsSectionMetric[];
   longLines: AgentsLongLineMetric[];
 } {
@@ -162,7 +176,7 @@ function collectSectionAndLineMetrics(lines: readonly string[]): {
       }
     }
 
-    if (!isCanonical && lineBytes > MODULARIZATION_LONG_LINE_BYTES_THRESHOLD) {
+    if (!isCanonical && lineBytes > longLineBytesThreshold) {
       longLines.push({
         line: lineNum,
         bytes: lineBytes,
@@ -180,7 +194,10 @@ function collectSectionAndLineMetrics(lines: readonly string[]): {
  * Analyzes root `AGENTS.md` size, inline `@include` expansion, token budget,
  * and modularization opportunities.
  */
-export function analyzeRootAgentsBudget(projectRoot: string): AgentsSizeBudgetMetrics {
+export function analyzeRootAgentsBudget(
+  projectRoot: string,
+  longLineBytesThreshold = MODULARIZATION_LONG_LINE_BYTES_THRESHOLD
+): AgentsSizeBudgetMetrics {
   const agentsPath = path.join(projectRoot, 'AGENTS.md');
   if (!fs.existsSync(agentsPath)) {
     return {
@@ -207,7 +224,7 @@ export function analyzeRootAgentsBudget(projectRoot: string): AgentsSizeBudgetMe
   const includedBytes = inlineIncludes.reduce((sum, item) => sum + item.bytes, 0);
   const expandedBytes = rawBytes + includedBytes;
   const estimatedTokens = Math.ceil(expandedBytes / 4);
-  const { sections, longLines } = collectSectionAndLineMetrics(lines);
+  const { sections, longLines } = collectSectionAndLineMetrics(lines, longLineBytesThreshold);
 
   return {
     exists: true,

@@ -12,6 +12,16 @@ export declare const READ_FILE_MAX_LINES = 800;
 export declare const AGENTS_ROOT_MAX_ESTIMATED_TOKENS = 5000;
 export declare const MODULARIZATION_SECTION_BYTES_THRESHOLD = 6000;
 export declare const MODULARIZATION_LONG_LINE_BYTES_THRESHOLD = 1000;
+export declare const DEFAULT_AGENTS_SIZE_BUDGET: {
+  readonly safeBytes: 18000;
+  readonly maxBytes: 24000;
+  readonly readFileMaxBytes: 46080;
+  readonly recommendedMaxLines: 150;
+  readonly readFileMaxLines: 800;
+  readonly maxEstimatedTokens: 5000;
+  readonly modularizationSectionBytes: 6000;
+  readonly modularizationLongLineBytes: 1000;
+};
 interface AgentsInlineIncludeMetric {
   readonly label: string;
   readonly target: string;
@@ -33,7 +43,7 @@ export interface AgentsLongLineMetric {
   readonly section: string;
   readonly preview: string;
 }
-interface AgentsSizeBudgetMetrics {
+export interface AgentsSizeBudgetMetrics {
   readonly exists: boolean;
   readonly rawBytes: number;
   readonly expandedBytes: number;
@@ -49,5 +59,5 @@ interface AgentsSizeBudgetMetrics {
  * Analyzes root `AGENTS.md` size, inline `@include` expansion, token budget,
  * and modularization opportunities.
  */
-export declare function analyzeRootAgentsBudget(projectRoot: string): AgentsSizeBudgetMetrics;
+export declare function analyzeRootAgentsBudget(projectRoot: string, longLineBytesThreshold?: number): AgentsSizeBudgetMetrics;
 export {};

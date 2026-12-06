@@ -16,6 +16,16 @@ const READ_FILE_MAX_LINES = 800;
 const AGENTS_ROOT_MAX_ESTIMATED_TOKENS = 5e3;
 const MODULARIZATION_SECTION_BYTES_THRESHOLD = 6e3;
 const MODULARIZATION_LONG_LINE_BYTES_THRESHOLD = 1e3;
+const DEFAULT_AGENTS_SIZE_BUDGET = {
+	safeBytes: AGENTS_SAFE_BYTES,
+	maxBytes: AGENTS_MAX_BYTES,
+	readFileMaxBytes: READ_FILE_MAX_BYTES,
+	recommendedMaxLines: 150,
+	readFileMaxLines: 800,
+	maxEstimatedTokens: AGENTS_ROOT_MAX_ESTIMATED_TOKENS,
+	modularizationSectionBytes: MODULARIZATION_SECTION_BYTES_THRESHOLD,
+	modularizationLongLineBytes: MODULARIZATION_LONG_LINE_BYTES_THRESHOLD
+};
 const INLINE_INCLUDE_PATTERN = /@\[([^\]]+)\]\(([^)\s]+)\)/g;
 const SECTION_HEADER_PATTERN = /^#{1,2}\s+(.+?)\s*$/;
 function getSectionModularizationAdvice(heading) {
@@ -64,7 +74,7 @@ function collectInlineIncludes(projectRoot, lines) {
 	}
 	return includes;
 }
-function collectSectionAndLineMetrics(lines) {
+function collectSectionAndLineMetrics(lines, longLineBytesThreshold) {
 	const sections = [];
 	const longLines = [];
 	let currentHeading = "(preamble)";
@@ -99,7 +109,7 @@ function collectSectionAndLineMetrics(lines) {
 			currentLines.push(lineText);
 			if (isCanonical) currentCanonicalBytes += lineBytes + 1;
 		}
-		if (!isCanonical && lineBytes > 1e3) longLines.push({
+		if (!isCanonical && lineBytes > longLineBytesThreshold) longLines.push({
 			line: lineNum,
 			bytes: lineBytes,
 			section: currentHeading,
@@ -116,7 +126,7 @@ function collectSectionAndLineMetrics(lines) {
 * Analyzes root `AGENTS.md` size, inline `@include` expansion, token budget,
 * and modularization opportunities.
 */
-function analyzeRootAgentsBudget(projectRoot) {
+function analyzeRootAgentsBudget(projectRoot, longLineBytesThreshold = MODULARIZATION_LONG_LINE_BYTES_THRESHOLD) {
 	const agentsPath = path.join(projectRoot, "AGENTS.md");
 	if (!fsSync.existsSync(agentsPath)) return {
 		exists: false,
@@ -138,7 +148,7 @@ function analyzeRootAgentsBudget(projectRoot) {
 	const inlineIncludes = collectInlineIncludes(projectRoot, lines);
 	const expandedBytes = rawBytes + inlineIncludes.reduce((sum, item) => sum + item.bytes, 0);
 	const estimatedTokens = Math.ceil(expandedBytes / 4);
-	const { sections, longLines } = collectSectionAndLineMetrics(lines);
+	const { sections, longLines } = collectSectionAndLineMetrics(lines, longLineBytesThreshold);
 	return {
 		exists: true,
 		rawBytes,
@@ -152,4 +162,4 @@ function analyzeRootAgentsBudget(projectRoot) {
 		longLines
 	};
 }
-export { AGENTS_MAX_BYTES, AGENTS_RECOMMENDED_MAX_LINES, AGENTS_ROOT_MAX_ESTIMATED_TOKENS, AGENTS_SAFE_BYTES, MODULARIZATION_LONG_LINE_BYTES_THRESHOLD, MODULARIZATION_SECTION_BYTES_THRESHOLD, READ_FILE_MAX_BYTES, READ_FILE_MAX_LINES, analyzeRootAgentsBudget };
+export { AGENTS_MAX_BYTES, AGENTS_RECOMMENDED_MAX_LINES, AGENTS_ROOT_MAX_ESTIMATED_TOKENS, AGENTS_SAFE_BYTES, DEFAULT_AGENTS_SIZE_BUDGET, MODULARIZATION_LONG_LINE_BYTES_THRESHOLD, MODULARIZATION_SECTION_BYTES_THRESHOLD, READ_FILE_MAX_BYTES, READ_FILE_MAX_LINES, analyzeRootAgentsBudget };

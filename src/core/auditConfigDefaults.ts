@@ -4,6 +4,7 @@
  * Canonical default configuration schema and subsystem key collectors.
  */
 
+import { DEFAULT_AGENTS_SIZE_BUDGET } from '../analyzers/agentsSizeBudgetAnalyzer.ts';
 import { DEFAULT_SUPABASE_DOCKER_CONFIG } from '../supabase/supabaseConfigTypes.ts';
 import {
   type AuditDockerConfig,
@@ -700,7 +701,8 @@ export const DEFAULT_AUDIT_CONFIG: AuditEngineConfig = {
     allowedNpxBinaries: [],
     language: 'en',
     chatLanguage: 'es',
-    languageExemptions: []
+    languageExemptions: [],
+    agentsSizeBudget: { ...DEFAULT_AGENTS_SIZE_BUDGET }
   },
   dox: {
     enabled: true,
