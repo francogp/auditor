@@ -51,10 +51,10 @@ export const AGENTS_CONFIG_MANDATE_RULES: readonly AgentsConfigMandateRuleId[] =
 ] as const;
 
 export const CANONICAL_MANDATE_SNIPPET_EN =
-  '- **Prohibition on Modifying or Disabling Configurations Without Prior Programmer Consultation**: Developers and AI agents are strictly prohibited from disabling, turning off, altering, or modifying auditor configurations (`.auditor/audit.config.ts`, `vite.config.ts`, `.stylelintrc.json`, `.fallowrc.json`) when encountering errors or warnings without consulting and obtaining explicit prior authorization from the human programmer. When requesting authorization, the agent must provide a comprehensive technical explanation detailing why the modification is necessary, explicitly justifying the trade-offs, pros, and cons.';
+  '- **Config-Consultation-First & Prohibition on Unilateral Config Changes**: Developers and AI agents are strictly prohibited from disabling, turning off, altering, or modifying auditor configurations (`.auditor/audit.config.ts`, `vite.config.ts`, `.stylelintrc.json`, `.fallowrc.json`) unilaterally without consulting and obtaining explicit prior authorization from the human programmer. At the same time, agents MUST **NEVER** propose code workarounds or hacks to ignore/bypass auditor configurations as their first option: whenever a configuration adjustment in `.auditor/audit.config.ts` is warranted, **ALWAYS propose that configuration change to the user FIRST** (explaining pros, cons, and trade-offs) and ask for permission; **ONLY IF the user explicitly refuses** may alternatives be proposed (if any exist).';
 
 export const CANONICAL_MANDATE_SNIPPET_ES =
-  '- **Prohibición de Modificar o Desactivar Configuraciones Sin Consulta Previa al Programador**: Los desarrolladores y agentes de IA tienen estrictamente prohibido deshabilitar, apagar, alterar o modificar las configuraciones del auditor (`.auditor/audit.config.ts`, `vite.config.ts`, `.stylelintrc.json`, `.fallowrc.json`) ante errores o advertencias sin consultar y obtener autorización previa explícita del programador humano. Al solicitar autorización, el agente debe proporcionar una explicación técnica exhaustiva detallando por qué la modificación es necesaria, justificando explícitamente los pros, los contras y el balance de compensaciones.';
+  '- **Consulta de Configuración Primero y Prohibición de Cambios Unilaterales**: Los desarrolladores y agentes de IA tienen estrictamente prohibido deshabilitar, apagar, alterar o modificar las configuraciones del auditor (`.auditor/audit.config.ts`, `vite.config.ts`, `.stylelintrc.json`, `.fallowrc.json`) unilateralmente sin consultar y obtener autorización previa explícita del programador humano. Al mismo tiempo, los agentes **JAMÁS** deben proponer workarounds o parches en el código para ignorar o eludir configuraciones del auditor como primera opción: cuando se requiera un ajuste en `.auditor/audit.config.ts`, **propón SIEMPRE ese cambio de configuración al usuario PRIMERO** (explicando pros, contras y trade-offs) y pedí permiso; **SOLO SI el usuario se niega explícitamente** se podrán proponer alternativas (si existen).';
 
 export const CANONICAL_OFFICIAL_TOOLS_SNIPPET_EN =
   '- **Mandatory Official Tools Priority & Prohibition on Premature Ad-Hoc Scripts**: Developers and AI agents MUST ALWAYS prioritize and use the official CLI tools provided by the framework and package scripts (`npm run auditor:findings`, `npm run auditor:rules`, `npm run auditor:by-rule`, `npm run auditor:by-file`, `npm run auditor:dupes`, `npm run auditor:magic`, `npm run auditor:motion`, `npm run auditor:o1`, `npm run auditor:dependencies`, `npm run auditor:version`, `auditor guide <ruleId>`, `vp check`) before attempting manual inspection or writing code. Reinventing the wheel by creating scratch scripts or ad-hoc `node -e` one-liners for tasks already covered by official tools is STRICTLY PROHIBITED. Creating temporary scripts in `scratch/` is permitted ONLY as an exceptional last resort when no official tool exists for the specific diagnostic or verification task. When invoking npm scripts with flags or subcommands, always use `--` (e.g. `npm run auditor:motion -- --help`, `npm run auditor -- guide <ruleId>`) or invoke the installed binary directly, NEVER invoke `npx`.';
@@ -241,6 +241,15 @@ export function containsConfigAntiTamperingMandate(
 
   const hasJustification = new RegExp(justificationTerms, 'i').test(text);
   if (!hasJustification) return false;
+
+  const hasAntiWorkaround =
+    /(?:never|must\s+not|nunca|jam[aá]s|prohibit[a-z]*|proh[ií]b[a-z]*|first\s+option|primera\s+opci(?:ó|o)n|only\s+if|s[oó]lo\s+si|solo\s+si)[\s\S]{0,120}(?:workaround|alternativ[a-z]*)/i.test(
+      text
+    ) ||
+    /(?:workaround|alternativ[a-z]*)[\s\S]{0,120}(?:first\s+option|primera\s+opci(?:ó|o)n|only\s+if|s[oó]lo\s+si|solo\s+si|prohibit[a-z]*|proh[ií]b[a-z]*|never|nunca|jam[aá]s)/i.test(
+      text
+    );
+  if (!hasAntiWorkaround) return false;
 
   const enMarkers = /(?:prohibit|disabl|consult|programmer|developer|trade-offs|pros|cons)/i;
   const esMarkers = /(?:prohibici(?:ó|o)n|desactivar|previa|desarrolladores|programador)/i;
@@ -486,6 +495,8 @@ const MANDATE_DEFINITIONS: readonly MandateDefinition[] = [
     check: (text, docLang) => containsConfigAntiTamperingMandate(text, docLang),
     getSnippet: (docLang) => getCanonicalMandateSnippet(docLang),
     isExistingLine: (l) =>
+      l.includes('Config-Consultation-First') ||
+      l.includes('Consulta de Configuración Primero') ||
       l.includes('Modifying or Disabling Configurations') ||
       l.includes('Modificar o Desactivar Configuraciones') ||
       /(?:modifying|disabling|altering|turning off|modificar|desactivar|alterar|apagar)\s+(?:auditor\s+)?config/i.test(
@@ -724,13 +735,13 @@ export class AgentsConfigMandateAuditor extends BaseAuditor<AgentsConfigMandateR
       ruleRemediations: {
         'agents-missing-config-mandate':
           '📖 REMEDIATION GUIDE: agents-missing-config-mandate\n' +
-          '1. Root Cause: The root AGENTS.md file lacks the mandatory clause strictly prohibiting AI agents from modifying, relaxing, or disabling project configurations without explicit prior authorization from the human programmer.\n' +
-          '2. Diagnosis: Inspect AGENTS.md under "Local Contracts". The configuration immutability directive is missing.\n' +
+          '1. Root Cause: The root AGENTS.md file lacks the mandatory Config-Consultation-First & Prohibition on Unilateral Config Changes clause, which prohibits modifying/disabling configurations unilaterally and forbids proposing code workarounds as a first option before consulting the programmer.\n' +
+          '2. Diagnosis: Inspect AGENTS.md under "Local Contracts". The Config-Consultation-First directive is missing or outdated.\n' +
           '3. Canonical Solution:\n' +
-          '   a) Run the canonical auto-fix command: `npm run auditor:fix` or `auditor fix` to automatically inject the official clause.\n' +
-          '   b) Or manually insert the canonical clause into AGENTS.md under Local Contracts (CANONICAL_MANDATE_SNIPPET).\n' +
+          '   a) Run the canonical auto-fix command: `npm run auditor:fix` or `auditor fix` to automatically inject or upgrade the official clause.\n' +
+          '   b) Or manually insert the canonical clause into AGENTS.md under Local Contracts (CANONICAL_MANDATE_SNIPPET_EN / _ES).\n' +
           '4. Example:\n' +
-          '   - Mandatory clause: "- **Prohibition on Modifying or Disabling Configurations Without Prior Programmer Consultation**: Developers and AI agents are strictly prohibited from disabling, turning off, altering, or modifying auditor configurations..."',
+          '   - Mandatory clause: "- **Config-Consultation-First & Prohibition on Unilateral Config Changes**: Developers and AI agents are strictly prohibited from disabling, turning off, altering, or modifying auditor configurations... agents MUST **NEVER** propose code workarounds or hacks to ignore/bypass auditor configurations as their first option..."',
         'agents-missing-backward-compat-mandate':
           '📖 REMEDIATION GUIDE: agents-missing-backward-compat-mandate\n' +
           '1. Root Cause: The root AGENTS.md file does not include the mandatory backward-compatible code prohibition clause ("Loud Failure Mandate"). The architecture requires software to fail loudly on obsolete interfaces instead of accumulating legacy shims and adapters.\n' +

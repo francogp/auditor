@@ -30,7 +30,7 @@ describe('Dynamic Lint Overrides Real vp lint Canaries', () => {
     fs.symlinkSync(
       path.join(process.cwd(), 'node_modules'),
       path.join(tmpDir, 'node_modules'),
-      'dir'
+      process.platform === 'win32' ? 'junction' : 'dir'
     );
     fs.writeFileSync(
       path.join(tmpDir, 'package.json'),

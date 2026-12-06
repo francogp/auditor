@@ -24,7 +24,7 @@ metadata:
 >
 > Executing `git checkout --`, `git restore`, or discarding working tree changes pre-existing before the session is **CATEGORICALLY FORBIDDEN**. Pre-existing uncommitted modifications belong exclusively to the programmer. Furthermore, manual editing of hashes in `skills-lock.json` is strictly prohibited—updating skills MUST be executed deterministically via `npm exec --yes -- skills update -p -y`.
 >
-> Making changes to configurations or reverting working tree files to produce a "fake pass" is **STRICTLY AND CATEGORICALLY PROHIBITED**. If defects cannot be legitimately resolved in the source code or via canonical auto-repair (`npm run auditor:fix`), the agent **MUST HALT SAFE-COMMIT IMMEDIATELY**, report the exact defects truthfully, and **OBLIGATORILY CONSULT THE HUMAN PROGRAMMER** before touching any configuration.
+> Making changes to configurations or reverting working tree files to produce a "fake pass" is **STRICTLY AND CATEGORICALLY PROHIBITED**. At the same time, **NEVER propose code workarounds or hacks to bypass auditor rules as your first option**: if a finding legitimately requires adjusting `.auditor/audit.config.ts`, **propose that configuration change to the user FIRST** (explaining pros, cons, and trade-offs) and ask for permission; **ONLY IF the user explicitly refuses** may alternatives be proposed (if any exist). If defects cannot be legitimately resolved in the source code or via canonical auto-repair (`npm run auditor:fix`), the agent **MUST HALT SAFE-COMMIT IMMEDIATELY**, report the exact defects truthfully, and **OBLIGATORILY CONSULT THE HUMAN PROGRAMMER** before touching any configuration.
 
 ---
 

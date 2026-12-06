@@ -250,7 +250,7 @@ describe('vitePrecompressPlugin', () => {
         await fs.symlink(
           path.join(process.cwd(), 'node_modules'),
           path.join(appDir, 'node_modules'),
-          'dir'
+          process.platform === 'win32' ? 'junction' : 'dir'
         );
         await fs.writeFile(
           path.join(appDir, 'package.json'),

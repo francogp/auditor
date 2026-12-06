@@ -172,7 +172,7 @@ describe('HtmlValidateAuditor & parseHtmlValidateResults', () => {
         fs.symlinkSync(
           path.join(process.cwd(), 'node_modules'),
           path.join(tempDir, 'node_modules'),
-          'dir'
+          process.platform === 'win32' ? 'junction' : 'dir'
         );
         setAuditConfig(
           defineAuditConfig({

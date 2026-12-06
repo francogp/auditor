@@ -21,3 +21,9 @@ Verify from fastest to heaviest (`fmt ⊂ auditor:lint ⊂ auditor ⊂ auditor:f
    - `npm run test:coverage` already runs all tests — **never** run `npm test` before it.
    - `npm run build` already executes `auditor:full` (`oxlint`, `oxfmt`, `fallow`, `md`, `test_coverage`) + compile + `auditor:post-build` — **never** run `fmt`, `auditor:lint`, or `auditor` before or after `npm run build`.
 3. **Inspection CLI**: use `npm run auditor:next` (or `npm run auditor:findings phase=setup`) without unnecessary `--`.
+
+## 3. Configuration Consultation First (Anti-Workaround Mandate)
+
+- **NEVER propose workarounds, hacks, or artificial code alternatives as the first option** to bypass or ignore `/auditor` rules or configurations.
+- Whenever a finding or requirement legitimately calls for adjusting `.auditor/audit.config.ts` (e.g., `ignoreExports`, `exemptPaths`, `exemptMagicNumbers`, `vitePlusConfig.lint.overrides`, `fallow.*`), **ALWAYS propose the exact configuration change to the user FIRST and request explicit permission** (explaining pros, cons, and trade-offs).
+- **ONLY IF the user explicitly declines** the configuration change may you propose code or architectural alternatives (if any exist) — never before.

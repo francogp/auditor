@@ -1,6 +1,6 @@
 {
   "name": "@francogp/auditor",
-  "version": "10.20.0-build.20261205-024313",
+  "version": "10.20.1-build.20261205-230712",
   "description": "High-performance, generic static analysis and architecture audit engine with Antigravity AI skills and environment governance",
   "homepage": "https://github.com/francogp/auditor#readme",
   "bugs": {
@@ -304,7 +304,8 @@
     "auditor:file-encoding": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/audit_full.ts task=validate_file_encoding",
     "auditor:cli-contracts": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/audit_full.ts task=validate_cli_contracts",
     "auditor:supabase": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/supabase_manage.ts",
-    "auditor:bundle-budget": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/audit_full.ts task=validate_bundle_budget"
+    "auditor:bundle-budget": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/audit_full.ts task=validate_bundle_budget",
+    "auditor:agents-size-budget": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/audit_full.ts task=validate_agents_size_budget"
   },
   "dependencies": {
     "@ast-grep/napi": "^0.51.3",
@@ -317,7 +318,7 @@
     "html-validate": "^11.25.0",
     "html-validate-vue": "^9.3.1",
     "jsdom": "^31.0.1",
-    "knip": "^6.51.1",
+    "knip": "^6.52.0",
     "magic-string": "^1.4.5",
     "markdownlint-cli": "^0.50.1",
     "mermaid": "^12.4.1",

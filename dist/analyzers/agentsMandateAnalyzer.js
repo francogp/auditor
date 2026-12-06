@@ -7,6 +7,25 @@ import fsSync from "node:fs";
 * Provides shared utilities to parse, validate, and inject canonical governance
 * mandates into the root AGENTS.md document without code duplication.
 */
+const CANONICAL_MANDATE_PREFIX_PATTERNS = [
+	/^\s*-\s+\*\*(?:Config-Consultation-First|Prohibition on Modifying or Disabling Configurations|Consulta de Configuración Primero)/i,
+	/^\s*-\s+\*\*(?:Absolute Prohibition on Backward-Compatible Code|Prohibición Absoluta de Código Retrocompatible)/i,
+	/^\s*-\s+\*\*(?:Absolute Prohibition on Suppressing, Silencing|Prohibición Absoluta de Suprimir, Silenciar)/i,
+	/^\s*-\s+\*\*(?:AI Agent Chat Communication|Mandato de Idioma de Comunicación)/i,
+	/^\s*-\s+\*\*(?:Absolute Prohibition on Unrequested Destructive Git|Prohibición Absoluta de Comandos Git Destructivos)/i,
+	/^\s*-\s+\*\*(?:Mandatory Official Tools Priority|Prioridad Obligatoria de Herramientas Oficiales)/i,
+	/^\s*-\s+\*\*(?:Universal Architecture Governance|Mandato de Gobernanza Arquitectónica Universal)/i,
+	/^\s*-\s+\*\*(?:Dependency Immutability Mandate|Mandato de Inmutabilidad de Dependencias)/i,
+	/^\s*-\s+\*\*(?:PreToolUse Hook Invariance Mandate|Mandato de Invarianza de Hooks PreToolUse)/i,
+	/^\s*-\s+\*\*(?:Universal English Documentation Default Mandate|Language Governance|Gobernanza de Idioma)/i
+];
+/**
+* Returns true if a markdown bullet line is an auto-managed canonical framework mandate
+* governed by `validate_agents_config_mandate` or `validate_documentation_language`.
+*/
+function isCanonicalFrameworkMandateLine(line) {
+	return CANONICAL_MANDATE_PREFIX_PATTERNS.some((pattern) => pattern.test(line));
+}
 /**
 * Splits markdown content into structural contract sections / paragraph chunks,
 * properly respecting bullet lists and whitespace.
@@ -72,4 +91,4 @@ function findLocalContractsHeaderLine(content) {
 	const index = content.split("\n").findIndex((line) => line.trim().startsWith("## Local Contracts"));
 	return index !== -1 ? index + 1 : 1;
 }
-export { extractContractSections, findLocalContractsHeaderLine, injectOrUpdateMandateInAgentsMd, matchesMandateLanguage };
+export { extractContractSections, findLocalContractsHeaderLine, injectOrUpdateMandateInAgentsMd, isCanonicalFrameworkMandateLine, matchesMandateLanguage };

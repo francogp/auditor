@@ -218,13 +218,13 @@ describe('AgentsConfigMandateAuditor', () => {
   it('detects anti-tampering mandate across Spanish and English variations', () => {
     expect(
       containsConfigAntiTamperingMandate(
-        'Jamás se deben apagar o prender configuraciones del auditor sin consultar antes al programador, justificando siempre pros y contras con una explicación técnica.'
+        'Jamás se deben apagar o prender configuraciones del auditor sin consultar antes al programador, justificando siempre pros y contras con una explicación técnica, y jamás proponer workarounds como primera opción.'
       )
     ).toBe(true);
 
     expect(
       containsConfigAntiTamperingMandate(
-        'Strictly prohibited from disabling configuration files of the auditor without consulting the human programmer, providing an explanation and justifying pros and cons.'
+        'Strictly prohibited from disabling configuration files of the auditor without consulting the human programmer, providing an explanation and justifying pros and cons, and never propose workarounds as the first option.'
       )
     ).toBe(true);
 
@@ -470,7 +470,7 @@ describe('AgentsConfigMandateAuditor', () => {
 
     const updatedContent = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
     expect(updatedContent).toContain(
-      'Prohibition on Modifying or Disabling Configurations Without Prior Programmer Consultation'
+      'Config-Consultation-First & Prohibition on Unilateral Config Changes'
     );
     expect(updatedContent).toContain(
       'Absolute Prohibition on Backward-Compatible Code & Loud Failure Mandate'
@@ -504,7 +504,7 @@ describe('AgentsConfigMandateAuditor', () => {
     await fixAuditor.fix();
 
     const updatedContent = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
-    expect(updatedContent).toContain('trade-offs, pros, and cons');
+    expect(updatedContent).toContain('pros, cons, and trade-offs');
     expect(updatedContent).toContain(
       'Absolute Prohibition on Backward-Compatible Code & Loud Failure Mandate'
     );
@@ -540,7 +540,7 @@ describe('AgentsConfigMandateAuditor', () => {
 
     const updatedContent = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
     expect(updatedContent).toContain(
-      'Prohibición de Modificar o Desactivar Configuraciones Sin Consulta Previa al Programador'
+      'Consulta de Configuración Primero y Prohibición de Cambios Unilaterales'
     );
     expect(updatedContent).toContain(
       'Prohibición Absoluta de Código Retrocompatible y Mandato de Fallo Ruidoso'
@@ -580,7 +580,7 @@ describe('AgentsConfigMandateAuditor', () => {
 
     const finalContent = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
     expect(finalContent).toContain(
-      'Prohibition on Modifying or Disabling Configurations Without Prior Programmer Consultation'
+      'Config-Consultation-First & Prohibition on Unilateral Config Changes'
     );
     expect(finalContent).toContain(
       'Absolute Prohibition on Backward-Compatible Code & Loud Failure Mandate'
@@ -592,7 +592,7 @@ describe('AgentsConfigMandateAuditor', () => {
     expect(finalContent).toContain(
       'Universal Architecture Governance & Mandatory Work Planning Alignment Mandate'
     );
-    expect(finalContent).not.toContain('Prohibición de Modificar o Desactivar');
+    expect(finalContent).not.toContain('Consulta de Configuración Primero');
     expect(finalContent).not.toContain('Mandato de Idioma de Comunicación');
     expect(finalContent).not.toContain('Mandato de Gobernanza Arquitectónica');
 
@@ -617,7 +617,10 @@ describe('AgentsConfigMandateAuditor', () => {
 
         const current = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
         expect(
-          countOccurrences(current, 'Prohibition on Modifying or Disabling Configurations')
+          countOccurrences(
+            current,
+            'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+          )
         ).toBe(1);
         expect(countOccurrences(current, 'Absolute Prohibition on Backward-Compatible Code')).toBe(
           1
@@ -640,7 +643,10 @@ describe('AgentsConfigMandateAuditor', () => {
       const contentAfterRun1 = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
 
       expect(
-        countOccurrences(contentAfterRun1, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          contentAfterRun1,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(1);
       expect(
         countOccurrences(contentAfterRun1, 'Absolute Prohibition on Backward-Compatible Code')
@@ -662,7 +668,10 @@ describe('AgentsConfigMandateAuditor', () => {
 
         const current = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
         expect(
-          countOccurrences(current, 'Prohibition on Modifying or Disabling Configurations')
+          countOccurrences(
+            current,
+            'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+          )
         ).toBe(1);
         expect(countOccurrences(current, 'Absolute Prohibition on Backward-Compatible Code')).toBe(
           1
@@ -684,7 +693,10 @@ describe('AgentsConfigMandateAuditor', () => {
       const contentAfterRun1 = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
 
       expect(
-        countOccurrences(contentAfterRun1, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          contentAfterRun1,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(1);
       expect(
         countOccurrences(contentAfterRun1, 'Absolute Prohibition on Backward-Compatible Code')
@@ -704,7 +716,10 @@ describe('AgentsConfigMandateAuditor', () => {
 
         const current = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
         expect(
-          countOccurrences(current, 'Prohibition on Modifying or Disabling Configurations')
+          countOccurrences(
+            current,
+            'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+          )
         ).toBe(1);
         expect(countOccurrences(current, 'Absolute Prohibition on Backward-Compatible Code')).toBe(
           1
@@ -730,7 +745,10 @@ describe('AgentsConfigMandateAuditor', () => {
       const contentAfterRun1 = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
 
       expect(
-        countOccurrences(contentAfterRun1, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          contentAfterRun1,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(1);
       expect(
         countOccurrences(contentAfterRun1, 'Absolute Prohibition on Backward-Compatible Code')
@@ -754,7 +772,10 @@ describe('AgentsConfigMandateAuditor', () => {
 
         const current = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
         expect(
-          countOccurrences(current, 'Prohibition on Modifying or Disabling Configurations')
+          countOccurrences(
+            current,
+            'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+          )
         ).toBe(1);
         expect(countOccurrences(current, 'Absolute Prohibition on Backward-Compatible Code')).toBe(
           1
@@ -790,7 +811,10 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
       // Before fix: ensure test fixture actually has duplicates
       const beforeFix = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
       expect(
-        countOccurrences(beforeFix, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          beforeFix,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(3);
       expect(countOccurrences(beforeFix, 'Absolute Prohibition on Backward-Compatible Code')).toBe(
         2
@@ -806,7 +830,10 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
 
       const afterFix = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
       expect(
-        countOccurrences(afterFix, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          afterFix,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(1);
       expect(countOccurrences(afterFix, 'Absolute Prohibition on Backward-Compatible Code')).toBe(
         1
@@ -823,7 +850,10 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
 
       const afterFix2 = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
       expect(
-        countOccurrences(afterFix2, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          afterFix2,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(1);
       expect(countOccurrences(afterFix2, 'Absolute Prohibition on Backward-Compatible Code')).toBe(
         1
@@ -849,10 +879,13 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
       }
       let content = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
       expect(
-        countOccurrences(content, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          content,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(1);
       expect(countOccurrences(content, 'AI Agent Chat Communication')).toBe(1);
-      expect(countOccurrences(content, 'Prohibición de Modificar o Desactivar')).toBe(0);
+      expect(countOccurrences(content, 'Consulta de Configuración Primero')).toBe(0);
       expect(countOccurrences(content, 'Mandato de Idioma de Comunicación')).toBe(0);
 
       // 2. Switch to Spanish mode 2x
@@ -865,12 +898,15 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
         await auditor.fix();
       }
       content = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
-      expect(countOccurrences(content, 'Prohibición de Modificar o Desactivar')).toBe(1);
+      expect(countOccurrences(content, 'Consulta de Configuración Primero')).toBe(1);
       expect(countOccurrences(content, 'Prohibición Absoluta de Código Retrocompatible')).toBe(1);
       expect(countOccurrences(content, 'Prohibición Absoluta de Suprimir, Silenciar')).toBe(1);
       expect(countOccurrences(content, 'Mandato de Idioma de Comunicación')).toBe(1);
       expect(
-        countOccurrences(content, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          content,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(0);
       expect(countOccurrences(content, 'AI Agent Chat Communication')).toBe(0);
 
@@ -885,14 +921,17 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
       }
       content = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
       expect(
-        countOccurrences(content, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          content,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(1);
       expect(countOccurrences(content, 'Absolute Prohibition on Backward-Compatible Code')).toBe(1);
       expect(
         countOccurrences(content, 'Absolute Prohibition on Suppressing, Silencing, Nullifying')
       ).toBe(1);
       expect(countOccurrences(content, 'AI Agent Chat Communication')).toBe(1);
-      expect(countOccurrences(content, 'Prohibición de Modificar o Desactivar')).toBe(0);
+      expect(countOccurrences(content, 'Consulta de Configuración Primero')).toBe(0);
       expect(countOccurrences(content, 'Mandato de Idioma de Comunicación')).toBe(0);
       expect(countOccurrences(content, '## Local Contracts')).toBe(1);
     });
@@ -919,7 +958,10 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
 
       const finalContent = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
       expect(
-        countOccurrences(finalContent, 'Prohibition on Modifying or Disabling Configurations')
+        countOccurrences(
+          finalContent,
+          'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+        )
       ).toBe(1);
       expect(
         countOccurrences(finalContent, 'Absolute Prohibition on Backward-Compatible Code')
@@ -952,6 +994,98 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
       const langResult = await verifyLang.audit();
       expect(langResult.summary.errors).toBe(0);
       expect(langResult.status).toBe('passed');
+    });
+
+    it('upgrades legacy config mandate lacking Config-Consultation-First anti-workaround clause in EN and ES', async () => {
+      const legacyEnAgentsMd = [
+        '# Purpose',
+        '',
+        '## Local Contracts',
+        '',
+        '- **Prohibition on Modifying or Disabling Configurations Without Prior Programmer Consultation**: Developers and AI agents are strictly prohibited from disabling, turning off, altering, or modifying auditor configurations (`.auditor/audit.config.ts`, `vite.config.ts`, `.stylelintrc.json`, `.fallowrc.json`) when encountering errors or warnings without consulting and obtaining explicit prior authorization from the human programmer. When requesting authorization, the agent must provide a comprehensive technical explanation detailing why the modification is necessary, explicitly justifying the trade-offs, pros, and cons.',
+        CANONICAL_BACKWARD_COMPAT_SNIPPET_EN,
+        CANONICAL_FAKE_PASS_SNIPPET_EN,
+        CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES,
+        CANONICAL_DESTRUCTIVE_GIT_SNIPPET_EN,
+        CANONICAL_OFFICIAL_TOOLS_SNIPPET_EN,
+        CANONICAL_ARCHITECTURE_MANDATE_SNIPPET_EN,
+        CANONICAL_DEPENDENCY_IMMUTABILITY_SNIPPET_EN,
+        CANONICAL_PRETOOLUSE_GUARD_SNIPPET_EN
+      ].join('\n');
+
+      fs.writeFileSync(path.join(scratchDir, 'AGENTS.md'), legacyEnAgentsMd, 'utf8');
+
+      const auditBeforeFix = new AgentsConfigMandateAuditor({
+        projectRoot: scratchDir,
+        language: 'en'
+      });
+      const beforeResult = await auditBeforeFix.audit();
+      expect(beforeResult.findings.some((f) => f.ruleId === 'agents-missing-config-mandate')).toBe(
+        true
+      );
+
+      const fixAuditor = new AgentsConfigMandateAuditor({
+        projectRoot: scratchDir,
+        language: 'en'
+      });
+      await fixAuditor.fix();
+
+      const updatedEn = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
+      expect(updatedEn).toContain('Config-Consultation-First');
+      expect(updatedEn).toContain('NEVER');
+      expect(updatedEn).toContain('workarounds');
+
+      const verifyEn = new AgentsConfigMandateAuditor({
+        projectRoot: scratchDir,
+        language: 'en'
+      });
+      const enResult = await verifyEn.audit();
+      expect(enResult.summary.errors).toBe(0);
+
+      // Spanish legacy upgrade check
+      const legacyEsAgentsMd = [
+        '# Propósito',
+        '',
+        '## Local Contracts',
+        '',
+        '- **Prohibición de Modificar o Desactivar Configuraciones sin Consulta Previa al Programador**: Los desarrolladores y agentes de IA tienen estrictamente prohibido desactivar o modificar configuraciones del auditor (`.auditor/audit.config.ts`) sin consultar y obtener autorización previa del programador humano explicando pros y contras.'
+      ].join('\n');
+
+      fs.writeFileSync(path.join(scratchDir, 'AGENTS.md'), legacyEsAgentsMd, 'utf8');
+
+      const auditEsBeforeFix = new AgentsConfigMandateAuditor({
+        projectRoot: scratchDir,
+        language: 'es'
+      });
+      const esBeforeResult = await auditEsBeforeFix.audit();
+      expect(
+        esBeforeResult.findings.some((f) => f.ruleId === 'agents-missing-config-mandate')
+      ).toBe(true);
+
+      const fixEsAuditor = new AgentsConfigMandateAuditor({
+        projectRoot: scratchDir,
+        language: 'es'
+      });
+      await fixEsAuditor.fix();
+      const updatedEs = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
+      expect(updatedEs).toContain('Consulta de Configuración Primero');
+      expect(updatedEs).toContain('workarounds');
+      expect(updatedEs).not.toContain('Prohibición de Modificar o Desactivar Configuraciones');
+
+      const verifyEs = new AgentsConfigMandateAuditor({
+        projectRoot: scratchDir,
+        language: 'es'
+      });
+      const esResult = await verifyEs.audit();
+      expect(esResult.summary.errors).toBe(0);
+
+      // Bare workaround mention without prohibition/consultation-first must still be rejected
+      expect(
+        containsConfigAntiTamperingMandate(
+          '- **Config**: Do not disable config without programmer consultation and pros/cons explanation; you may use a workaround or alternative.',
+          'en'
+        )
+      ).toBe(false);
     });
   });
 });

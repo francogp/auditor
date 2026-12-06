@@ -6,7 +6,7 @@
 {
   "kind": "dead-code",
   "schema_version": 11,
-  "version": "3.53.0",
+  "version": "3.54.0",
   "elapsed_ms": 45,
   "total_issues": 12,
   "entry_points": {
@@ -168,7 +168,7 @@ When `--baseline` is used in combined output, the JSON includes a `baseline_delt
 {
   "kind": "dupes",
   "schema_version": 10,
-  "version": "3.53.0",
+  "version": "3.54.0",
   "elapsed_ms": 82,
   "total_clones": 15,
   "total_lines_duplicated": 230,
@@ -216,12 +216,12 @@ When running `fallow` with no subcommand (all analyses), the JSON output combine
 ```json
 {
   "kind": "combined",
-  "schema_version": 15,
-  "version": "3.53.0",
+  "schema_version": 16,
+  "version": "3.54.0",
   "elapsed_ms": 159,
   "check": {
     "schema_version": 11,
-    "version": "3.53.0",
+    "version": "3.54.0",
     "elapsed_ms": 45,
     "total_issues": 12,
     "unused_files": [],
@@ -243,18 +243,22 @@ When running `fallow` with no subcommand (all analyses), the JSON output combine
     "stale_suppressions": []
   },
   "dupes": {
+    "schema_version": 10,
     "total_clones": 15,
     "total_lines_duplicated": 230,
     "duplication_percentage": 4.2,
     "clone_groups": []
   },
   "health": {
+    "schema_version": 13,
     "summary": {},
     "findings": [],
     "vital_signs": {}
   }
 }
 ```
+
+Each section (`check`, `dupes`, `health`) carries the `schema_version` of its standalone envelope. The root `schema_version` changes only when a root field changes.
 
 Use `--only` or `--skip` to control which analyses are included in the combined output. The `architecture` value selects the import cycles, boundary violations and policy violations of the dead-code analysis: `--only architecture` reports only them, and `--skip architecture` removes them. Human output shows them in an "Architecture" category after the other dead-code categories, with and without `--quiet`, and also with `--group-by` and `--summary`. Use `--coverage` and `--coverage-root` to feed Istanbul coverage data to the embedded health analysis for exact CRAP scoring.
 

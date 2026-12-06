@@ -148,8 +148,8 @@
       "sourceType": "github"
     },
     "fallow": {
-      "commit": "94567081e189df88be8b1ffa4d5692d701355e89",
-      "computedHash": "0ea652a3cc0ed4803ebc1987d1d90c812f2a6ddba7c2c4a0ac7aff3fedb33f08",
+      "commit": "8b344064fdeab4bece50b6d1d93ca29ade83da44",
+      "computedHash": "6361f2dd1b2150b5617c498f0752e8c5dc6f147a939abf8b925fdef38b060250",
       "skillPath": "fallow/skills/fallow/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -246,8 +246,8 @@
       "sourceType": "github"
     },
     "handoff": {
-      "commit": "5863806dd4e15c63174bee4e7515a4256792ecfa",
-      "computedHash": "f60a2c3688379b7a306b3a7b8dd4120eab39da44c74fa2cb62d6424935f04aa7",
+      "commit": "f72828b1963140a33111a18bb3c4c64ebac305bc",
+      "computedHash": "1b0bcb3a4fc86b2fd3ced50146d519ae7a244097b56c9ae5c806e81654fddafb",
       "skillPath": "skills/productivity/handoff/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"

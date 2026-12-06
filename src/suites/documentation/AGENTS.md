@@ -26,10 +26,12 @@ Architecture & Tooling Engineers.
 - **Documentation Natural Language Verification & Root AGENTS.md Governance (`validate_documentation_language`)**: Asserts that natural language prose across markdown files and AI skills conforms strictly to `config.documentation.language` (default: `'en'`), cleanly stripping technical blocks, inline code, URLs, and frontmatter. Validates that root `AGENTS.md` strictly contains the mandatory language governance mandate under `## Local Contracts`, providing automated injection and in-place modernization of legacy versions in `--fix` mode.
 - **Project Version Reference Validation & Synchronization (`validate_markdown_code_references`, `markdownVersionValidator`)**: `validate_markdown_code_references.ts` scans all Markdown files (both prose and fenced code snippets) asserting that all project release tags (`#vX.Y.Z`), install commands (`github:francogp/auditor#vX.Y.Z`), config snippets (`auditorVersion: 'X.Y.Z...'`), and explicit package version references match the current SemVer in `package.json` (`markdown-outdated-project-version`). In `--fix` mode (`auditor fix`) and on `auditor-version bump`, all references are automatically synchronized to the active version.
 - **Idempotent Injections & Anti-Duplication Pruning in `AGENTS.md` Auto-Repair**: Both `validate_agents_config_mandate.ts` and `validate_documentation_language.ts` (along with `agentsMandateAnalyzer.ts`) MUST operate idempotently during auto-repair (`--fix`). When injecting or synchronizing mandates under `## Local Contracts`, the analyzer collects all matching line occurrences, replaces the first instance in place, and splices out all subsequent duplicate matches in reverse order. Running `audit fix` repeatedly across cycles or toggling language settings is guaranteed never to duplicate sections or accumulate extra empty lines.
+- **Root `AGENTS.md` Context Budget & Modularization Verification (`validate_agents_size_budget`)**: Enforces Antigravity byte limits (`18,000` B safety warning, `24,000` B error including expanded `@[label](path)` includes), `read_file` single-read limits (`800` lines / `46,080` B), recommended line count (`150` lines), and estimated token budget (`5,000` tokens) on root `AGENTS.md`. Surfaces actionable modularization hints (`agents-root-modularization-opportunity`) for dense project-specific sections (`> 6,000` B) or lines (`> 1,000` B) while excluding canonical framework mandate lines from false-positive counts.
 
 ## Key Files
 
 - [`validate_agents_config_mandate.ts`](./validate_agents_config_mandate.ts): Verifier for mandatory anti-tampering configuration, backward-compatibility prohibition, fake-pass prevention, and AI chat language clauses in root `AGENTS.md`.
+- [`validate_agents_size_budget.ts`](./validate_agents_size_budget.ts): Root `AGENTS.md` byte size, line count, token budget, inline `@include` expansion, and modularization suggestion validator.
 - [`validate_documentation_language.ts`](./validate_documentation_language.ts): Validator ensuring documentation and DOX indices conform to configured language (`en` / `es`).
 - [`validate_documented_commands.ts`](./validate_documented_commands.ts): Validator for npm and npx commands documented across markdown files.
 - [`validate_dox_integrity.ts`](./validate_dox_integrity.ts): DOX hierarchy completeness, child registration, code file indexing, and canonical section structure validator.
@@ -45,6 +47,7 @@ Architecture & Tooling Engineers.
 - Enforce all 6 canonical sections in DOX indices (`# Purpose`, `## Ownership`, `## Local Contracts`, `## Work Guidance`, `## Verification`, `## Child DOX Index`) in strict sequential order.
 - Forbid empty sections, comments-only sections, or placeholder garbage (`TODO`, `TBD`, `N/A`, `...`) in `AGENTS.md`.
 - Ensure all relative links use POSIX format without absolute paths or unversioned gitignored resources.
+- Always guard `runAudit()` with `if (this.isSuiteGatingDisabled(...)) return;`, call `this.recordScanned(...)`, and wrap every rule evaluation in `this.runSubAuditorSync(ruleId, ...)` so gating canaries and `validate_audit_coverage` pass cleanly.
 
 ## Verification
 

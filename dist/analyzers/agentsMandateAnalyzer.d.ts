@@ -7,6 +7,11 @@
  */
 import { DocumentationLanguage } from "../core/auditConfigTypes.js";
 /**
+ * Returns true if a markdown bullet line is an auto-managed canonical framework mandate
+ * governed by `validate_agents_config_mandate` or `validate_documentation_language`.
+ */
+export declare function isCanonicalFrameworkMandateLine(line: string): boolean;
+/**
  * Splits markdown content into structural contract sections / paragraph chunks,
  * properly respecting bullet lists and whitespace.
  */

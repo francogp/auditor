@@ -411,7 +411,9 @@ describe('Fixability & Post-Fix Integrity Canary', () => {
       await fixAuditor.fix();
 
       const repaired = fs.readFileSync(agentsPath, 'utf-8');
-      expect(repaired).toContain('Prohibition on Modifying or Disabling Configurations');
+      expect(repaired).toContain(
+        'Config-Consultation-First & Prohibition on Unilateral Config Changes'
+      );
 
       // 3. Post-fix check: verify mandate is present and finding is gone
       const postAuditor = new AgentsConfigMandateAuditor({ projectRoot: tempDir });

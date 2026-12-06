@@ -17,6 +17,7 @@ Architecture & Tooling Engineers.
 
 - [`accessibilityModernAnalyzer.ts`](./accessibilityModernAnalyzer.ts): JSDOM (`includeNodeLocations: true`) + MagicString analyzer enforcing 7 modern WCAG/HTML/form rules (`a11y-no-positive-tabindex`, `a11y-no-aria-hidden-focusable`, `a11y-svg-accessibility`, `a11y-iframe-title-and-scroll`, `forms-identifier-input-type`, `forms-autocomplete-hygiene`, `html-dialog-popover-exclusivity`) and viewport zoom-lock repair.
 - [`agentsMandateAnalyzer.ts`](./agentsMandateAnalyzer.ts): AGENTS.md mandate parsing, language validation, and in-place injection helper.
+- [`agentsSizeBudgetAnalyzer.ts`](./agentsSizeBudgetAnalyzer.ts): Pure Node.js analyzer measuring root AGENTS.md byte size, inline `@include` expansion, token budget, and modularization hints.
 - [`auditRuleTypes.ts`](./auditRuleTypes.ts): Core rule descriptors, violation schemas, and matching primitives.
 - [`cliContracts/`](./cliContracts/AGENTS.md): CLI contract scanner and modular AST detectors.
 - [`constantAnalyzer.ts`](./constantAnalyzer.ts): TypeScript AST visitor detecting duplicate or divergent numeric/string constants.

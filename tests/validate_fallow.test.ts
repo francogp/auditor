@@ -704,7 +704,7 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
         await fs.symlink(
           path.join(process.cwd(), 'node_modules'),
           path.join(tempDir, 'node_modules'),
-          'dir'
+          process.platform === 'win32' ? 'junction' : 'dir'
         );
         await fs.writeFile(
           path.join(tempDir, 'package.json'),
