@@ -527,8 +527,8 @@ describe('ValidateFallowConfigAuditor', () => {
       const modified = validateUndeclaredFallowEntries(badConfig, fixAuditor);
       expect(modified).toBe(true);
 
-      // After auto-fix, minimumVersion is bumped to canonical default 3.42.0
-      expect(badConfig.minimumVersion).toBe('3.42.0');
+      // After auto-fix, minimumVersion is bumped to canonical default 3.55.0
+      expect(badConfig.minimumVersion).toBe('3.55.0');
       // Unsupported architecture block is pruned from .fallowrc.json
       expect(badConfig.architecture).toBeUndefined();
       // Because mutation is disabled by default in audit.config, undeclared mutation block is safely pruned

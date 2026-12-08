@@ -379,6 +379,7 @@ export interface FallowCloneGroup {
   readonly instances: Array<{ file: string; start_line: number }>;
   readonly duplicated_tokens?: number;
   readonly token_count?: number;
+  readonly location?: 'source' | 'test' | 'mixed';
 }
 
 export interface FallowComplexityFinding {
@@ -468,11 +469,12 @@ function mapCloneFindings(
 
   for (const group of cloneGroups || []) {
     const tokens = group.token_count ?? group.duplicated_tokens ?? 0;
+    const locationTag = group.location ? ` [${group.location}]` : '';
     for (const inst of group.instances || []) {
       findings.push({
         file: path.resolve(projectRoot, inst.file),
         line: inst.start_line,
-        message: `${label} (${tokens} tokens)`,
+        message: `${label}${locationTag} (${tokens} tokens)`,
         context,
         ruleId,
         severity: 'error'
@@ -760,6 +762,18 @@ function tryParseFallowJson(raw: string | Buffer | undefined): FallowAuditData |
   }
 }
 
+/**
+ * Builds deterministic CLI arguments for Fallow 3.55+ subcommands using `--format json`
+ * and `--no-baseline` (on baseline-capable subcommands).
+ */
+export function buildFallowCliArgs(command: string, extraArgs: readonly string[]): string[] {
+  const args = ['--format', 'json'];
+  if (command !== 'security') {
+    args.push('--no-baseline');
+  }
+  return [...args, ...extraArgs];
+}
+
 export interface FallowArchitectureAuditorOptions {
   readonly projectRoot?: string;
 }
@@ -838,7 +852,7 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
   ): FallowFindingItem[] {
     const fallowBin = resolveFallowBinary(this.projectRoot);
     if (!fallowBin) return [];
-    const args = ['--format', 'json', ...extraArgs];
+    const args = buildFallowCliArgs(command, extraArgs);
     const cliSubCommand = command === 'triplets' ? 'dupes' : command;
     const cmd = `node "${fallowBin}" ${cliSubCommand} ${args.join(' ')}`;
     const primaryRule = associatedRules[0] ?? 'fallow-workspace-diagnostic';

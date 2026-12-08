@@ -64,78 +64,78 @@
       "sourceType": "github"
     },
     "docker-agent-config": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "ae799267d27f149e5f66060fa563237cebe3d8027a9f59b73afe4b3085cd0eec",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "19abb44f95549b10093ae2427af645882b4d44ff200e2c2f027e8f9bfb954574",
       "skillPath": "skills/docker-agent-config/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-agent-deploy": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "2306806bf0d79bb2a6f7c1270ce33abfd33c26f532ea0dd17f641eb630bbe7ce",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "96d2933453d4ce04fba3987ddd13a31b42ba08084ca1b98b506dcc5ed3c8b8f3",
       "skillPath": "skills/docker-agent-deploy/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-agent-run": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "a94f9a761fdc571db94b9ab016928148775738dd37e7f1988124be878765327a",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "f05f6c8b02a4ee4915e15c5eb2b4e28063bc1a45b9b42409c89c5efa90afedcf",
       "skillPath": "skills/docker-agent-run/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-build-strategies": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "4eebfd6f90d8493006d3a6d3acd8a9261ca2ab794826409ed5ab112919627df4",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "0b6b2ea39f0899c4f45aaf79f2e37c33fd54ae57d0529f2b0c1a7bf0ae799ccb",
       "skillPath": "skills/docker-build-strategies/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-compose-patterns": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "30b01258696260c56b321af1d1ca1201710df54dad5f2e25885a327e3a325971",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "9cf1a77802ad89ca8f63c644663dd9fd14746ddec24d3c95bd289649dda2bf96",
       "skillPath": "skills/docker-compose-patterns/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-destructive-guardrails": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "c67ecba771ac58d43f79b4b0c07068c5ff90cf85c64daf50c68ecf6640bd6d7d",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "3a5445d2104a05d8f57b5f9fa7274e83c4e3c84571b7ff8aeecad304afeef016",
       "skillPath": "skills/docker-destructive-guardrails/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-docs": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "0f99705f1c1015a52bed6fb0ba7dc43b10f85618288291712e92fbd2f7178f2a",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "5d42c91f5e5f617be98713ffde65efd68c3a14bf1f39166c8d8e5369d1d3d80a",
       "skillPath": "skills/docker-docs/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-project-foundations": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "431012ab73c6d8c7b4579a680a9b0c327a3218550c81c59a7eff2d68b20c30c2",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "f4df8613520ba071fcbff60b7ca5e829d2d9d26424125738e1611a6425c85f53",
       "skillPath": "skills/docker-project-foundations/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-sandboxes-kits": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "941512138c696c0b32a4b33f73851f120143d5aa983ce579652363486558c47c",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "916d4a314056d2e6862411e70bc8b0951eb71ecf55d2d056baf4ffd1069f81eb",
       "skillPath": "skills/docker-sandboxes-kits/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-sandboxes-lifecycle": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "d466257a2b0cd120f6733a70243b163dd65e54a186c97a76daf33f5d26045bc6",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "22571c3daaef33622ee4f117f99c135e2f8253f3709d809fa04cdba9f8d94926",
       "skillPath": "skills/docker-sandboxes-lifecycle/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-sandboxes-network-credentials": {
-      "commit": "ce4693b88722334625780ca8e9d54201b2d96f6d",
-      "computedHash": "7a3dc77eb1d69c527ca671b58d3bc4c8c39d4fb228204a5e4c870c9b78121f50",
+      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
+      "computedHash": "33b3bbc1a80e7498e9ea243c7f1d67566d52f69cd62df1a19f37fc04ef990ba1",
       "skillPath": "skills/docker-sandboxes-network-credentials/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
@@ -148,8 +148,8 @@
       "sourceType": "github"
     },
     "fallow": {
-      "commit": "8b344064fdeab4bece50b6d1d93ca29ade83da44",
-      "computedHash": "6361f2dd1b2150b5617c498f0752e8c5dc6f147a939abf8b925fdef38b060250",
+      "commit": "f1260302e46a92e818f45d99887915ae63d4b369",
+      "computedHash": "03cc5e30c8834a630df8464add370a0ffac1710d5dfa8a1c1d7b476e339bfd8a",
       "skillPath": "fallow/skills/fallow/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -169,8 +169,8 @@
       "sourceType": "github"
     },
     "fallow-setup": {
-      "commit": "740044c3c6d1d4421e505c80ab0e825837870a49",
-      "computedHash": "17fd4065c73853c72ac4fcb976109a3cccc147dba95257c2acb2dbc34ee52682",
+      "commit": "f1260302e46a92e818f45d99887915ae63d4b369",
+      "computedHash": "dcfefef5ca9c8787d11184c6e46dda72cf0976ff7499b2ea263ee9ce018e2324",
       "skillPath": "fallow/skills/fallow-setup/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"

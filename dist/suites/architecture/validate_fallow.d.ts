@@ -37,6 +37,7 @@ export interface FallowCloneGroup {
   }>;
   readonly duplicated_tokens?: number;
   readonly token_count?: number;
+  readonly location?: 'source' | 'test' | 'mixed';
 }
 export interface FallowComplexityFinding {
   readonly path: string;
@@ -147,6 +148,11 @@ export interface FallowFindingItem {
 }
 export declare const FALLOW_RUNTIME_COMPANIONS: ReadonlySet<string>;
 export declare function mapFallowJson(command: string, data: FallowAuditData, projectRoot?: string): FallowFindingItem[];
+/**
+ * Builds deterministic CLI arguments for Fallow 3.55+ subcommands using `--format json`
+ * and `--no-baseline` (on baseline-capable subcommands).
+ */
+export declare function buildFallowCliArgs(command: string, extraArgs: readonly string[]): string[];
 export interface FallowArchitectureAuditorOptions {
   readonly projectRoot?: string;
 }

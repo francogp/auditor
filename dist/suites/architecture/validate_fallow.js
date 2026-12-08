@@ -203,10 +203,11 @@ function mapCloneFindings(cloneGroups, isTriplets, projectRoot) {
 	const context = isTriplets ? "fallow-triplets" : "fallow-dupes";
 	for (const group of cloneGroups || []) {
 		const tokens = group.token_count ?? group.duplicated_tokens ?? 0;
+		const locationTag = group.location ? ` [${group.location}]` : "";
 		for (const inst of group.instances || []) findings.push({
 			file: path.resolve(projectRoot, inst.file),
 			line: inst.start_line,
-			message: `${label} (${tokens} tokens)`,
+			message: `${label}${locationTag} (${tokens} tokens)`,
 			context,
 			ruleId,
 			severity: "error"
@@ -399,6 +400,15 @@ function tryParseFallowJson(raw) {
 		return null;
 	}
 }
+/**
+* Builds deterministic CLI arguments for Fallow 3.55+ subcommands using `--format json`
+* and `--no-baseline` (on baseline-capable subcommands).
+*/
+function buildFallowCliArgs(command, extraArgs) {
+	const args = ["--format", "json"];
+	if (command !== "security") args.push("--no-baseline");
+	return [...args, ...extraArgs];
+}
 var FallowArchitectureAuditor = class extends BaseAuditor {
 	constructor(options = {}) {
 		const projectRoot = options.projectRoot ?? process.cwd();
@@ -461,11 +471,7 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 	runFallowSubCommand(command, extraArgs = [], associatedRules = []) {
 		const fallowBin = resolveFallowBinary(this.projectRoot);
 		if (!fallowBin) return [];
-		const args = [
-			"--format",
-			"json",
-			...extraArgs
-		];
+		const args = buildFallowCliArgs(command, extraArgs);
 		const cmd = `node "${fallowBin}" ${command === "triplets" ? "dupes" : command} ${args.join(" ")}`;
 		const primaryRule = associatedRules[0] ?? "fallow-workspace-diagnostic";
 		return this.runSubAuditorSync(primaryRule, () => {
@@ -582,4 +588,4 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new FallowArchitectureAuditor());
-export { DEFAULT_FALLOW_HEALTH_MAX_COGNITIVE, DEFAULT_FALLOW_HEALTH_MAX_CYCLOMATIC, FALLOW_ALL_PRIORITY_THRESHOLD, FALLOW_CRITICAL_PRIORITY_THRESHOLD, FALLOW_HIGH_PRIORITY_THRESHOLD, FALLOW_LOW_PRIORITY_THRESHOLD, FALLOW_MEDIUM_PRIORITY_THRESHOLD, FALLOW_MODERATE_PRIORITY_THRESHOLD, FALLOW_PRIORITY_MIN_THRESHOLDS, FALLOW_RULES, FALLOW_RULE_CAPABILITIES, FALLOW_RULE_DESCRIPTIONS, FALLOW_RULE_REMEDIATIONS, FALLOW_RULE_REMEDIATION_PHASES, FALLOW_RUNTIME_COMPANIONS, FallowArchitectureAuditor, mapFallowJson, resolveFallowTargetMinThreshold };
+export { DEFAULT_FALLOW_HEALTH_MAX_COGNITIVE, DEFAULT_FALLOW_HEALTH_MAX_CYCLOMATIC, FALLOW_ALL_PRIORITY_THRESHOLD, FALLOW_CRITICAL_PRIORITY_THRESHOLD, FALLOW_HIGH_PRIORITY_THRESHOLD, FALLOW_LOW_PRIORITY_THRESHOLD, FALLOW_MEDIUM_PRIORITY_THRESHOLD, FALLOW_MODERATE_PRIORITY_THRESHOLD, FALLOW_PRIORITY_MIN_THRESHOLDS, FALLOW_RULES, FALLOW_RULE_CAPABILITIES, FALLOW_RULE_DESCRIPTIONS, FALLOW_RULE_REMEDIATIONS, FALLOW_RULE_REMEDIATION_PHASES, FALLOW_RUNTIME_COMPANIONS, FallowArchitectureAuditor, buildFallowCliArgs, mapFallowJson, resolveFallowTargetMinThreshold };

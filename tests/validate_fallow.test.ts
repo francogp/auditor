@@ -16,7 +16,9 @@ import {
   FallowArchitectureAuditor,
   FALLOW_RULES,
   FALLOW_RULE_DESCRIPTIONS,
-  mapFallowJson
+  buildFallowCliArgs,
+  mapFallowJson,
+  type FallowAuditData
 } from '../src/suites/architecture/validate_fallow.ts';
 
 describe('FallowArchitectureAuditor (validate_fallow)', () => {
@@ -119,21 +121,32 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       expect(violations[0]!.message).toContain('Critical triplicate code');
     });
 
-    it('extracts token_count from modern Fallow clone groups schema', () => {
-      const data = {
+    it('extracts token_count and location classification (source/test/mixed) from Fallow 3.55 clone groups', () => {
+      const data: FallowAuditData = {
         clone_groups: [
           {
             instances: [
               { file: 'src/moduleA.ts', start_line: 10 },
               { file: 'src/moduleB.ts', start_line: 25 }
             ],
-            token_count: 85
+            token_count: 85,
+            location: 'source'
+          },
+          {
+            instances: [
+              { file: 'tests/a.test.ts', start_line: 5 },
+              { file: 'tests/b.test.ts', start_line: 5 }
+            ],
+            token_count: 60,
+            location: 'test'
           }
         ]
       };
       const violations = mapFallowJson('dupes', data, tempDir);
-      expect(violations).toHaveLength(2);
+      expect(violations).toHaveLength(4);
+      expect(violations[0]!.message).toContain('[source]');
       expect(violations[0]!.message).toContain('(85 tokens)');
+      expect(violations[2]!.message).toContain('[test]');
     });
 
     it('executes runFallowSubCommand with triplets command for triplicate detection', async () => {
@@ -641,6 +654,17 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       expect(dispatchedArgs.health).toContain('--targets');
       expect(dispatchedArgs.health).toContain('--report-only');
       expect(dispatchedArgs.health).toContain('--coverage');
+    });
+
+    it('dispatches --format json and --no-baseline on baseline-capable commands while omitting --no-baseline on security', () => {
+      const deadCodeArgs = buildFallowCliArgs('dead-code', ['--no-type-aware']);
+      expect(deadCodeArgs).toContain('--format');
+      expect(deadCodeArgs).toContain('json');
+      expect(deadCodeArgs).toContain('--no-baseline');
+
+      const securityArgs = buildFallowCliArgs('security', []);
+      expect(securityArgs).toContain('--format');
+      expect(securityArgs).not.toContain('--no-baseline');
     });
 
     it('executes ONLY fast syntactic dead-code and security and skips heavy commands in lint mode (preset=lint)', async () => {
