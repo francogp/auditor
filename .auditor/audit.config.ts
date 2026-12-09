@@ -295,7 +295,6 @@ export default defineAuditConfig({
       cyclomaticPolicy: 'standard'
     },
     typeAware: false,
-    minimumVersion: '3.42.0',
     architecture: {
       enabled: true,
       sharedState: false

@@ -6,10 +6,10 @@ Living reference document tracking official Node.js releases, new runtime featur
 
 | Field                                     | Value                                                                                                                                                                                                   |
 | :---------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Last Studied Node.js Version**          | `v26.14.0` ('Lithium' LTS, 2026-11-30)                                                                                                                                                                  |
+| **Last Studied Node.js Version**          | `v26.15.0` ('Lithium' LTS, 2026-12-09)                                                                                                                                                                  |
 | **Previous Baseline Codified in Auditor** | `v26.0.0` (2026-05-05)                                                                                                                                                                                  |
 | **Preview Radar Covered**                 | `v27.0.0-alpha.0.0.0` to `v27.0.0-alpha.0.2.0` (2026-11-26)                                                                                                                                             |
-| **Last Updated**                          | `2026-12-02`                                                                                                                                                                                            |
+| **Last Updated**                          | `2026-12-09`                                                                                                                                                                                            |
 | **Upstream Source**                       | [nodejs/node CHANGELOG_V26.md](https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V26.md) / [CHANGELOG_V27.md](https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V27.md) |
 
 ### Status Legend
@@ -37,7 +37,7 @@ Living reference document tracking official Node.js releases, new runtime featur
 
 ---
 
-## 2. Version-by-Version Changelog & Adoption Tracker (`v26.1.0` to `v26.14.0`)
+## 2. Version-by-Version Changelog & Adoption Tracker (`v26.1.0` to `v26.15.0`)
 
 ### v26.1.0 (2026-05-07)
 
@@ -164,7 +164,7 @@ Living reference document tracking official Node.js releases, new runtime featur
 | Node.js 26.x promoted to LTS `'Lithium'` (supported until April 2029)                                                 | Release  | `Implemented`  | Baseline LTS target                 |
 | 18 Security CVEs (`v26.13.1`: 9 High in `http2`/`tls`, 6 Medium, 3 Low incl. `permission` `fs.watch` & heap snapshot) | Security | `Implemented`  | Covered by `>=26.14.0` engine floor |
 
-### v26.14.0 (2026-11-30, Current LTS)
+### v26.14.0 (2026-11-30, LTS)
 
 | Feature / Change                                                      | Area          | Auditor Status     | Notes / Target Module                                                                                                                                                                                                                                                            |
 | :-------------------------------------------------------------------- | :------------ | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -174,6 +174,15 @@ Living reference document tracking official Node.js releases, new runtime featur
 | `module` `--experimental-strip-private-modules`                       | Module        | `Deferred / YAGNI` | Experimental                                                                                                                                                                                                                                                                     |
 | `lib` faster `AbortSignal`, `process` unregister fn from finalization | Core          | `Implemented`      | Automatic runtime benefits                                                                                                                                                                                                                                                       |
 | `test_runner` `mockReturnValue`, promise helpers, `AsyncLocalStorage` | Test Runner   | `Deferred / YAGNI` | Vitest is standard                                                                                                                                                                                                                                                               |
+
+### v26.15.0 (2026-12-09, Current LTS — Security Release)
+
+| Feature / Change                                                                                                                                          | Area       | Auditor Status        | Notes / Target Module                                                         |
+| :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- | :-------------------- | :---------------------------------------------------------------------------- |
+| 17 Security CVEs (4 High in `http2`/`tls`/`crypto`, 12 Medium in `http2`/`tls`/`fs`/`net`/`http`/`https`, 1 Low `CVE-2026-123873` `permission` heap dest) | Security   | `Implemented`         | Covered by `>=26.15.0` engine floor in [package.json](../package.json)        |
+| `src: make permissions multi-threaded` (`--permission` thread-safety)                                                                                     | Permission | `Evaluating (Medium)` | Enables safe `--permission` inheritance if future suites use `worker_threads` |
+| `http` / `http2` socket flush & deferred `RST_STREAM` fixes                                                                                               | HTTP       | `Implemented`         | Automatic runtime hardening                                                   |
+| Internal deps updates (`openssl 3.5.10`, `undici 8.14.1`, `llhttp 9.5.0`, `libffi 3.8.2`, `zstd 1.6.0`, `simdjson 5.3.0`, `nbytes 0.1.5`)                 | Deps       | `Implemented`         | Automatic runtime security & performance benefits                             |
 
 ---
 

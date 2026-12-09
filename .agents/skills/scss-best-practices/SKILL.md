@@ -60,6 +60,9 @@ $width: math.percentage(0.5);
 $tint: color.scale(#3498db, $lightness: 10%);
 ```
 
+> [!NOTE]
+> **Dart Sass `1.109.0+` Deprecations**: `color.opacity()` and `color.alpha()` emit the `color-opacity` deprecation warning; use `color.channel($color, 'alpha')` or native CSS `color-mix()` instead. Passing non-identifier strings or quoted strings with CSS escapes to `sass:meta` functions expecting identifiers is also deprecated.
+
 ### Fatal Deprecations (`dart-sass-2` in Sass `1.107.0+`)
 
 When configuring Vite or Dart Sass `options.fatalDeprecations` to enforce strict Dart Sass 2.0 readiness, use the official `sass.deprecations.dartSass2` selector (or CLI `--fatal-deprecation=dart-sass-2`) introduced in `sass@1.107.0`. Passing future version numbers beyond the active Dart Sass release is deprecated.

@@ -425,7 +425,6 @@ export interface AuditFallowBaselinesConfig {
 }
 
 export interface AuditFallowConfig extends BaseAuditSubsystemConfig {
-  readonly minimumVersion?: string;
   readonly entry?: readonly string[];
   readonly ignoreExports?: readonly AuditFallowIgnoreExportEntry[];
   readonly architecture?: AuditFallowArchitectureConfig;

@@ -50,6 +50,21 @@ Use this mode to check whether specific tests are redundant without a full kill 
 - A target with kills and no `unique_kills` is a candidate. With `target_only_kills`, it stays redundant only while one of the sharing targets stays. Do not remove all sharing targets together.
 - The evidence covers the planned scope only. A unique kill outside the scope is not visible.
 
+## `mutation --mutants`: Check authored mutants
+
+```bash
+fallow mutation src/retry.ts --mutants authored.json --format json --quiet
+```
+
+An authored mutant is an edit that you write, for example a retry that skips its write. The document is a JSON array of entries with `id`, `source` (a root-relative path), `find`, `replace`, `intent` and `author`, and an optional `source_sha256` of the file. Unknown fields, a repeated `id`, an empty `find` and a `source` outside the root exit `2` with `FALLOW_MUTATION_AUTHORED_INVALID` before a test runs.
+
+- Fallow applies each edit only in memory, as a mutant with the operator `authored`. It writes no patch to a file.
+- Read the `authored` section, not `mutants`. Authored mutants do not count in `summary`, `functions`, the score or the exit code.
+- `authored.mutants[].status` is a run status (`killed`, `survived`, ...) or `does_not_apply`. A `survived` entry is behavior that no test protects. Write a test that fails on that edit.
+- For `does_not_apply`, read `reason`: `no-match` and `multiple-matches` (the `find` text must occur exactly once, overlapping matches count), `source-changed`, `parse-error`, `type-error` (with `--typecheck`, also for an edit that a test killed), `not-switchable` (for example an edit of a top-level declaration), `unsupported-file`, `file-skipped`, `out-of-scope` (the scope of the run does not select the file; pass the file as a path).
+- The report holds `patch_sha256`, never the `find` or `replace` text. `result` holds `mutant_id`, `line`, `column`, `function`, `killed_by` and `covering_tests` of an applied entry. A repeat run gives the same bytes.
+- `--mutants` does not combine with `--plan` or `--recheck`. `tasks`, `inspect` and `--verdicts` do not read authored mutants.
+
 ## Static survivors: Find the test file for an assertion
 
 A mutant with `static_mutant: true` runs while a module loads, for example in `export const LABEL = "x"`. Each test that loads the module covers it, so `covering_tests` can list hundreds of tests. Do not read `covering_tests` to choose a test file for such a survivor. Read `test_reach` in the run report, in `fallow mutation tasks` or in `fallow mutation inspect`:
@@ -75,6 +90,42 @@ The replay calls the export that holds the mutated function with `--args` on the
 Without `--args`, the replay uses up to 3 inputs that `fallow mutation --record-args values` recorded (`replay.input.source` is `recorded`, with its `input_id`; `replay.inputs_checked` counts the inputs that ran). The values stay in the local cache, and the inspect output shows them, so keep that output local. The run report shows only counts and reasons under `recording`.
 
 Each call runs in a new worker with a fresh module, a clock that starts at a fixed time, and a fixed `Math.random` seed. Arguments and results use the replay encoding: JSON, plus objects with a `$replay` tag for values that JSON cannot hold. Decode them when you write the test: `{"$replay": "undefined"}` is `undefined`, `{"$replay": "number", "value": "NaN"}` is `NaN`, `{"$replay": "bigint", "value": "12"}` is `12n`, and `map`, `set`, `date`, `regexp` and `bytes` are a `Map`, a `Set`, a `Date`, a `RegExp` and a typed array. Only the Vitest and `node:test` runners replay.
+
+## `mutation --operators reverted-change`: Check that tests detect each change
+
+```bash
+fallow mutation --changed-since main --operators reverted-change --record-args values --format json --quiet
+```
+
+The opt-in operator `reverted-change` runs each changed function with its body at the merge base of the base ref. It needs a changed scope with a git base ref. A `--diff-file`, `--all` or path scope gives no such mutant, and `reverted_changes.note` says why.
+
+The mutants stay out of `summary`, `functions`, the `mutation-min-score` gate, `fallow mutation tasks` and `--recheck`. Read the `reverted_changes` object:
+
+| Field | Meaning |
+|---|---|
+| `counts` | The number of changed functions for each outcome. |
+| `changes` | One entry for each changed function with a mutant: `mutant_id`, `file`, `function`, `function_line`, `status`, `outcome`, `inputs_checked`. |
+| `skipped` | Changed functions without a mutant, with `reason`: `signature-changed`, `kind-changed`, `body-form-changed`, `directives-changed`, `empty-body`, `hoisting-changed` or `base-does-not-fit`. |
+
+The `outcome` is `detected`, `unprotected`, `no_difference_found`, `survived`, `compile_error`, `no_coverage` or `inconclusive`. An `unprotected` change has a recorded input that gives a different result on the base body; read the `witness` of the mutant in the run report. A `no_difference_found` change is often a refactor. A surviving mutant reports an unprotected behavior change, not a defect.
+
+## `mutation --survivor-causes`: Why a survivor survived
+
+```bash
+fallow mutation --changed-since main --survivor-causes --format json --quiet
+```
+
+After the mutant runs, Fallow runs the tests once more with no active mutant. At each pure expression site (no call, assignment, update or `await`), the run compares the original value with the value of each mutant. Each `survived` mutant of such a site gets `cause`:
+
+| `cause.kind` | `cause.wanted` | Next test |
+|---|---|---|
+| `branch-never-taken` | `true-condition` or `false-condition` | A test where the condition has that value |
+| `not-infected` | `different-value` | Inputs where the original and the changed expression differ. `operands` lists up to 3 observed pairs that did not differ (numbers, booleans, `null`, `undefined` only) |
+| `not-observed` | `assertion` | An assertion on the result in a test of `infected_by`: that test already changed the value |
+
+`cause` is advisory. It never changes a status, the score or the exit code. `fallow mutation tasks` copies it into each survived task. A survivor of an impure site has no `cause`; `survivor_causes.unclassified` counts them, and `survivor_causes.error` says why the pass gave no observation.
+
+Each `killed` mutant also has `failure_kind`: `assertion`, `error` or `timeout`. A kill by `error` can come from a crash of the changed code, not from a check of its result. `summary.killed_by_error` counts them; a cached or resumed kill has no `failure_kind`.
 
 ## `mutation test-run`: Dry-run facts from the test step
 

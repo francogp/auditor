@@ -458,11 +458,10 @@ describe('ValidateFallowConfigAuditor', () => {
   });
 
   describe('Fallow 3.42 Architecture & Mutation SSoT Projection & Auto-Fix Canaries', () => {
-    it('canary: projects minimumVersion, architecture, and mutation from auditConfig deterministically', () => {
+    it('canary: projects architecture and mutation from auditConfig deterministically without minimumVersion', () => {
       const mockAuditConfig = {
         fallow: {
           enabled: true,
-          minimumVersion: '3.42.0',
           duplicates: { nearMiss: false, mode: 'mild' },
           health: { maxCrap: 0 },
           architecture: {
@@ -482,7 +481,7 @@ describe('ValidateFallowConfigAuditor', () => {
       } as unknown as Parameters<typeof projectFallowConfigFromAuditConfig>[0];
 
       const projected = projectFallowConfigFromAuditConfig(mockAuditConfig);
-      expect(projected.minimumVersion).toBe('3.42.0');
+      expect(projected.minimumVersion).toBeUndefined();
       expect(projected.architecture).toBeUndefined();
       expect(projected.mutation).toEqual({
         runner: 'vitest',
@@ -527,8 +526,8 @@ describe('ValidateFallowConfigAuditor', () => {
       const modified = validateUndeclaredFallowEntries(badConfig, fixAuditor);
       expect(modified).toBe(true);
 
-      // After auto-fix, minimumVersion is bumped to canonical default 3.55.0
-      expect(badConfig.minimumVersion).toBe('3.55.0');
+      // After auto-fix, redundant minimumVersion is pruned from .fallowrc.json
+      expect(badConfig.minimumVersion).toBeUndefined();
       // Unsupported architecture block is pruned from .fallowrc.json
       expect(badConfig.architecture).toBeUndefined();
       // Because mutation is disabled by default in audit.config, undeclared mutation block is safely pruned

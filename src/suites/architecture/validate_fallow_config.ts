@@ -1023,10 +1023,6 @@ export function projectFallowConfigFromAuditConfig(
     health: projectHealthConfig(fallow)
   };
 
-  if (fallow?.minimumVersion) {
-    projected.minimumVersion = fallow.minimumVersion;
-  }
-
   if (fallow?.entry && fallow.entry.length > 0) {
     projected.entry = [...fallow.entry];
   }
@@ -1097,7 +1093,6 @@ function applyFallowConfigFixes(
   const patch: Record<string, unknown> = {};
   if (projected.duplicates) patch['duplicates'] = projected.duplicates;
   if (projected.health) patch['health'] = projected.health;
-  if (projected.minimumVersion) patch['minimumVersion'] = projected.minimumVersion;
   if (projected.entry) patch['entry'] = projected.entry;
   if (projected.mutation) patch['mutation'] = projected.mutation;
   if (projected.baselines) patch['baselines'] = projected.baselines;
@@ -1141,6 +1136,10 @@ function applyFallowConfigFixes(
   }
   if ('architecture' in config) {
     delete (config as Record<string, unknown>)['architecture'];
+    pruned = true;
+  }
+  if ('minimumVersion' in config) {
+    delete (config as Record<string, unknown>)['minimumVersion'];
     pruned = true;
   }
 
@@ -1323,22 +1322,16 @@ function validateUndeclaredConfigSection(params: ValidateUndeclaredSectionParams
 
 function validateUndeclaredMinimumVersion(
   config: FallowConfigSchema,
-  projected: Partial<FallowConfigSchema>,
   auditor: ValidateFallowConfigAuditor
 ): void {
   if (config.minimumVersion === undefined) return;
-  if (
-    projected.minimumVersion !== undefined &&
-    config.minimumVersion === projected.minimumVersion
-  ) {
-    return;
-  }
   auditor.addViolation({
     ruleId: 'fallow-undeclared-config-entry',
     severity: 'error',
     file: '.fallowrc.json',
     line: 1,
-    message: `Divergent or undeclared minimumVersion in .fallowrc.json. Expected: '${projected.minimumVersion ?? 'undefined'}', actual: '${config.minimumVersion}'.`,
+    message:
+      'Redundant minimumVersion in .fallowrc.json. Fallow version is governed by @francogp/auditor dependencies. Remove minimumVersion from .fallowrc.json.',
     context: 'minimumVersion',
     fixable: true
   });
@@ -1424,7 +1417,7 @@ export function validateUndeclaredFallowEntries(
         auditor
       });
     }
-    validateUndeclaredMinimumVersion(config, projected, auditor);
+    validateUndeclaredMinimumVersion(config, auditor);
     validateUndeclaredEntry(config, projected, auditor);
     validateUndeclaredIgnoreExports(config, projected, auditor);
     validateMissingDeclaredEntries({

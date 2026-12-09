@@ -632,7 +632,6 @@ function projectFallowConfigFromAuditConfig(auditConfig) {
 		duplicates: projectDuplicatesConfig(fallow),
 		health: projectHealthConfig(fallow)
 	};
-	if (fallow?.minimumVersion) projected.minimumVersion = fallow.minimumVersion;
 	if (fallow?.entry && fallow.entry.length > 0) projected.entry = [...fallow.entry];
 	if (fallow?.ignoreExports && fallow.ignoreExports.length > 0) projected.ignoreExports = fallow.ignoreExports.map((item) => ({
 		file: item.file,
@@ -674,7 +673,6 @@ function applyFallowConfigFixes(config, projected, auditConfig) {
 	const patch = {};
 	if (projected.duplicates) patch["duplicates"] = projected.duplicates;
 	if (projected.health) patch["health"] = projected.health;
-	if (projected.minimumVersion) patch["minimumVersion"] = projected.minimumVersion;
 	if (projected.entry) patch["entry"] = projected.entry;
 	if (projected.mutation) patch["mutation"] = projected.mutation;
 	if (projected.baselines) patch["baselines"] = projected.baselines;
@@ -713,6 +711,10 @@ function applyFallowConfigFixes(config, projected, auditConfig) {
 	}
 	if ("architecture" in config) {
 		delete config["architecture"];
+		pruned = true;
+	}
+	if ("minimumVersion" in config) {
+		delete config["minimumVersion"];
 		pruned = true;
 	}
 	return mergeSatelliteConfigProjection(config, patch) || pruned;
@@ -823,15 +825,14 @@ function validateUndeclaredConfigSection(params) {
 		fixable: true
 	});
 }
-function validateUndeclaredMinimumVersion(config, projected, auditor) {
+function validateUndeclaredMinimumVersion(config, auditor) {
 	if (config.minimumVersion === void 0) return;
-	if (projected.minimumVersion !== void 0 && config.minimumVersion === projected.minimumVersion) return;
 	auditor.addViolation({
 		ruleId: "fallow-undeclared-config-entry",
 		severity: "error",
 		file: ".fallowrc.json",
 		line: 1,
-		message: `Divergent or undeclared minimumVersion in .fallowrc.json. Expected: '${projected.minimumVersion ?? "undefined"}', actual: '${config.minimumVersion}'.`,
+		message: "Redundant minimumVersion in .fallowrc.json. Fallow version is governed by @francogp/auditor dependencies. Remove minimumVersion from .fallowrc.json.",
 		context: "minimumVersion",
 		fixable: true
 	});
@@ -892,7 +893,7 @@ function validateUndeclaredFallowEntries(config, auditor) {
 			ssotProjection: projected[section],
 			auditor
 		});
-		validateUndeclaredMinimumVersion(config, projected, auditor);
+		validateUndeclaredMinimumVersion(config, auditor);
 		validateUndeclaredEntry(config, projected, auditor);
 		validateUndeclaredIgnoreExports(config, projected, auditor);
 		validateMissingDeclaredEntries({
