@@ -165,7 +165,7 @@ function evaluateSimilarCodeCandidates(candidates, options, auditor) {
 			rightPath,
 			ignoreSameFile,
 			auditor,
-			includeTests: Boolean(config.paths?.includeTestsInCodeAudit)
+			includeTests: config.fallow?.similarCode?.includeTests ?? true
 		})) continue;
 		reportSingleCandidateViolation(c, leftPath, rightPath, auditor);
 		reportedCount++;
@@ -198,7 +198,8 @@ var ValidateSimilarCodeAuditor = class extends BaseAuditor {
 			defaultConfig: {
 				enabled: true,
 				threshold: DEFAULT_SIMILAR_CODE_THRESHOLD,
-				ignoreSameFile: true
+				ignoreSameFile: true,
+				includeTests: true
 			},
 			criticalConfig: {},
 			icon: "🔍",

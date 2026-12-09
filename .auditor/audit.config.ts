@@ -270,7 +270,8 @@ export default defineAuditConfig({
       enabled: true,
       threshold: 0.95,
       ignoreSameFile: true,
-      minLines: 3
+      minLines: 3,
+      includeTests: true
     },
     duplicates: {
       enabled: true,

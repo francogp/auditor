@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { getAuditConfig } from "../core/auditConfigLoader.js";
+import { isTestPath } from "../core/auditTestPredicates.js";
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { styleText } from "node:util";
@@ -86,6 +87,11 @@ function runSimilarCodeReport(projectRoot = process.cwd()) {
 	}
 	if (ignoreSameFile) candidates = candidates.filter((c) => {
 		return toPosixRelative(process.cwd(), c.left?.path || "") !== toPosixRelative(process.cwd(), c.right?.path || "");
+	});
+	if (fallowCfg?.includeTests === false) candidates = candidates.filter((c) => {
+		const leftPath = toPosixRelative(projectRoot, c.left?.path || "");
+		const rightPath = toPosixRelative(projectRoot, c.right?.path || "");
+		return !isTestPath(leftPath) && !isTestPath(rightPath);
 	});
 	if (isJson) {
 		console.log(JSON.stringify(candidates, null, 2));

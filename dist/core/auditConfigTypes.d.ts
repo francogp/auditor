@@ -270,6 +270,7 @@ export interface AuditFallowSimilarCodeConfig extends BaseAuditSubsystemConfig {
   readonly threshold?: number;
   readonly ignoreSameFile?: boolean;
   readonly minLines?: number;
+  readonly includeTests?: boolean;
   readonly timeoutMs?: number;
 }
 export interface AuditFallowFlagsConfig extends BaseAuditSubsystemConfig {

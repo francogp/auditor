@@ -135,11 +135,47 @@ describe('ValidateSimilarCodeAuditor', () => {
       expect(result.findings[0]?.ruleId).toBe('fallow-similar-code');
     });
 
-    it('skips candidates when either side is in a test file and includeTestsInCodeAudit is false', async () => {
+    it('reports candidates in test files by default even when paths.includeTestsInCodeAudit is false', async () => {
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'Include Tests By Default Project',
+          paths: { includeTestsInCodeAudit: false },
+          persistence: { engine: 'none' },
+          bundle: { enabled: false },
+          styles: { zLayersEnabled: false },
+          templates: { requireInputIds: false },
+          agentPlugin: { enabled: false }
+        })
+      );
+
+      const auditor = new ValidateSimilarCodeAuditor({ projectRoot: scratchDir });
+      const candidates: SimilarCodeCandidate[] = [
+        {
+          left: { path: 'tests/unit/mockHelper.test.ts', name: 'createMock', start_line: 5 },
+          right: {
+            path: 'tests/integration/mockHelper.test.ts',
+            name: 'createMock',
+            start_line: 8
+          },
+          similarity: 0.99
+        }
+      ];
+
+      const count = evaluateSimilarCodeCandidates(candidates, { ignoreSameFile: true }, auditor);
+      expect(count).toBe(1);
+
+      const result = await auditor.finishAudit();
+      expect(result.findings).toHaveLength(1);
+      expect(result.findings[0]?.ruleId).toBe('fallow-similar-code');
+      expect(result.status).toBe('failed');
+    });
+
+    it('skips candidates when either side is in a test file and fallow.similarCode.includeTests is false', async () => {
       setAuditConfig(
         defineAuditConfig({
           name: 'Exclude Tests Project',
           paths: { includeTestsInCodeAudit: false },
+          fallow: { similarCode: { enabled: true, includeTests: false } },
           persistence: { engine: 'none' },
           bundle: { enabled: false },
           styles: { zLayersEnabled: false },

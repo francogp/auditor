@@ -248,7 +248,8 @@ function buildFallowSimilarCodeConfig(raw) {
 		enabled: s.enabled ?? def?.enabled ?? true,
 		threshold: s.threshold ?? def?.threshold ?? .95,
 		ignoreSameFile: s.ignoreSameFile ?? def?.ignoreSameFile ?? true,
-		minLines: s.minLines ?? def?.minLines ?? 3
+		minLines: s.minLines ?? def?.minLines ?? 3,
+		includeTests: s.includeTests ?? def?.includeTests ?? true
 	};
 }
 function buildFallowFlagsConfig(raw, def) {

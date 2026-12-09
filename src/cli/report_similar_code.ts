@@ -12,7 +12,7 @@ import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { styleText } from 'node:util';
 
-import { getAuditConfig } from '../core/auditConfig.ts';
+import { getAuditConfig, isTestPath } from '../core/auditConfig.ts';
 import {
   COMMON_CLI_ARGS,
   getProcessCliArgs,
@@ -144,6 +144,14 @@ export function runSimilarCodeReport(projectRoot: string = process.cwd()): void 
       const leftPath = toPosixRelative(process.cwd(), c.left?.path || '');
       const rightPath = toPosixRelative(process.cwd(), c.right?.path || '');
       return leftPath !== rightPath;
+    });
+  }
+
+  if (fallowCfg?.includeTests === false) {
+    candidates = candidates.filter((c) => {
+      const leftPath = toPosixRelative(projectRoot, c.left?.path || '');
+      const rightPath = toPosixRelative(projectRoot, c.right?.path || '');
+      return !isTestPath(leftPath) && !isTestPath(rightPath);
     });
   }
 

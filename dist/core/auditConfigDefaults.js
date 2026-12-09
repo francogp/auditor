@@ -643,7 +643,8 @@ const DEFAULT_AUDIT_CONFIG = {
 			enabled: true,
 			threshold: DEFAULT_SIMILAR_CODE_THRESHOLD,
 			ignoreSameFile: true,
-			minLines: 3
+			minLines: 3,
+			includeTests: true
 		},
 		flags: {
 			enabled: true,

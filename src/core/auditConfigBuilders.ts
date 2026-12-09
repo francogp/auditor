@@ -505,7 +505,8 @@ export function buildFallowSimilarCodeConfig(
     enabled: s.enabled ?? def?.enabled ?? true,
     threshold: s.threshold ?? def?.threshold ?? DEFAULT_SIMILAR_CODE_THRESHOLD,
     ignoreSameFile: s.ignoreSameFile ?? def?.ignoreSameFile ?? true,
-    minLines: s.minLines ?? def?.minLines ?? 3
+    minLines: s.minLines ?? def?.minLines ?? 3,
+    includeTests: s.includeTests ?? def?.includeTests ?? true
   };
 }
 
