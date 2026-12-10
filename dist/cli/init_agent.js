@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import fsSync from "node:fs";
 import path from "node:path";
-import "../core/auditConfig.js";
+import { syncAllAgentSkills } from "../core/agentSkillsSync.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
-import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { isSelfProviderProject } from "../core/auditProjectIdentity.js";
+import "../core/auditConfig.js";
+import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { isGitSafetyHookActive, syncGitSafetyHook } from "../core/gitSafetyHook.js";
 import { safeJsonParse, safeReadFileSync } from "../core/safeUtils.js";
 import { isMainModule } from "./cliUtils.js";
@@ -48,23 +49,35 @@ function initAgentSkill(options = {}) {
 	const rawInitCwd = process.env.INIT_CWD;
 	const safeInitCwd = rawInitCwd ? path.resolve(rawInitCwd) : void 0;
 	const targetDir = options.targetDir ? path.resolve(options.targetDir) : safeInitCwd || process.cwd();
-	if (isSelfProviderProject(targetDir)) return {
-		success: true,
-		message: "Provider repository @francogp/auditor detected. Registration skipped.",
-		created: false
-	};
+	const config = getAuditConfig(targetDir);
+	if (isSelfProviderProject(targetDir)) {
+		const syncResult = syncAllAgentSkills({
+			projectRoot: targetDir,
+			config,
+			dryRun: options.dryRun
+		});
+		return {
+			success: true,
+			message: syncResult.hasChanges ? "Provider repository @francogp/auditor detected. Synchronized .claude/skills/ mirror." : "Provider repository @francogp/auditor detected. Registration skipped.",
+			created: syncResult.hasChanges
+		};
+	}
 	const agentsDir = path.join(targetDir, ".agents");
 	if (!fsSync.existsSync(agentsDir) && !options.dryRun) fsSync.mkdirSync(agentsDir, { recursive: true });
 	const pluginCreated = registerAgentEntry(path.join(agentsDir, "plugins.json"), "node_modules/@francogp/auditor", (p) => p === "node_modules/@francogp/auditor" || p.endsWith("@francogp/auditor"), options.dryRun);
 	const skillsCreated = registerAgentEntry(path.join(agentsDir, "skills.json"), "node_modules/@francogp/auditor/.agents/skills", (p) => p === "node_modules/@francogp/auditor/.agents/skills" || p.includes("@francogp/auditor"), options.dryRun);
-	const config = getAuditConfig(targetDir);
 	let hookCreated = false;
 	if (!options.dryRun && isGitSafetyHookActive(config)) {
 		const hookSync = syncGitSafetyHook(targetDir);
 		hookCreated = hookSync.scriptWritten || hookSync.hookMerged;
 	}
 	const ruleCreated = syncExecutionHygieneRule(agentsDir, options.dryRun);
-	const anyCreated = pluginCreated || skillsCreated || hookCreated || ruleCreated;
+	const syncResult = syncAllAgentSkills({
+		projectRoot: targetDir,
+		config,
+		dryRun: options.dryRun
+	});
+	const anyCreated = pluginCreated || skillsCreated || hookCreated || ruleCreated || syncResult.hasChanges;
 	return {
 		success: true,
 		message: anyCreated ? `Successfully registered @francogp/auditor plugin, skills and Git Safety Gate in .agents/` : `@francogp/auditor plugin, skills and Git Safety Gate are already registered in .agents`,

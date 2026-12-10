@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { syncAllAgentSkills } from '../core/agentSkillsSync.ts';
 import { getAuditConfig, isSelfProviderProject } from '../core/auditConfig.ts';
 import {
   COMMON_CLI_ARGS,
@@ -85,11 +86,20 @@ export function initAgentSkill(options: InitAgentOptions = {}): {
     ? path.resolve(options.targetDir)
     : safeInitCwd || process.cwd();
 
+  const config = getAuditConfig(targetDir);
+
   if (isSelfProviderProject(targetDir)) {
+    const syncResult = syncAllAgentSkills({
+      projectRoot: targetDir,
+      config,
+      dryRun: options.dryRun
+    });
     return {
       success: true,
-      message: 'Provider repository @francogp/auditor detected. Registration skipped.',
-      created: false
+      message: syncResult.hasChanges
+        ? 'Provider repository @francogp/auditor detected. Synchronized .claude/skills/ mirror.'
+        : 'Provider repository @francogp/auditor detected. Registration skipped.',
+      created: syncResult.hasChanges
     };
   }
 
@@ -112,7 +122,6 @@ export function initAgentSkill(options: InitAgentOptions = {}): {
     options.dryRun
   );
 
-  const config = getAuditConfig(targetDir);
   let hookCreated = false;
   if (!options.dryRun && isGitSafetyHookActive(config)) {
     const hookSync = syncGitSafetyHook(targetDir);
@@ -120,7 +129,13 @@ export function initAgentSkill(options: InitAgentOptions = {}): {
   }
 
   const ruleCreated = syncExecutionHygieneRule(agentsDir, options.dryRun);
-  const anyCreated = pluginCreated || skillsCreated || hookCreated || ruleCreated;
+  const syncResult = syncAllAgentSkills({
+    projectRoot: targetDir,
+    config,
+    dryRun: options.dryRun
+  });
+  const anyCreated =
+    pluginCreated || skillsCreated || hookCreated || ruleCreated || syncResult.hasChanges;
   const message = anyCreated
     ? `Successfully registered @francogp/auditor plugin, skills and Git Safety Gate in .agents/`
     : `@francogp/auditor plugin, skills and Git Safety Gate are already registered in .agents`;

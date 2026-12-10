@@ -62,8 +62,55 @@ An authored mutant is an edit that you write, for example a retry that skips its
 - Read the `authored` section, not `mutants`. Authored mutants do not count in `summary`, `functions`, the score or the exit code.
 - `authored.mutants[].status` is a run status (`killed`, `survived`, ...) or `does_not_apply`. A `survived` entry is behavior that no test protects. Write a test that fails on that edit.
 - For `does_not_apply`, read `reason`: `no-match` and `multiple-matches` (the `find` text must occur exactly once, overlapping matches count), `source-changed`, `parse-error`, `type-error` (with `--typecheck`, also for an edit that a test killed), `not-switchable` (for example an edit of a top-level declaration), `unsupported-file`, `file-skipped`, `out-of-scope` (the scope of the run does not select the file; pass the file as a path).
-- The report holds `patch_sha256`, never the `find` or `replace` text. `result` holds `mutant_id`, `line`, `column`, `function`, `killed_by` and `covering_tests` of an applied entry. A repeat run gives the same bytes.
-- `--mutants` does not combine with `--plan` or `--recheck`. `tasks`, `inspect` and `--verdicts` do not read authored mutants.
+- The report holds `patch_sha256`, never the `find` or `replace` text. `result` holds `mutant_id`, `line`, `column`, `span`, `function`, `killed_by` and `covering_tests` of an applied entry. A repeat run gives the same bytes.
+- `fallow mutation tasks --mutants authored.json` lists each `survived` or `no_coverage` authored mutant as a task with `operator: "authored"` and an `authored` object (`id`, `author`, `intent`). The code comes from the document. Without the document, or with an entry whose `patch_sha256` differs, the task has no code and `stale_reason` is `patch-missing` or `patch-changed`.
+- `fallow mutation inspect <id> --mutants authored.json` takes the entry `id` or the `mutant_id` of an authored mutant.
+- `fallow mutation --recheck --mutants authored.json` runs each open authored mutant again, also with `--mutant <id>`. Each entry must have the `patch_sha256` of the report (else exit `2`, `FALLOW_MUTATION_AUTHORED_INVALID`), and its file the `source_sha256` of the report (else `FALLOW_MUTATION_SOURCE_CHANGED`). The report keeps the earlier result of each other authored mutant.
+- In `--verdicts`, a `review_key` can be the entry `id` or the `mutant_id` of an authored mutant. The verdict changes only the `authored` section.
+- `--mutants` does not combine with `--plan`.
+
+## `mutation claims`: Check a defect claim against a control
+
+```bash
+fallow mutation claims --claims claims.json --format json --quiet
+```
+
+A claim names a test that fails on the current code, a control on which the test must pass, and a quoted authority. The document is `{"schema_version": "1", "claims": [...]}`. Each claim has `id`, `test` (`file` and the runner test `id`, as in `killed_by`), `authority` (`file`, 1-based `line`, `text`) and `control` with exactly one key: `ref` (a git ref) or `patch` (a root-relative patch that must not change the test file). An invalid document, a path outside the root, a missing test file, a ref that is not a commit and a patch that does not apply exit `2` with `FALLOW_MUTATION_CLAIMS_INVALID` before a test runs.
+
+- The test runs 3 times on the current code, 3 times on the control and 3 times on a placebo: the current code in a separate checkout. A `ref` control runs the test file of the worktree on the code of the ref.
+- Read `claims[].verdict`. The first rule that matches decides: `error-not-assertion`, `passes-on-current`, `unstable`, `fails-on-control`, `stale-authority`, `placebo-flip`, `confirmed`.
+- Report a defect only for `confirmed`. `placebo-flip` means the result depends on the checkout (for example an ignored file), not on the code. `stale-authority` means the quoted text does not start on the cited line.
+- A test can write project files. `changed_paths` lists each path that the runs changed. Fallow itself writes no project file.
+- The exit code is `0` for each valid document. The command changes no mutation score and no gate. A repeat run gives the same bytes.
+- The command runs the tests on the code of the control ref. Use only a ref that you trust.
+
+## `mutation verify-tests`: Check that changed tests detect the change
+
+```bash
+fallow mutation verify-tests --base origin/main --format json --quiet
+```
+
+Use this after you write a regression test for a fix. The command selects the runner test files that changed against the merge base of `--base` and `HEAD` (with the worktree changes). It runs each file 3 times on the head code, then 3 times on the base code with the head test file. Other changed files, such as fixtures and test helpers, stay at the base version.
+
+- Read `test_files[].tests[].verdict`: `fail-to-pass` (the test detects the change), `passes-on-base`, `fails-on-head`, `setup-or-import-error`, `timeout` or `flaky`. A test that imports an export that the base code does not have is `setup-or-import-error`, not `fail-to-pass`.
+- A file with `status` `no-tests` reported no test on the head code; `head_runs` tells why. With `production_changed` false, only test files differ from the base, so the tests run on the head code only and a green test is `passes-on-base`.
+- Exit code `1` when `summary.passed` is false: a test does not pass on each head run, a file reports no test, or no test is `fail-to-pass` while production files changed. Exit code `2` for an invalid base ref (`FALLOW_MUTATION_VERIFY_TESTS_INVALID`). No selected test file exits `0`.
+- The human output prints one count for the `passes-on-base` tests of each file. The JSON output lists each test.
+- The command runs the project tests on the base code. Use only a base ref that you trust.
+
+## `mutation laws`: Check the laws that a project adopts
+
+```bash
+fallow mutation laws --laws laws.json --format json --quiet
+```
+
+A law names an export (`target.file`, `target.export`), a predicate, the cases, a calibration and optional authored mutants. The document is `{"schema_version": "1", "laws": [...]}`. The predicate `kind` is `equals` (`expected`), `symmetry` (`swap`: two argument positions), `round-trip` (`inverse`: an export of the same module) or `idempotent`. `equality` is `exact` (default) or `absolute` with `tolerance`. `calibration` has a `case` on which the law must hold and a `wrong` value that the law must reject. `challenge` holds entries of the `--mutants` format. Arguments and values use the replay encoding. An invalid document, a missing target or challenge file and a challenge that gives no mutant exit `2` with `FALLOW_MUTATION_LAWS_INVALID` before a call runs.
+
+- Read `laws[].calibration.status` first. When it is `failed`, each case is `not-checked`.
+- Read `laws[].cases[].verdict`: `not-checked`, `error`, `unstable`, `violated` (with `left` and `right`) or `holds`. Report a defect only for `violated`, and name the law as its authority.
+- Read `laws[].challenge[].status`: `caught`, `error-not-predicate` or `missed`. A throw of a mutant is no catch.
+- A method is no export: add a small project module that calls it, and name that module as the target.
+- The exit code is `0` for each valid document. The command changes no mutation score and no gate. A repeat run gives the same bytes. The calls run project code.
 
 ## Static survivors: Find the test file for an assertion
 
@@ -108,6 +155,8 @@ The mutants stay out of `summary`, `functions`, the `mutation-min-score` gate, `
 | `skipped` | Changed functions without a mutant, with `reason`: `signature-changed`, `kind-changed`, `body-form-changed`, `directives-changed`, `empty-body`, `hoisting-changed` or `base-does-not-fit`. |
 
 The `outcome` is `detected`, `unprotected`, `no_difference_found`, `survived`, `compile_error`, `no_coverage` or `inconclusive`. An `unprotected` change has a recorded input that gives a different result on the base body; read the `witness` of the mutant in the run report. A `no_difference_found` change is often a refactor. A surviving mutant reports an unprotected behavior change, not a defect.
+
+Add `--divergences` to replay each recorded input of each changed function on the base body and on the head body, whatever the test result. It needs `--operators reverted-change` and `--record-args values`, or the run exits 2. Each change then has `divergences` (`input_id`, `export`, `base`, `head`; each side has `outcome`, `value`, `text`), `inputs_replayed` and `inputs_unstable`. A divergence is a behavior change, not a defect: an intended change diverges too. An `unprotected` change with a divergence is a behavior change that no test pins. The replay runs each recorded input in the cache. An input without a stable result, a module load that throws, an export that is no function, or a base body that throws a `ReferenceError` for a name that the head file removed, counts in `inputs_unstable` and is never a divergence. The base body runs in the head file, so a divergence is the behavior change of that function alone: the rest of the file stays at head. `--plan` refuses `--divergences`.
 
 ## `mutation --survivor-causes`: Why a survivor survived
 

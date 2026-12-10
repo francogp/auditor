@@ -4,12 +4,13 @@ import path from "node:path";
 import "typescript";
 import yaml from "yaml";
 import { initAgentSkill } from "../../cli/init_agent.js";
+import { syncAllAgentSkills } from "../../core/agentSkillsSync.js";
 import { SharedAstContext } from "../../core/astContext.js";
-import "../../core/auditConfig.js";
 import { getAuditConfig, loadAuditConfig } from "../../core/auditConfigLoader.js";
+import { isSelfProviderProject } from "../../core/auditProjectIdentity.js";
+import "../../core/auditConfig.js";
 import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import "../../core/auditCoverage.js";
-import { isSelfProviderProject } from "../../core/auditProjectIdentity.js";
 import { BaseAuditor, createRuleCapabilities } from "../../core/auditorBase.js";
 import { inspectGitSafetyHook, isGitSafetyHookActive, syncGitSafetyHook } from "../../core/gitSafetyHook.js";
 import { SKILLS_LOCK_CANDIDATE_PATHS, isLockedSkillPath, loadAuditorOwnedSkills } from "../../core/lockedSkills.js";
@@ -29,6 +30,7 @@ enableCompileCache();
 const AGENT_PLUGIN_RULES = [
 	"missing-agent-plugin-registration",
 	"missing-agent-git-safety-hook",
+	"agent-skills-links-out-of-sync",
 	"host-duplicate-auditor-skill",
 	"skill-invalid-yaml-frontmatter",
 	"skill-invalid-asset-syntax",
@@ -40,6 +42,11 @@ const ALL_SKILL_EXTENSIONS = /* @__PURE__ */ new Set();
 const MAX_CUSTOM_SKILL_LINES = 500;
 /** Target maximum column wrap limit for YAML folded scalars. */
 const MAX_DESCRIPTION_LINE_WRAP = 82;
+/** Official agentskills.io frontmatter constraints. */
+const MAX_SKILL_NAME_LENGTH = 64;
+const MAX_SKILL_DESCRIPTION_LENGTH = 1024;
+const MAX_SKILL_COMPATIBILITY_LENGTH = 500;
+const SKILL_NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/u;
 function extractSkillName(absFile, projectRoot, skillsRoots) {
 	for (const root of skillsRoots) {
 		const absRoot = path.resolve(projectRoot, root);
@@ -71,6 +78,14 @@ function fixMissingAgentGitSafetyHook(context) {
 	const result = syncGitSafetyHook(context.projectRoot);
 	return result.scriptWritten || result.hookMerged;
 }
+function fixAgentSkillsLinksOutOfSync(context) {
+	const config = getAuditConfig(context.projectRoot);
+	return syncAllAgentSkills({
+		projectRoot: context.projectRoot,
+		config,
+		skillsRoots: config.documentation?.skillsRoots
+	}).hasChanges;
+}
 var AgentPluginAuditor = class extends BaseAuditor {
 	skillsRoots;
 	primaryAgentDir;
@@ -86,11 +101,12 @@ var AgentPluginAuditor = class extends BaseAuditor {
 		super({
 			ruleFixers: {
 				"missing-agent-plugin-registration": fixMissingAgentPluginRegistration,
-				"missing-agent-git-safety-hook": fixMissingAgentGitSafetyHook
+				"missing-agent-git-safety-hook": fixMissingAgentGitSafetyHook,
+				"agent-skills-links-out-of-sync": fixAgentSkillsLinksOutOfSync
 			},
 			fixableRuleIds: ["host-duplicate-auditor-skill", "skill-invalid-yaml-frontmatter"],
 			usesThirdPartyTool: false,
-			requiredPermissions: [],
+			requiredPermissions: ["--allow-fs-write=*"],
 			ruleCapabilities: createRuleCapabilities(AGENT_PLUGIN_RULES, {
 				speed: "light",
 				phase: "normal",
@@ -107,6 +123,7 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			ruleRemediationPhases: {
 				"missing-agent-plugin-registration": "setup",
 				"missing-agent-git-safety-hook": "setup",
+				"agent-skills-links-out-of-sync": "setup",
 				"host-duplicate-auditor-skill": "setup",
 				"skill-invalid-yaml-frontmatter": "hygiene",
 				"skill-invalid-asset-syntax": "hygiene",
@@ -116,13 +133,15 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			configKey: "agentPlugin.enabled",
 			defaultConfig: {
 				enabled: true,
-				gitSafetyHook: true
+				gitSafetyHook: true,
+				claudeCode: true
 			},
 			criticalConfig: {},
 			icon: "🤖",
 			ruleDescriptions: {
 				"missing-agent-plugin-registration": "Plugin/skills unregistered in .agents",
 				"missing-agent-git-safety-hook": "Git Safety Gate hook missing or out of sync",
+				"agent-skills-links-out-of-sync": "Skill links or gitignore out of sync",
 				"host-duplicate-auditor-skill": "Host duplicates auditor-owned skill",
 				"skill-invalid-yaml-frontmatter": "Invalid YAML frontmatter in SKILL.md",
 				"skill-invalid-asset-syntax": "Syntax error in skill asset file (JSON/TS)",
@@ -131,6 +150,7 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			ruleRemediations: {
 				"missing-agent-plugin-registration": "📖 REMEDIATION GUIDE: missing-agent-plugin-registration\n1. Root Cause: The host project does not have the `@francogp/auditor` plugin registered in `.agents/plugins.json` or lacks the corresponding skills catalog in `.agents/skills/`.\n2. Diagnosis: Check if `.agents/plugins.json` exists and references the auditor plugin.\n3. Canonical Solution:\n   a) Run canonical auto-fix: `npm run auditor:fix` or `auditor fix` to automatically register the plugin and sync skills.\n   b) Or run `auditor-init` in the host project.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"missing-agent-git-safety-hook": "📖 REMEDIATION GUIDE: missing-agent-git-safety-hook\n1. Root Cause: The project does not have the Git Safety Gate hook installed or synchronized in `.agents/hooks.json` and `.agents/scripts/prevent_destructive_git.js`. The hook is required to protect the working tree from destructive git commands.\n2. Diagnosis: Check if `.agents/hooks.json` contains \"git-safety-gate\" and `.agents/scripts/prevent_destructive_git.js` exists.\n3. Canonical Solution:\n   a) Run canonical auto-fix: `npm run auditor:fix` or `auditor fix` to automatically inject and synchronize the Git Safety Gate hook.\n   b) Or run `npm run auditor:init-agent` in the host project.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
+				"agent-skills-links-out-of-sync": "📖 REMEDIATION GUIDE: agent-skills-links-out-of-sync\n1. Root Cause: Cross-IDE skill symlinks/junctions in `.agents/skills/` or `.claude/skills/`, or `.agents/skills/.gitignore`, are missing, broken, stale, or out of sync with active skills.\n2. Diagnosis: Run `npm run auditor:findings -- rule=agent-skills-links-out-of-sync` to inspect the out-of-sync skill link target.\n3. Canonical Solution:\n   a) Run canonical auto-fix: `npm run auditor:fix` or `auditor fix` to project/refresh active links and prune stale auditor links.\n   b) Or run `auditor-init` in the host project.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"host-duplicate-auditor-skill": "📖 REMEDIATION GUIDE: host-duplicate-auditor-skill\n1. Root Cause: A consumer host project cloned, updated, or registered in its local `.agents/skills/` or `skills-lock.json` a skill that belongs to `@francogp/auditor` (e.g. `fallow`, `gsap-*`, `vue-*`, `vitest`, `valibot`, `pinia`, `architecture`, `auditor`).\n2. Diagnosis: Run `npm run auditor:findings -- rule=host-duplicate-auditor-skill` to inspect the duplicated skill directory or lock entry.\n3. Canonical Solution: Each project may ONLY manage or lock its own project-local skills. Consumer host projects must never update or duplicate skills distributed by `@francogp/auditor` (ask the `@francogp/auditor` maintainer to update auditor skills upstream). Run `npm run auditor:fix` to remove the duplicate host skill or lock entry.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"skill-invalid-yaml-frontmatter": "📖 REMEDIATION GUIDE: skill-invalid-yaml-frontmatter\n1. Root Cause: A `SKILL.md` file contains syntax errors in its YAML frontmatter, lacks required `name` or `description`, or in custom in-house skills fails to use folded block scalar (`description: >-`).\n2. Diagnosis: Run `npm run auditor:findings -- rule=skill-invalid-yaml-frontmatter` to identify the specific skill and YAML validation error.\n3. Canonical Solution: Use the folded block scalar `description: >-` with 2-space indentation (Invariant #15 of /architecture). Ensure `name: <name>` matches the directory name.\n4. Example / Auto-fix command:\n   `npm run auditor:fix` (auto-formats unquoted/quoted descriptions into canonical `description: >-`).",
 				"skill-invalid-asset-syntax": "📖 REMEDIATION GUIDE: skill-invalid-asset-syntax\n1. Root Cause: A secondary asset file within an agent skill (such as an evaluation schema in evals/*.json, blueprint *.json, or code template/example *.ts) contains malformed JSON or TypeScript syntax errors.\n2. Diagnosis: Run `npm run auditor:findings -- rule=skill-invalid-asset-syntax` to inspect the reported file and parser error message.\n3. Canonical Solution: Repair the JSON syntax (ensure double quotes on keys, remove trailing commas) or fix TypeScript syntax errors in the reported template/example file.\n4. Example / Auto-fix command:\n   Inspect and repair syntax in the target file, then verify with `npm run auditor:agent-plugin`.",
@@ -155,6 +175,7 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			this.context.setMetric("Agent Plugin Status", "Disabled");
 			this.markRuleNotApplicable("missing-agent-plugin-registration", "config.agentPlugin.enabled = false");
 			this.markRuleNotApplicable("missing-agent-git-safety-hook", "config.agentPlugin.enabled = false");
+			this.markRuleNotApplicable("agent-skills-links-out-of-sync", "config.agentPlugin.enabled = false");
 			this.markRuleNotApplicable("host-duplicate-auditor-skill", "config.agentPlugin.enabled = false");
 			this.markRuleNotApplicable("skill-invalid-yaml-frontmatter", "config.agentPlugin.enabled = false");
 			this.markRuleNotApplicable("skill-invalid-asset-syntax", "config.agentPlugin.enabled = false");
@@ -365,26 +386,57 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			parsed,
 			isLocked
 		};
-		this.validateSkillName(parsed, relMdPath, skillName);
+		this.validateSkillName(ctx);
 		this.validateSkillDescription(ctx);
+		this.validateSkillCompatibility(ctx);
 	}
-	validateSkillName(parsed, relMdPath, skillName) {
-		if (!parsed.name || typeof parsed.name !== "string" || !parsed.name.trim()) this.addViolation({
+	reportSkillNameMismatch(ctx, parsedName) {
+		this.addViolation({
+			ruleId: "skill-invalid-yaml-frontmatter",
+			severity: "error",
+			file: ctx.relMdPath,
+			line: 1,
+			message: `Skill name '${parsedName}' does not match directory name '${ctx.skillName}' in ${ctx.skillName}/SKILL.md`,
+			context: ctx.skillName,
+			fixable: false
+		});
+	}
+	validateSkillName(ctx) {
+		const { parsed, relMdPath, skillName, isLocked } = ctx;
+		if (!parsed.name || typeof parsed.name !== "string" || !parsed.name.trim()) {
+			this.addViolation({
+				ruleId: "skill-invalid-yaml-frontmatter",
+				severity: "error",
+				file: relMdPath,
+				line: 1,
+				message: `Missing 'name' field in frontmatter of ${skillName}/SKILL.md`,
+				context: skillName
+			});
+			return;
+		}
+		if (isLocked) {
+			if (parsed.name.trim() !== skillName) this.reportSkillNameMismatch(ctx, parsed.name);
+			return;
+		}
+		if (parsed.name.length > MAX_SKILL_NAME_LENGTH) this.addViolation({
 			ruleId: "skill-invalid-yaml-frontmatter",
 			severity: "error",
 			file: relMdPath,
 			line: 1,
-			message: `Missing 'name' field in frontmatter of ${skillName}/SKILL.md`,
-			context: skillName
+			message: `Skill name '${parsed.name}' exceeds ${MAX_SKILL_NAME_LENGTH} characters in ${skillName}/SKILL.md`,
+			context: skillName,
+			fixable: false
 		});
-		else if (parsed.name.trim() !== skillName) this.addViolation({
+		else if (!SKILL_NAME_PATTERN.test(parsed.name)) this.addViolation({
 			ruleId: "skill-invalid-yaml-frontmatter",
 			severity: "error",
 			file: relMdPath,
 			line: 1,
-			message: `Skill name '${parsed.name}' does not match directory name '${skillName}' in ${skillName}/SKILL.md`,
-			context: skillName
+			message: `Skill name '${parsed.name}' must be lowercase kebab-case (^[a-z0-9]+(-[a-z0-9]+)*$) without whitespace in ${skillName}/SKILL.md`,
+			context: skillName,
+			fixable: false
 		});
+		else if (parsed.name !== skillName) this.reportSkillNameMismatch(ctx, parsed.name);
 	}
 	validateSkillDescription(ctx) {
 		if (!ctx.parsed.description || typeof ctx.parsed.description !== "string" || !ctx.parsed.description.trim()) {
@@ -409,6 +461,15 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			});
 			return;
 		}
+		if (!ctx.isLocked && ctx.parsed.description.trim().length > MAX_SKILL_DESCRIPTION_LENGTH) this.addViolation({
+			ruleId: "skill-invalid-yaml-frontmatter",
+			severity: "error",
+			file: ctx.relMdPath,
+			line: 1,
+			message: `Skill description in ${ctx.skillName}/SKILL.md exceeds ${MAX_SKILL_DESCRIPTION_LENGTH} characters (${ctx.parsed.description.trim().length}); shorten it while preserving activation triggers`,
+			context: ctx.skillName,
+			fixable: false
+		});
 		const descMatch = ctx.frontmatterRaw.match(/^description:\s*([^\r\n]*)/m);
 		if (!descMatch) return;
 		const lineAfterDesc = descMatch[1]?.trim() ?? "";
@@ -416,6 +477,31 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			const isFoldedOrBlock = lineAfterDesc.startsWith(">-") || lineAfterDesc.startsWith(">") || lineAfterDesc.startsWith("|-") || lineAfterDesc.startsWith("|");
 			this.validateLockedSkillDescription(ctx, lineAfterDesc, isFoldedOrBlock);
 		} else this.validateCustomSkillDescription(ctx, lineAfterDesc, descMatch);
+	}
+	validateSkillCompatibility(ctx) {
+		if (ctx.isLocked || ctx.parsed.compatibility === void 0) return;
+		if (typeof ctx.parsed.compatibility !== "string" || !ctx.parsed.compatibility.trim()) {
+			this.addViolation({
+				ruleId: "skill-invalid-yaml-frontmatter",
+				severity: "error",
+				file: ctx.relMdPath,
+				line: 1,
+				message: `Field 'compatibility' in ${ctx.skillName}/SKILL.md must be a non-empty string`,
+				context: ctx.skillName,
+				fixable: false
+			});
+			return;
+		}
+		const len = ctx.parsed.compatibility.trim().length;
+		if (len > MAX_SKILL_COMPATIBILITY_LENGTH) this.addViolation({
+			ruleId: "skill-invalid-yaml-frontmatter",
+			severity: "error",
+			file: ctx.relMdPath,
+			line: 1,
+			message: `Field 'compatibility' in ${ctx.skillName}/SKILL.md exceeds ${MAX_SKILL_COMPATIBILITY_LENGTH} characters (${len})`,
+			context: ctx.skillName,
+			fixable: false
+		});
 	}
 	validateLockedSkillDescription(ctx, lineAfterDesc, isFoldedOrBlock) {
 		const isQuoted = lineAfterDesc.startsWith("\"") && lineAfterDesc.endsWith("\"") || lineAfterDesc.startsWith("'") && lineAfterDesc.endsWith("'");
@@ -604,17 +690,50 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			this.reportMissingGitSafetyHookViolation();
 		});
 		const isProvider = isSelfProviderProject(this.projectRoot);
+		let duplicateSkills = /* @__PURE__ */ new Set();
+		let alreadySyncedInPass = false;
 		if (isProvider) {
 			this.context.setMetric("Agent Plugin Status", "Provider Validated");
 			this.markRuleNotApplicable("missing-agent-plugin-registration", "Provider project for @francogp/auditor (self-registered)");
 			this.markRuleNotApplicable("host-duplicate-auditor-skill", "Provider project for @francogp/auditor (owns canonical skills)");
-		} else this.runSubAuditorSync("missing-agent-plugin-registration", () => {
-			if (isPluginRegisteredInAgents(this.projectRoot, this.primaryAgentDir)) {
-				this.context.setMetric("Agent Plugin Status", "Registered");
-				return;
+		} else {
+			this.runSubAuditorSync("host-duplicate-auditor-skill", () => {
+				duplicateSkills = this.validateHostDuplicateAuditorSkills();
+			});
+			this.runSubAuditorSync("missing-agent-plugin-registration", () => {
+				if (isPluginRegisteredInAgents(this.projectRoot, this.primaryAgentDir)) {
+					this.context.setMetric("Agent Plugin Status", "Registered");
+					return;
+				}
+				if (this.tryAutoFixPlugin()) {
+					alreadySyncedInPass = true;
+					return;
+				}
+				this.reportMissingPluginViolation();
+			});
+		}
+		if (isProvider && config.agentPlugin?.claudeCode === false) this.markRuleNotApplicable("agent-skills-links-out-of-sync", "claudeCode = false on provider repository");
+		else this.runSubAuditorSync("agent-skills-links-out-of-sync", () => {
+			if (alreadySyncedInPass) return;
+			const syncResult = syncAllAgentSkills({
+				projectRoot: this.projectRoot,
+				config,
+				skillsRoots: this.skillsRoots,
+				dryRun: !this.isFixActive()
+			});
+			if (syncResult.skippedPhysicalCollisions.length > 0) this.context.logProgress(`Skipped physical skill collisions: ${syncResult.skippedPhysicalCollisions.join(", ")}`);
+			if (!this.isFixActive() && syncResult.hasChanges) {
+				const primarySkillsRoot = this.skillsRoots[0];
+				const targetFile = syncResult.hasPhaseAChanges && primarySkillsRoot ? path.posix.join(primarySkillsRoot, ".gitignore") : ".claude/skills";
+				this.addViolation({
+					ruleId: "agent-skills-links-out-of-sync",
+					severity: "error",
+					file: targetFile,
+					line: 1,
+					message: `Cross-IDE skill symlinks or .gitignore are out of sync. Run 'npm run auditor:fix' to synchronize.`,
+					fixable: true
+				});
 			}
-			if (this.tryAutoFixPlugin()) return;
-			this.reportMissingPluginViolation();
 		});
 		const astEngine = astContext ?? new SharedAstContext();
 		const collectedFiles = this.context.collectFiles(this.skillsRoots, ALL_SKILL_EXTENSIONS);
@@ -634,10 +753,6 @@ var AgentPluginAuditor = class extends BaseAuditor {
 				skillName
 			});
 		}
-		let duplicateSkills = /* @__PURE__ */ new Set();
-		if (!isProvider) this.runSubAuditorSync("host-duplicate-auditor-skill", () => {
-			duplicateSkills = this.validateHostDuplicateAuditorSkills();
-		});
 		const activeSkillMdFiles = this.isFixActive() && duplicateSkills.size > 0 ? skillMdFiles.filter((s) => !duplicateSkills.has(s.skillName)) : skillMdFiles;
 		const activeSkillAssetFiles = this.isFixActive() && duplicateSkills.size > 0 ? skillAssetFiles.filter((s) => !duplicateSkills.has(s.skillName)) : skillAssetFiles;
 		this.runSubAuditorSync("skill-invalid-yaml-frontmatter", () => {

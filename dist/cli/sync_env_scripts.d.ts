@@ -12,5 +12,6 @@ export interface SyncEnvOptions {
 export declare function syncEnvScripts(options?: SyncEnvOptions): {
   success: boolean;
   filesUpdated: string[];
+  pluginsDirectoryEnsured: boolean;
   message: string;
 };

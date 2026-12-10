@@ -192,6 +192,45 @@ function walkRepositoryFiles(dir, ctx) {
 	for (const entry of entries) results.push(...processDirentEntry(entry, dir, ctx));
 	return results;
 }
+const PLACEHOLDER_FILENAMES = /* @__PURE__ */ new Set([
+	".gitkeep",
+	".ds_store",
+	"thumbs.db"
+]);
+function isPlaceholderFile(fileName) {
+	const lower = fileName.toLowerCase();
+	return PLACEHOLDER_FILENAMES.has(lower) || lower.endsWith(".sample");
+}
+function isIgnoredSubdir(entryName, fullPath, projectRoot) {
+	if (ALWAYS_IGNORE_DIRS.has(entryName)) return true;
+	if (!projectRoot) return false;
+	return isPathIgnored(normalizePosixPath(path.relative(projectRoot, fullPath)), [], void 0, projectRoot);
+}
+/**
+* Returns true if targetPath is a non-placeholder file or a directory containing
+* at least one non-placeholder file (skipping symlinks and ignored directories).
+*/
+function hasNonPlaceholderFile(targetPath, projectRoot) {
+	const stat = tryOrNull(() => fsSync.lstatSync(targetPath));
+	if (!stat || stat.isSymbolicLink()) return false;
+	if (stat.isFile()) return !isPlaceholderFile(path.basename(targetPath));
+	if (!stat.isDirectory()) return false;
+	const stack = [targetPath];
+	while (stack.length > 0) {
+		const currentDir = stack.pop();
+		const entries = tryOrNull(() => fsSync.readdirSync(currentDir, { withFileTypes: true }));
+		if (!entries) continue;
+		for (const entry of entries) {
+			if (entry.isSymbolicLink()) continue;
+			if (entry.isFile() && !isPlaceholderFile(entry.name)) return true;
+			if (entry.isDirectory()) {
+				const fullPath = path.resolve(currentDir, entry.name);
+				if (!isIgnoredSubdir(entry.name, fullPath, projectRoot)) stack.push(fullPath);
+			}
+		}
+	}
+	return false;
+}
 function createTraversalContext(projectRoot, extraIgnorePatterns, allowedExtensions, unignoreDirs, respectGitIgnore) {
 	const unignoreList = Array.from(unignoreDirs);
 	return {
@@ -2054,4 +2093,4 @@ var FileScanAuditor = class extends BaseAuditor {
 		for (const file of files) await this.scanSingleDiscoveredFile(file, effectiveAst, catalog);
 	}
 };
-export { AST_RULE_CAPABILITIES, AUDITOR_DIR, AUDIT_CONFIG_FILE, AuditedDocument, BaseAuditor, CANONICAL_SCANNABLE_ROOTS, COMMON_CLI_ARGS, DEFAULT_AUDITOR_CAPABILITIES, DEFAULT_AUDIT_CONFIG, FileScanAuditor, LIGHT_RULE_CAPABILITIES, MANDATORY_AUDITOR_CAPABILITY_KEYS, MANDATORY_BOOLEAN_CAPABILITY_KEYS, MAX_AUDITOR_DESCRIPTION_LENGTH, MAX_AUDITOR_SUITE_DESCRIPTION_LENGTH, REMEDIATION_PHASE_IDS, SCANNABLE_EXTENSIONS, SKILLS_LOCK_CANDIDATE_PATHS, Z_LAYERS, assertSafePathComponent, clearLockedSkillsCache, clearWorkspaceFileCache, collectDocumentationFiles, collectRepositoryFiles, createRuleCapabilities, createUniformRemediationPhases, createUniformRuleCapabilities, deriveCanonicalAuditorScript, deriveCoverageFromRoots, deriveSuiteCapabilities, getAuditConfig, getEffectiveScannableRoots, getEffectiveZLayers, getProcessCliArgs, isExemptFile, isLockedSkillPath, isPathIgnored, isTestPath, loadAuditConfig, loadLockedSkills, matchesSinglePattern, normalizePosixPath, normalizeSpeeds, parseCittyArgs, resolveEffectiveSpeed, resolveFileScanRoots, resolveSubsystemConfig, resolveZLayersScssPath, safeReadFileSync, setupAuditor, toPosixRelative, tryOrDefault, tryOrNull };
+export { AST_RULE_CAPABILITIES, AUDITOR_DIR, AUDIT_CONFIG_FILE, AuditedDocument, BaseAuditor, CANONICAL_SCANNABLE_ROOTS, COMMON_CLI_ARGS, DEFAULT_AUDITOR_CAPABILITIES, DEFAULT_AUDIT_CONFIG, FileScanAuditor, LIGHT_RULE_CAPABILITIES, MANDATORY_AUDITOR_CAPABILITY_KEYS, MANDATORY_BOOLEAN_CAPABILITY_KEYS, MAX_AUDITOR_DESCRIPTION_LENGTH, MAX_AUDITOR_SUITE_DESCRIPTION_LENGTH, REMEDIATION_PHASE_IDS, SCANNABLE_EXTENSIONS, SKILLS_LOCK_CANDIDATE_PATHS, Z_LAYERS, assertSafePathComponent, clearLockedSkillsCache, clearWorkspaceFileCache, collectDocumentationFiles, collectRepositoryFiles, createRuleCapabilities, createUniformRemediationPhases, createUniformRuleCapabilities, deriveCanonicalAuditorScript, deriveCoverageFromRoots, deriveSuiteCapabilities, getAuditConfig, getEffectiveScannableRoots, getEffectiveZLayers, getProcessCliArgs, hasNonPlaceholderFile, isExemptFile, isLockedSkillPath, isPathIgnored, isTestPath, loadAuditConfig, loadLockedSkills, matchesSinglePattern, normalizePosixPath, normalizeSpeeds, parseCittyArgs, resolveEffectiveSpeed, resolveFileScanRoots, resolveSubsystemConfig, resolveZLayersScssPath, safeReadFileSync, setupAuditor, toPosixRelative, tryOrDefault, tryOrNull };

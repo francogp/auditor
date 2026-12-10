@@ -25,3 +25,6 @@ Thumbs.db
 test-results/
 .tsbuildinfo
 dev-dist/
+
+# Auditor tool caches (Added by @francogp/auditor)
+.claude/skills/

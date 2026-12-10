@@ -489,6 +489,50 @@ function walkRepositoryFiles(dir: string, ctx: RepositoryTraversalContext): stri
   return results;
 }
 
+const PLACEHOLDER_FILENAMES: ReadonlySet<string> = new Set(['.gitkeep', '.ds_store', 'thumbs.db']);
+
+function isPlaceholderFile(fileName: string): boolean {
+  const lower = fileName.toLowerCase();
+  return PLACEHOLDER_FILENAMES.has(lower) || lower.endsWith('.sample');
+}
+
+function isIgnoredSubdir(entryName: string, fullPath: string, projectRoot?: string): boolean {
+  if (ALWAYS_IGNORE_DIRS.has(entryName)) return true;
+  if (!projectRoot) return false;
+  const relPath = normalizePosixPath(path.relative(projectRoot, fullPath));
+  return isPathIgnored(relPath, [], undefined, projectRoot);
+}
+
+/**
+ * Returns true if targetPath is a non-placeholder file or a directory containing
+ * at least one non-placeholder file (skipping symlinks and ignored directories).
+ */
+export function hasNonPlaceholderFile(targetPath: string, projectRoot?: string): boolean {
+  const stat = tryOrNull(() => nodeFs.lstatSync(targetPath));
+  if (!stat || stat.isSymbolicLink()) return false;
+  if (stat.isFile()) return !isPlaceholderFile(path.basename(targetPath));
+  if (!stat.isDirectory()) return false;
+
+  const stack: string[] = [targetPath];
+  while (stack.length > 0) {
+    const currentDir = stack.pop()!;
+    const entries = tryOrNull(() => nodeFs.readdirSync(currentDir, { withFileTypes: true }));
+    if (!entries) continue;
+
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isFile() && !isPlaceholderFile(entry.name)) return true;
+      if (entry.isDirectory()) {
+        const fullPath = path.resolve(currentDir, entry.name);
+        if (!isIgnoredSubdir(entry.name, fullPath, projectRoot)) {
+          stack.push(fullPath);
+        }
+      }
+    }
+  }
+  return false;
+}
+
 function createTraversalContext(
   projectRoot: string,
   extraIgnorePatterns: readonly string[],

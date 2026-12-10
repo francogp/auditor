@@ -71,8 +71,8 @@
       "sourceType": "github"
     },
     "docker-agent-deploy": {
-      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
-      "computedHash": "96d2933453d4ce04fba3987ddd13a31b42ba08084ca1b98b506dcc5ed3c8b8f3",
+      "commit": "26e3d50ae89aa12111519455a5e01de4481fa5ab",
+      "computedHash": "46ac68576d29f96b569f1b8725174296d2c906d16ce410b6fa1b2d7396e1ac65",
       "skillPath": "skills/docker-agent-deploy/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
@@ -127,15 +127,15 @@
       "sourceType": "github"
     },
     "docker-sandboxes-lifecycle": {
-      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
-      "computedHash": "22571c3daaef33622ee4f117f99c135e2f8253f3709d809fa04cdba9f8d94926",
+      "commit": "26e3d50ae89aa12111519455a5e01de4481fa5ab",
+      "computedHash": "dba37f987b0b77bde5457ffa7a20be348e58ec8211f790764b11b01c4b05b441",
       "skillPath": "skills/docker-sandboxes-lifecycle/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
     },
     "docker-sandboxes-network-credentials": {
-      "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
-      "computedHash": "33b3bbc1a80e7498e9ea243c7f1d67566d52f69cd62df1a19f37fc04ef990ba1",
+      "commit": "26e3d50ae89aa12111519455a5e01de4481fa5ab",
+      "computedHash": "19d2eb7c91c17ed1d38991e3919ff3f8a180556ab8ff152ef7fd78f278186192",
       "skillPath": "skills/docker-sandboxes-network-credentials/SKILL.md",
       "source": "docker/skills",
       "sourceType": "github"
@@ -148,8 +148,8 @@
       "sourceType": "github"
     },
     "fallow": {
-      "commit": "137d03070a45bf0086a234582fe00c995cf53806",
-      "computedHash": "37bcbb86c2936bf84d4a1b57573f9c66e1e41b5438eeafdaba8bfa345725c2c2",
+      "commit": "e5231fc4a4240231de1a49678f9156154d582976",
+      "computedHash": "41d6830a9f5512d0af235df52bbff55fa2b5aecac63c3dda792282cebcba4419",
       "skillPath": "fallow/skills/fallow/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -162,15 +162,15 @@
       "sourceType": "github"
     },
     "fallow-review": {
-      "commit": "b927931254e9863c303058918aa94365d0df5300",
-      "computedHash": "d7225ed4328b573e01d570a8bbee519a611e667d4833f300dcce45bc4eba8724",
+      "commit": "e5231fc4a4240231de1a49678f9156154d582976",
+      "computedHash": "894b5bec0568daccbadb7b2eb6608941e29be34d4cc0d5f6c837d610ca2aed34",
       "skillPath": "fallow/skills/fallow-review/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
     },
     "fallow-setup": {
-      "commit": "f1260302e46a92e818f45d99887915ae63d4b369",
-      "computedHash": "dcfefef5ca9c8787d11184c6e46dda72cf0976ff7499b2ea263ee9ce018e2324",
+      "commit": "e5231fc4a4240231de1a49678f9156154d582976",
+      "computedHash": "f1a8673ce03065f22164179795e86402d240a28cfa05ef3367e7d553542f2c98",
       "skillPath": "fallow/skills/fallow-setup/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -274,8 +274,8 @@
       "sourceType": "github"
     },
     "playwright-cli": {
-      "commit": "c872a33cec77fa03c28fa7c6d1ad99d15d04ce42",
-      "computedHash": "54c3f1e47b2566ecc3a2c1515823f77f4609edfe8029351924311dafc0d2ba66",
+      "commit": "783ef86e2b59985e5af2d0056c64801266c8e0a9",
+      "computedHash": "2d650bd01f7cb9d936bc66904e20c0198f493087907ff449300b75f0d043e236",
       "skillPath": "skills/playwright-cli/SKILL.md",
       "source": "microsoft/playwright-cli",
       "sourceType": "github"

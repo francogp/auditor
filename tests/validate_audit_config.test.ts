@@ -20,7 +20,11 @@ import {
 import { GitIgnoreRegistry } from '../src/core/gitIgnoreRegistry.ts';
 import { PackageScriptRegistry } from '../src/core/packageScriptRegistry.ts';
 import { toPosixPath } from '../src/core/safePath.ts';
-import { ValidateAuditConfigAuditor } from '../src/suites/architecture/validate_audit_config.ts';
+import {
+  ValidateAuditConfigAuditor,
+  applyFilesystemConstraintsToExpectedTree
+} from '../src/suites/architecture/validate_audit_config.ts';
+import { ValidateFileEncodingAuditor } from '../src/suites/architecture/validate_file_encoding.ts';
 
 const AUDIT_CONFIG_MODULE_PATH = toPosixPath(
   path.resolve(import.meta.dirname, '../src/core/auditConfig.ts')
@@ -1281,5 +1285,148 @@ describe('migrateLegacyAuditConfig', () => {
     const findings = res.findings.filter((f) => f.ruleId === 'audit-config-untracked-style-root');
     expect(findings).toHaveLength(1);
     expect(findings[0]?.context).toBe('public/css');
+  });
+
+  it('excludes empty or placeholder-only directories from PATH_ROOT_KEYS materialization', async () => {
+    await fs.mkdir(path.join(root, 'src'), { recursive: true });
+    await fs.writeFile(path.join(root, 'src', 'index.ts'), 'export const ok = true;\n', 'utf-8');
+    await fs.mkdir(path.join(root, 'scripts', 'setup', 'plugins'), { recursive: true });
+    await fs.writeFile(path.join(root, 'scripts', 'setup', 'plugins', '.gitkeep'), '', 'utf-8');
+    await fs.writeFile(path.join(root, 'scripts', 'setup', 'plugins', '.DS_Store'), '', 'utf-8');
+    await fs.writeFile(path.join(root, 'scripts', 'setup', 'plugins', 'Thumbs.db'), '', 'utf-8');
+    await fs.writeFile(
+      path.join(root, 'scripts', 'setup', 'plugins', '01_sample.sh.sample'),
+      '# sample\n',
+      'utf-8'
+    );
+
+    const unified: Record<string, Record<string, unknown>> = {
+      paths: {
+        srcRoots: ['src'],
+        scriptsRoots: ['src/cli', 'scripts'],
+        codeRoots: ['src', 'scripts']
+      }
+    };
+
+    applyFilesystemConstraintsToExpectedTree(unified, { persistence: { engine: 'none' } }, root);
+
+    expect(unified.paths?.srcRoots).toEqual(['src']);
+    expect(unified.paths?.scriptsRoots).toEqual([]);
+    expect(unified.paths?.codeRoots).toEqual(['src']);
+  });
+
+  it('materializes PATH_ROOT_KEYS directories when at least one non-placeholder file exists', async () => {
+    await fs.mkdir(path.join(root, 'src'), { recursive: true });
+    await fs.writeFile(path.join(root, 'src', 'index.ts'), 'export const ok = true;\n', 'utf-8');
+    await fs.mkdir(path.join(root, 'scripts'), { recursive: true });
+    await fs.writeFile(path.join(root, 'scripts', 'deploy.ts'), 'console.log("ok");\n', 'utf-8');
+
+    const unified: Record<string, Record<string, unknown>> = {
+      paths: {
+        srcRoots: ['src'],
+        scriptsRoots: ['scripts'],
+        codeRoots: ['src', 'scripts']
+      }
+    };
+
+    applyFilesystemConstraintsToExpectedTree(unified, { persistence: { engine: 'none' } }, root);
+
+    expect(unified.paths?.scriptsRoots).toEqual(['scripts']);
+    expect(unified.paths?.codeRoots).toEqual(['src', 'scripts']);
+  });
+
+  it('preserves fs.existsSync behavior for toolingFiles and persistence allowlists', async () => {
+    await fs.writeFile(path.join(root, 'tsconfig.json'), '{}', 'utf-8');
+    await fs.mkdir(path.join(root, 'db-empty'), { recursive: true });
+    await fs.writeFile(path.join(root, 'db.sqlite'), '', 'utf-8');
+
+    const unified: Record<string, Record<string, unknown>> = {
+      paths: {
+        toolingFiles: ['tsconfig.json', 'missing.json']
+      },
+      persistence: {
+        allowedDatabaseDirs: ['db-empty', 'missing-dir'],
+        allowedDatabaseFiles: ['db.sqlite', 'missing.sqlite']
+      }
+    };
+
+    applyFilesystemConstraintsToExpectedTree(unified, { persistence: { engine: 'none' } }, root);
+
+    expect(unified.paths?.toolingFiles).toEqual(['tsconfig.json']);
+    expect(unified.persistence?.allowedDatabaseDirs).toEqual(['db-empty']);
+    expect(unified.persistence?.allowedDatabaseFiles).toEqual(['db.sqlite']);
+  });
+
+  it('still fails loudly with audit-config-missing-path when scripts is explicitly declared but absent', async () => {
+    await fs.mkdir(path.join(root, '.auditor'), { recursive: true });
+    await fs.mkdir(path.join(root, 'src'), { recursive: true });
+    await fs.writeFile(
+      path.join(root, '.auditor', 'audit.config.ts'),
+      `export default {
+        name: 'missing-scripts-test',
+        paths: {
+          srcRoots: ['src'],
+          scriptsRoots: ['scripts']
+        }
+      };`,
+      'utf-8'
+    );
+
+    const auditor = new ValidateAuditConfigAuditor({ projectRoot: root, tasks: [] });
+    const res = await auditor.audit();
+    const missing = res.findings.filter((f) => f.ruleId === 'audit-config-missing-path');
+    expect(missing.length).toBeGreaterThanOrEqual(1);
+    expect(missing.some((f) => f.message.includes('scripts'))).toBe(true);
+  });
+
+  it('materializes scripts and verifies real plugin files when scripts/setup/plugins has a real plugin', async () => {
+    await fs.mkdir(path.join(root, '.auditor'), { recursive: true });
+    await fs.mkdir(path.join(root, 'src'), { recursive: true });
+    await fs.writeFile(path.join(root, 'src', 'index.ts'), 'export const ok = true;\n', 'utf-8');
+    const pluginsDir = path.join(root, 'scripts', 'setup', 'plugins');
+    await fs.mkdir(pluginsDir, { recursive: true });
+    await fs.writeFile(path.join(pluginsDir, '.gitkeep'), '', 'utf-8');
+    await fs.writeFile(path.join(pluginsDir, '01_sample.sh.sample'), '# sample\n', 'utf-8');
+    const customPlugin = path.join(pluginsDir, '01_custom.sh');
+    await fs.writeFile(customPlugin, '\uFEFF#!/usr/bin/env bash\necho "bom"\n', 'utf-8');
+
+    const unified: Record<string, Record<string, unknown>> = {
+      paths: {
+        srcRoots: ['src'],
+        scriptsRoots: ['scripts'],
+        codeRoots: ['src', 'scripts']
+      }
+    };
+    applyFilesystemConstraintsToExpectedTree(unified, { persistence: { engine: 'none' } }, root);
+    expect(unified.paths?.scriptsRoots).toEqual(['scripts']);
+    expect(unified.paths?.codeRoots).toEqual(['src', 'scripts']);
+
+    await fs.writeFile(
+      path.join(root, '.auditor', 'audit.config.ts'),
+      `export default {
+        name: 'plugin-verify-test',
+        paths: {
+          srcRoots: ['src'],
+          scriptsRoots: ['scripts']
+        }
+      };`,
+      'utf-8'
+    );
+
+    const bomAuditor = new ValidateFileEncodingAuditor({ projectRoot: root, roots: ['scripts'] });
+    const bomResult = await bomAuditor.audit();
+    expect(bomResult.status).toBe('failed');
+    expect(
+      bomResult.findings.some(
+        (f) =>
+          f.ruleId === 'file-encoding-unwanted-bom' && Boolean(f.file?.includes('01_custom.sh'))
+      )
+    ).toBe(true);
+
+    await fs.writeFile(customPlugin, '#!/usr/bin/env bash\necho "clean"\n', 'utf-8');
+    const cleanAuditor = new ValidateFileEncodingAuditor({ projectRoot: root, roots: ['scripts'] });
+    const cleanResult = await cleanAuditor.audit();
+    expect(cleanResult.status).toBe('passed');
+    expect(cleanResult.findings).toHaveLength(0);
   });
 });

@@ -2,7 +2,7 @@ import { getAuditConfig } from "./auditConfigLoader.js";
 import { matchesAnyRoot } from "./auditRootMatcher.js";
 import { isCliPath, isInCodeRoots, isScriptPath, isSrcPath } from "./auditCodeRoots.js";
 import { isTestFileForCodeAudit, isTestPath } from "./auditTestPredicates.js";
-import { isSelfProviderProject } from "./auditProjectIdentity.js";
+import { AUDITOR_PACKAGE_NAME, isAuditorPackageName, isSelfProviderProject, resolveAuditorPackageRoot } from "./auditProjectIdentity.js";
 import { Z_LAYERS, getEffectiveZLayers, parseZLayersFromSource, resolveZLayersScssPath } from "./auditZLayers.js";
 // src/core/auditPathPredicates.ts
 /**
@@ -41,4 +41,4 @@ function isExemptFile(filePath, config = getAuditConfig()) {
 		return norm === clean || norm.endsWith("/" + clean);
 	});
 }
-export { Z_LAYERS, getEffectiveZLayers, isCliPath, isDataPath, isDemoPath, isExemptFile, isInCodeRoots, isScriptPath, isSelfProviderProject, isSrcPath, isTestFileForCodeAudit, isTestPath, matchesAnyRoot, parseZLayersFromSource, resolveZLayersScssPath };
+export { AUDITOR_PACKAGE_NAME, Z_LAYERS, getEffectiveZLayers, isAuditorPackageName, isCliPath, isDataPath, isDemoPath, isExemptFile, isInCodeRoots, isScriptPath, isSelfProviderProject, isSrcPath, isTestFileForCodeAudit, isTestPath, matchesAnyRoot, parseZLayersFromSource, resolveAuditorPackageRoot, resolveZLayersScssPath };

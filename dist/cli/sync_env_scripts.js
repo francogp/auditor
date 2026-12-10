@@ -2,6 +2,7 @@
 import fsSync from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isSelfProviderProject } from "../core/auditProjectIdentity.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { tryCatchSync } from "../core/safeUtils.js";
 import { bootstrapCliProject, isMainModule } from "./cliUtils.js";
@@ -54,10 +55,12 @@ function syncEnvScripts(options = {}) {
 	];
 	const filesUpdated = [];
 	for (const file of filesToSync) if (syncCanonicalScriptFile(file, packageRootDir, targetDir, options.dryRun)) filesUpdated.push(file);
-	ensurePluginsDirectory(targetDir, options.dryRun);
+	const isSelfProvider = isSelfProviderProject(targetDir);
+	if (!isSelfProvider) ensurePluginsDirectory(targetDir, options.dryRun);
 	return {
 		success: true,
 		filesUpdated,
+		pluginsDirectoryEnsured: !isSelfProvider && !options.dryRun,
 		message: `Synchronized canonical environment scripts in ${targetDir}`
 	};
 }
@@ -80,7 +83,7 @@ if (isMainModule(import.meta.url)) {
 	if (result.success) {
 		console.log(`[OK] ${result.message}`);
 		for (const f of result.filesUpdated) console.log(`  - ${f}`);
-		console.log("\nPlugin structure initialized in scripts/setup/plugins/");
+		if (result.pluginsDirectoryEnsured) console.log("\nPlugin structure initialized in scripts/setup/plugins/");
 		console.log("Zero divergence from official @francogp/auditor standard.\n");
 	} else {
 		console.error(`[Error] Failed to synchronize: ${result.message}`);

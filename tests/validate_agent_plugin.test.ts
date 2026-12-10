@@ -691,5 +691,198 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
       const fixResult = await fixAuditor.fix();
       expect(fixResult.summary.errors).toBe(0);
     });
+
+    it('enforces agentskills.io name, description <= 1024, and compatibility <= 500 on custom skills while skipping locked skills', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: 'my-host-app', version: '1.0.0' }, null, 2),
+        'utf8'
+      );
+
+      // 1. Custom skill violating description > 1024 and compatibility > 500
+      const customDir = path.join(tempDir, '.agents/skills/oversized-custom');
+      await fs.mkdir(customDir, { recursive: true });
+      const longDesc = 'a'.repeat(1025);
+      const longCompat = 'c'.repeat(501);
+      await fs.writeFile(
+        path.join(customDir, 'SKILL.md'),
+        `---\nname: oversized-custom\ndescription: >-\n  ${longDesc}\ncompatibility: ${longCompat}\n---\n# Oversized\n`,
+        'utf8'
+      );
+
+      // 2. Custom skills with invalid kebab-case, whitespace, and > 64 chars
+      const badNameDir = path.join(tempDir, '.agents/skills/Bad_Name');
+      await fs.mkdir(badNameDir, { recursive: true });
+      await fs.writeFile(
+        path.join(badNameDir, 'SKILL.md'),
+        '---\nname: Bad_Name\ndescription: >-\n  Valid short description\n---\n# Bad Name\n',
+        'utf8'
+      );
+
+      const spaceNameDir = path.join(tempDir, '.agents/skills/space-name');
+      await fs.mkdir(spaceNameDir, { recursive: true });
+      await fs.writeFile(
+        path.join(spaceNameDir, 'SKILL.md'),
+        '---\nname: "space-name "\ndescription: >-\n  Valid short description\n---\n# Space Name\n',
+        'utf8'
+      );
+
+      const longSlug = 'a'.repeat(65);
+      const longNameDir = path.join(tempDir, `.agents/skills/${longSlug}`);
+      await fs.mkdir(longNameDir, { recursive: true });
+      await fs.writeFile(
+        path.join(longNameDir, 'SKILL.md'),
+        `---\nname: ${longSlug}\ndescription: >-\n  Valid short description\n---\n# Long Name\n`,
+        'utf8'
+      );
+
+      const emptyCompatDir = path.join(tempDir, '.agents/skills/empty-compat');
+      await fs.mkdir(emptyCompatDir, { recursive: true });
+      await fs.writeFile(
+        path.join(emptyCompatDir, 'SKILL.md'),
+        '---\nname: empty-compat\ndescription: >-\n  Valid short description\ncompatibility: ""\n---\n# Empty Compat\n',
+        'utf8'
+      );
+
+      // 3. Locked third-party skill exceeding 1024 chars -> must produce 0 errors and 0 warnings
+      const lockedDir = path.join(tempDir, '.agents/skills/third-party-locked');
+      await fs.mkdir(lockedDir, { recursive: true });
+      await fs.writeFile(
+        path.join(lockedDir, 'SKILL.md'),
+        `---\nname: third-party-locked\ndescription: "${'b'.repeat(1300)}"\ncompatibility: "${'x'.repeat(550)}"\n---\n# Locked\n`,
+        'utf8'
+      );
+      await fs.writeFile(
+        path.join(tempDir, 'skills-lock.json'),
+        JSON.stringify({
+          version: 2,
+          skills: { 'third-party-locked': { source: 'vendor/repo', computedHash: 'abc' } }
+        }),
+        'utf8'
+      );
+
+      const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
+      const result = await auditor.audit();
+
+      const customViolations = result.findings.filter((f) => f.context === 'oversized-custom');
+      expect(customViolations).toHaveLength(2);
+      expect(customViolations.every((v) => v.severity === 'error' && v.fixable === false)).toBe(
+        true
+      );
+
+      const badNameViolation = result.findings.find((f) => f.context === 'Bad_Name');
+      expect(badNameViolation?.severity).toBe('error');
+
+      expect(result.findings.find((f) => f.context === 'space-name')?.severity).toBe('error');
+      expect(result.findings.find((f) => f.context === longSlug)?.severity).toBe('error');
+      expect(result.findings.find((f) => f.context === 'empty-compat')?.severity).toBe('error');
+
+      const lockedViolations = result.findings.filter((f) => f.context === 'third-party-locked');
+      expect(lockedViolations).toHaveLength(0);
+    });
+
+    it('detects and auto-repairs agent-skills-links-out-of-sync in consumer projects including stale link pruning', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: 'consumer-app', version: '1.0.0' }, null, 2),
+        'utf8'
+      );
+      const auditorSkillDir = path.join(
+        tempDir,
+        'node_modules/@francogp/auditor/.agents/skills/auditor-sample'
+      );
+      await fs.mkdir(auditorSkillDir, { recursive: true });
+      await fs.writeFile(
+        path.join(tempDir, 'node_modules/@francogp/auditor/package.json'),
+        JSON.stringify({ name: '@francogp/auditor', version: '10.20.5' }),
+        'utf8'
+      );
+      await fs.writeFile(
+        path.join(auditorSkillDir, 'SKILL.md'),
+        '---\nname: auditor-sample\ndescription: >-\n  Sample auditor skill.\n---\n# Sample\n',
+        'utf8'
+      );
+
+      const checkAuditor = new AgentPluginAuditor({ projectRoot: tempDir });
+      const checkRes = await checkAuditor.audit();
+      expect(checkRes.findings.some((f) => f.ruleId === 'agent-skills-links-out-of-sync')).toBe(
+        true
+      );
+
+      const fixAuditor = new AgentPluginAuditor({ projectRoot: tempDir });
+      const fixRes = await fixAuditor.fix();
+      expect(fixRes.summary.errors).toBe(0);
+
+      // Verify clean on re-check
+      const cleanAuditor = new AgentPluginAuditor({ projectRoot: tempDir });
+      const cleanRes = await cleanAuditor.audit();
+      expect(cleanRes.summary.errors).toBe(0);
+
+      // Simulate upgrade where a previously linked skill was removed from node_modules
+      const staleAgentsLink = path.join(tempDir, '.agents/skills/removed-skill');
+      const staleClaudeLink = path.join(tempDir, '.claude/skills/removed-skill');
+      await fs.symlink(
+        '../../node_modules/@francogp/auditor/.agents/skills/removed-skill',
+        staleAgentsLink,
+        'dir'
+      );
+      await fs.symlink(
+        '../../node_modules/@francogp/auditor/.agents/skills/removed-skill',
+        staleClaudeLink,
+        'dir'
+      );
+
+      const staleCheck = await new AgentPluginAuditor({ projectRoot: tempDir }).audit();
+      expect(staleCheck.findings.some((f) => f.ruleId === 'agent-skills-links-out-of-sync')).toBe(
+        true
+      );
+
+      const staleFix = await new AgentPluginAuditor({ projectRoot: tempDir }).fix();
+      expect(staleFix.summary.errors).toBe(0);
+      await expect(fs.lstat(staleAgentsLink).catch(() => null)).resolves.toBeNull();
+      await expect(fs.lstat(staleClaudeLink).catch(() => null)).resolves.toBeNull();
+    });
+
+    it('ships a valid .claude-plugin/plugin.json manifest pointing to ./.agents/skills', async () => {
+      const raw = await fs.readFile(path.join(process.cwd(), '.claude-plugin/plugin.json'), 'utf8');
+      const manifest = JSON.parse(raw) as Record<string, unknown>;
+      expect(manifest.name).toBe('auditor');
+      expect(manifest.skills).toBe('./.agents/skills');
+      expect(typeof manifest.version).toBe('string');
+      expect(manifest.author).toEqual({ name: 'Franco Gastón Pellegrini' });
+    });
+
+    it('executes fs.symlinkSync (--allow-fs-write=*) and lstatSync/readlinkSync (--allow-fs-write=scratch) under Node.js --permission canary', async () => {
+      const { spawnSync } = await import('node:child_process');
+      const targetDir = path.join(tempDir, 'canary-target');
+      const linkPath = path.join(tempDir, 'canary-link');
+      await fs.mkdir(targetDir, { recursive: true });
+      const writeRes = spawnSync(
+        process.execPath,
+        [
+          '--permission',
+          '--allow-fs-read=*',
+          '--allow-fs-write=*',
+          '-e',
+          `const fs = require('node:fs'); fs.symlinkSync(${JSON.stringify(targetDir)}, ${JSON.stringify(linkPath)}, process.platform === 'win32' ? 'junction' : 'dir');`
+        ],
+        { encoding: 'utf8' }
+      );
+      expect(writeRes.status).toBe(0);
+      expect((await fs.lstat(linkPath)).isSymbolicLink()).toBe(true);
+
+      const readRes = spawnSync(
+        process.execPath,
+        [
+          '--permission',
+          '--allow-fs-read=*',
+          '--allow-fs-write=scratch',
+          '-e',
+          `const fs = require('node:fs'); if (!fs.lstatSync(${JSON.stringify(linkPath)}).isSymbolicLink() || !fs.readlinkSync(${JSON.stringify(linkPath)})) process.exit(1);`
+        ],
+        { encoding: 'utf8' }
+      );
+      expect(readRes.status).toBe(0);
+    });
   });
 });

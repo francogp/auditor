@@ -240,6 +240,7 @@ export interface AuditBundleConfig extends BaseAuditSubsystemConfig {
 export interface AuditAgentPluginConfig extends BaseAuditSubsystemConfig {
   readonly gitSafetyHook?: boolean;
   readonly preventDestructiveGit?: boolean;
+  readonly claudeCode?: boolean;
 }
 
 export interface AuditGitSafetyConfig extends BaseAuditSubsystemConfig {

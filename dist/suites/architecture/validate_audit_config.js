@@ -13,7 +13,7 @@ import { DEFAULT_AUDIT_CONFIG, isConfigurableSectionEntry } from "../../core/aud
 import { detectUnacknowledgedDegradations } from "../../core/auditConfigDegradations.js";
 import { loadAuditConfig, resetAuditConfig } from "../../core/auditConfigLoader.js";
 import { AuditedDocument } from "../../core/auditedDocument.js";
-import { BaseAuditor, collectRepositoryFiles, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
+import { BaseAuditor, collectRepositoryFiles, createRuleCapabilities, createUniformRemediationPhases, hasNonPlaceholderFile } from "../../core/auditorBase.js";
 import { auditConfigRatchet } from "../../core/configRatchet.js";
 import { appendGitIgnoreEntries, findMissingGitIgnoreRequirements } from "../../core/gitignoreMatcher.js";
 import { resolveGitIgnoreRequirement } from "../../core/gitIgnoreRegistry.js";
@@ -105,10 +105,10 @@ function buildUnifiedExpectedConfigTree(tasks) {
 	else deepMergeDefaultsObject(unified[rootKey], taskTree);
 	return unified;
 }
-function filterPathsArrayOnDisk(container, key, projectRoot) {
+function filterPathsArrayOnDisk(container, key, projectRoot, predicate = fsSync.existsSync) {
 	const val = container[key];
 	if (!Array.isArray(val)) return;
-	container[key] = val.filter((item) => typeof item === "string" && fsSync.existsSync(path.resolve(projectRoot, item)));
+	container[key] = val.filter((item) => typeof item === "string" && predicate(path.resolve(projectRoot, item)));
 }
 function pruneEmptyFilteredPaths(container, key, projectRoot) {
 	filterPathsArrayOnDisk(container, key, projectRoot);
@@ -121,7 +121,8 @@ function applyFilesystemConstraintsToExpectedTree(unified, rawConfig, projectRoo
 	const engine = typeof rawPersistence.engine === "string" ? rawPersistence.engine : void 0;
 	const pathsTree = unified.paths;
 	if (pathsTree) {
-		for (const rootKey of PATH_ROOT_KEYS) filterPathsArrayOnDisk(pathsTree, String(rootKey), projectRoot);
+		const hasRealRootContent = (resolvedPath) => hasNonPlaceholderFile(resolvedPath, projectRoot);
+		for (const rootKey of PATH_ROOT_KEYS) filterPathsArrayOnDisk(pathsTree, String(rootKey), projectRoot, hasRealRootContent);
 		filterPathsArrayOnDisk(pathsTree, "toolingFiles", projectRoot);
 		const rawMigrationsDir = typeof pathsTree.migrationsDir === "string" ? pathsTree.migrationsDir : "";
 		const expectedMigrations = engine === "sqlite" ? "database/migrations" : rawMigrationsDir;
@@ -377,7 +378,7 @@ var ValidateAuditConfigAuditor = class extends BaseAuditor {
 				"audit-config-invalid-supabase-docker": "Invalid supabaseDocker configuration"
 			},
 			ruleRemediations: {
-				"audit-config-missing-path": "📖 REMEDIATION GUIDE: audit-config-missing-path\n1. Root Cause: A directory path declared in `config.paths` does not exist on the project filesystem.\n2. Diagnosis: Compare the paths defined in `.auditor/audit.config.ts` against actual folders in your repository.\n3. Canonical Solution: If the directory was renamed or moved, update `.auditor/audit.config.ts`. If optional or not yet created, create the empty directory or remove it from configuration.\n4. Example / Auto-fix command:\n   Update `.auditor/audit.config.ts` with correct paths.",
+				"audit-config-missing-path": "📖 REMEDIATION GUIDE: audit-config-missing-path\n1. Root Cause: A directory path declared in `config.paths` does not exist on the project filesystem.\n2. Diagnosis: Compare the paths defined in `.auditor/audit.config.ts` against actual folders in your repository.\n3. Canonical Solution: If the directory was renamed or moved, update `.auditor/audit.config.ts`. If optional or not yet created, remove it from configuration (or create the directory with real files before declaring it).\n4. Example / Auto-fix command:\n   Update `.auditor/audit.config.ts` with correct paths.",
 				"audit-config-missing-file": "📖 REMEDIATION GUIDE: audit-config-missing-file\n1. Root Cause: The primary auditor configuration file `.auditor/audit.config.ts` (or `audit.config.json`) was not found.\n2. Diagnosis: Check whether `.auditor/audit.config.ts` exists in the project root.\n3. Canonical Solution: Run `npm run auditor:fix` or `auditor fix` to automatically generate the canonical configuration file with default settings.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"audit-config-invalid-extension": "📖 REMEDIATION GUIDE: audit-config-invalid-extension\n1. Root Cause: An extension or plugin declared in `config.extensions` could not be resolved on disk, fails compilation, or violates BaseAuditor constructor contracts.\n2. Diagnosis: Inspect the target extension file reported in the violation and its runtime compilation/instantiation error message.\n3. Canonical Solution: Ensure the extension file exists, compiles cleanly, and subclasses `BaseAuditor`. If missing `requiredPermissions`, declare `requiredPermissions: []` in constructor options. If using `hasLineSuppression`, replace it with `hasPrecedingComment`.\n4. Example / Auto-fix command:\n   Verify `extensions: [\"./scripts/auditors/my_audit.ts\"]` in `.auditor/audit.config.ts` and ensure `super({ ..., requiredPermissions: [] })`.",
 				"audit-config-missing-gitignore-entry": "📖 REMEDIATION GUIDE: audit-config-missing-gitignore-entry\n1. Root Cause: Mandatory entries governed by the auditor (e.g., `scratch/`, `coverage/`) are missing from `.gitignore`.\n2. Diagnosis: Inspect `.gitignore` against required auditor artifact paths.\n3. Canonical Solution: Run `auditor fix` to automatically inject missing gitignore entries, or add them manually.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",

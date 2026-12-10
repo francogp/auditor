@@ -1,6 +1,7 @@
 import fsSync from "node:fs";
 import path from "node:path";
 import { getAuditConfig } from "./auditConfigLoader.js";
+import { resolveAuditorPackageRoot } from "./auditProjectIdentity.js";
 import { normalizePosixPath } from "./reportUtils.js";
 import { safeJsonParse, safeReadFileSync, tryOrNull } from "./safeUtils.js";
 // src/core/lockedSkills.ts
@@ -47,12 +48,14 @@ function resolveSkillsLockCandidates(projectRoot) {
 */
 function loadAuditorOwnedSkills(projectRoot = process.cwd()) {
 	const owned = /* @__PURE__ */ new Set();
-	const auditorLockPath = path.resolve(projectRoot, "node_modules/@francogp/auditor/skills-lock.json");
+	const auditorPkgDir = resolveAuditorPackageRoot(projectRoot);
+	if (!auditorPkgDir) return owned;
+	const auditorLockPath = path.join(auditorPkgDir, "skills-lock.json");
 	if (fsSync.existsSync(auditorLockPath)) for (const skill of parseLockedSkillsFile(auditorLockPath)) owned.add(skill);
-	const auditorSkillsDir = path.resolve(projectRoot, "node_modules/@francogp/auditor/.agents/skills");
+	const auditorSkillsDir = path.join(auditorPkgDir, ".agents", "skills");
 	if (fsSync.existsSync(auditorSkillsDir)) {
 		const entries = tryOrNull(() => fsSync.readdirSync(auditorSkillsDir, { withFileTypes: true }));
-		for (const entry of entries ?? []) if (entry.isDirectory()) owned.add(entry.name.toLowerCase());
+		for (const entry of entries ?? []) if (tryOrNull(() => fsSync.statSync(path.join(auditorSkillsDir, entry.name)))?.isDirectory()) owned.add(entry.name.toLowerCase());
 	}
 	return owned;
 }

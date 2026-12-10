@@ -48,6 +48,7 @@ describe('sync_env_scripts CLI Utility', () => {
     const result = syncEnvScripts({ targetDir: tempDir });
 
     expect(result.success).toBe(true);
+    expect(result.pluginsDirectoryEnsured).toBe(true);
     expect(result.filesUpdated).toContain('setup-linux.sh');
     expect(result.filesUpdated).toContain('setup-windows.ps1');
     expect(result.filesUpdated).toContain('update-linux.sh');
@@ -79,8 +80,35 @@ describe('sync_env_scripts CLI Utility', () => {
     const result = syncEnvScripts({ targetDir: tempDir, dryRun: true });
 
     expect(result.success).toBe(true);
+    expect(result.pluginsDirectoryEnsured).toBe(false);
     expect(fs.existsSync(path.join(tempDir, 'setup-linux.sh'))).toBe(false);
     expect(fs.existsSync(path.join(tempDir, 'scripts/setup/plugins'))).toBe(false);
+  });
+
+  it('skips creating scripts/setup/plugins inside the @francogp/auditor self-provider repository', () => {
+    const selfDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-self-provider-test-'));
+    try {
+      fs.writeFileSync(
+        path.join(selfDir, 'package.json'),
+        JSON.stringify({ name: '@francogp/auditor' }),
+        'utf8'
+      );
+      fs.writeFileSync(path.join(selfDir, 'plugin.json'), '{}', 'utf8');
+      fs.mkdirSync(path.join(selfDir, '.agents/skills/auditor'), { recursive: true });
+      fs.writeFileSync(
+        path.join(selfDir, '.agents/skills/auditor/SKILL.md'),
+        '# Auditor\n',
+        'utf8'
+      );
+
+      const result = syncEnvScripts({ targetDir: selfDir });
+
+      expect(result.success).toBe(true);
+      expect(result.pluginsDirectoryEnsured).toBe(false);
+      expect(fs.existsSync(path.join(selfDir, 'scripts'))).toBe(false);
+    } finally {
+      fs.rmSync(selfDir, { recursive: true, force: true });
+    }
   });
 
   it('runs idempotently when setup scripts are already present and up to date', () => {
@@ -491,5 +519,44 @@ describe('sync_env_scripts CLI Utility', () => {
     const parsed5 = JSON.parse(rawAfterSed);
     expect(parsed5.packageManager).toBe(`npm@${newNpmVer}`);
     expect((parsed5.author as Record<string, unknown>).packageManager).toBeUndefined();
+  });
+
+  it('executes real .sh plugins in scripts/setup/plugins while ignoring .gitkeep and *.sample', () => {
+    const bashBinary = findWorkingBashBinary();
+    if (!bashBinary) return;
+
+    const syncResult = syncEnvScripts({ targetDir: tempDir });
+    expect(syncResult.pluginsDirectoryEnsured).toBe(true);
+
+    const pluginsDir = path.join(tempDir, 'scripts/setup/plugins');
+    const markerFile = path.join(tempDir, 'plugin-executed.txt');
+    const canaryPlugin = path.join(pluginsDir, '01_canary.sh');
+    fs.writeFileSync(
+      canaryPlugin,
+      `#!/usr/bin/env bash\necho "PLUGIN_OK" > "${markerFile}"\n`,
+      'utf8'
+    );
+    if (process.platform !== 'win32') {
+      fs.chmodSync(canaryPlugin, 0o755);
+    }
+
+    const setupLinuxRaw = fs.readFileSync(path.resolve('setup-linux.sh'), 'utf8');
+    const pluginBlockMatch = setupLinuxRaw.match(
+      /PLUGINS_DIR="\$SCRIPT_DIR\/scripts\/setup\/plugins"[\s\S]*?\nfi/
+    );
+    expect(pluginBlockMatch).not.toBeNull();
+
+    const runnerScript = ['SCRIPT_DIR="$1"', pluginBlockMatch![0]].join('\n');
+    const proc = childProcess.spawnSync(bashBinary, ['-s', '--', tempDir], {
+      input: runnerScript,
+      encoding: 'utf8'
+    });
+
+    expect(proc.status).toBe(0);
+    expect(fs.existsSync(markerFile)).toBe(true);
+    expect(fs.readFileSync(markerFile, 'utf8').trim()).toBe('PLUGIN_OK');
+    expect(proc.stdout).toContain('Executing setup plugin: 01_canary.sh');
+    expect(proc.stdout).not.toContain('.gitkeep');
+    expect(proc.stdout).not.toContain('01_sample.sh.sample');
   });
 });

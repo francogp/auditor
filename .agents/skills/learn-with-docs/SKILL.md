@@ -1,17 +1,14 @@
 ---
 name: learn-with-docs
 description: >-
-  Specialized skill for capturing and persisting newly acquired lessons, user corrections,
-  architectural decisions, and working tree changes into AGENTS.md files, hierarchical DOX indices,
-  host program documentation (README.md, docs/**), and agent skills (SKILL.md, references, examples, templates).
-  Analyzes changes since the last commit (git diff, git status), conversation walkthroughs, artifacts, and work plans,
-  and scrutinizes every user prompt to extract lessons, user advice, corrections of bad practices, and tips.
-  Eradicates legacy, deprecated, or contradictory fragments across all documentation surfaces.
-  Detects autonomous loops (such as /goal), stopping cleanly with a no-further-learning termination message
-  and bypassing interactive confirmation hard-stops when no pending learnings remain.
-  Use whenever the user invokes /learn, /learn-with-docs, asks to learn or persist lessons,
-  or during Phase 3 of /safe-commit. Does NOT perform unrelated repository-wide audits, does NOT report
-  unrelated issues, and NEVER executes git commits or pushes.
+  Captures and persists newly acquired lessons, user corrections, architectural
+  decisions, and working tree changes into AGENTS.md DOX indices, host docs
+  (README.md, docs/**), and agent skills (.agents/skills/**). Analyzes git diff,
+  git status, conversation artifacts, work plans, and user prompts to remove
+  legacy or contradictory fragments. Handles autonomous loops (/goal) cleanly
+  without hanging. Use when the user invokes /learn, /learn-with-docs, asks to
+  persist lessons, or during /safe-commit Phase 3. Never performs unrelated
+  audits or runs git commit/push.
 license: MIT
 metadata:
   author: Franco Gastón Pellegrini

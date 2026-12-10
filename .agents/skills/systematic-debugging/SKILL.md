@@ -1,15 +1,14 @@
 ---
 name: systematic-debugging
 description: >-
-  MANDATORY orchestrator for evidence-based troubleshooting, bug resolution, and failure triage across TypeScript, Vue, Node.js and fullstack applications.
-  YOU MUST trigger this skill whenever a bug, error, test failure, crash, desync, unhandled rejection, visual glitch,
-  database bug, persistence failure, SQL migration mismatch, multi-engine database divergence (SQLite, PostgreSQL),
-  or unexpected behavior is reported by the user or detected during execution in both Spanish and English
-  (e.g., "reparar bug", "arreglar error", "falló el test", "debug", "solucionar fallo", "fix bug", "investigate error",
-  "trace error", "investigar fallo", "reproduce error", "hay un bug", "no funciona", "error en base de datos", "error migraciones",
-  "sqlite y postgres", or when any Vitest or Playwright test fails).
-  Governs the full 4-Phase Reactive Protocol: (1) Trace Ingestion & DOX Triage, (2) Mandatory 3-Tier Reproduction Tests in RED,
-  (3) Root Cause Repair with Dual Consultation Gate (Explicit vs Automatic), and (4) Closed-Loop Verification with a 5-iteration cap.
+  MANDATORY orchestrator for evidence-based troubleshooting, bug resolution, and
+  failure triage across TypeScript, Vue, Node.js, and fullstack apps. Trigger
+  whenever a bug, crash, desync, database/SQL migration mismatch, multi-engine
+  divergence (SQLite, PostgreSQL), or test failure occurs in Spanish or English
+  ("reparar bug", "arreglar error", "falló el test", "debug", "fix bug",
+  "investigate error", "trace error", "no funciona", "error migraciones", or any
+  Vitest/Playwright failure). Enforces the 4-Phase Reactive Protocol: DOX
+  triage, RED reproduction tests, root-cause fix, and 5-iteration verification.
 license: MIT
 metadata:
   author: Franco Gastón Pellegrini

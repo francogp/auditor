@@ -41,6 +41,7 @@ const ALWAYS_IGNORE_DIRS = /* @__PURE__ */ new Set([
 	".gemini",
 	".auditor",
 	".agents",
+	".claude",
 	"tmp",
 	"volumes"
 ]);

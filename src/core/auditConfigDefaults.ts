@@ -685,7 +685,8 @@ export const DEFAULT_AUDIT_CONFIG: AuditEngineConfig = {
   },
   agentPlugin: {
     enabled: true,
-    gitSafetyHook: true
+    gitSafetyHook: true,
+    claudeCode: true
   },
   gitSafety: {
     enabled: true,

@@ -43,6 +43,7 @@ export const ALWAYS_IGNORE_DIRS: ReadonlySet<string> = new Set([
   '.gemini',
   '.auditor',
   '.agents',
+  '.claude',
   'tmp',
   'volumes'
 ]);

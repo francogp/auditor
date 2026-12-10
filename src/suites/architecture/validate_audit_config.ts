@@ -41,7 +41,8 @@ import {
   BaseAuditor,
   collectRepositoryFiles,
   createUniformRemediationPhases,
-  createRuleCapabilities
+  createRuleCapabilities,
+  hasNonPlaceholderFile
 } from '../../core/auditorBase.ts';
 import { auditConfigRatchet } from '../../core/configRatchet.ts';
 import {
@@ -213,13 +214,13 @@ export function buildUnifiedExpectedConfigTree(
 function filterPathsArrayOnDisk(
   container: Record<string, unknown>,
   key: string,
-  projectRoot: string
+  projectRoot: string,
+  predicate: (resolvedPath: string) => boolean = fs.existsSync
 ): void {
   const val = container[key];
   if (!Array.isArray(val)) return;
   container[key] = val.filter(
-    (item): item is string =>
-      typeof item === 'string' && fs.existsSync(path.resolve(projectRoot, item))
+    (item): item is string => typeof item === 'string' && predicate(path.resolve(projectRoot, item))
   );
 }
 
@@ -252,8 +253,10 @@ export function applyFilesystemConstraintsToExpectedTree(
 
   const pathsTree = unified.paths;
   if (pathsTree) {
+    const hasRealRootContent = (resolvedPath: string): boolean =>
+      hasNonPlaceholderFile(resolvedPath, projectRoot);
     for (const rootKey of PATH_ROOT_KEYS) {
-      filterPathsArrayOnDisk(pathsTree, String(rootKey), projectRoot);
+      filterPathsArrayOnDisk(pathsTree, String(rootKey), projectRoot, hasRealRootContent);
     }
     filterPathsArrayOnDisk(pathsTree, 'toolingFiles', projectRoot);
 
@@ -724,7 +727,7 @@ export class ValidateAuditConfigAuditor extends BaseAuditor<AuditConfigRuleId> {
           '📖 REMEDIATION GUIDE: audit-config-missing-path\n' +
           '1. Root Cause: A directory path declared in `config.paths` does not exist on the project filesystem.\n' +
           '2. Diagnosis: Compare the paths defined in `.auditor/audit.config.ts` against actual folders in your repository.\n' +
-          '3. Canonical Solution: If the directory was renamed or moved, update `.auditor/audit.config.ts`. If optional or not yet created, create the empty directory or remove it from configuration.\n' +
+          '3. Canonical Solution: If the directory was renamed or moved, update `.auditor/audit.config.ts`. If optional or not yet created, remove it from configuration (or create the directory with real files before declaring it).\n' +
           '4. Example / Auto-fix command:\n' +
           '   Update `.auditor/audit.config.ts` with correct paths.',
         'audit-config-missing-file':

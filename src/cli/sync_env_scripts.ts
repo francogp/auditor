@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isSelfProviderProject } from '../core/auditProjectIdentity.ts';
 import {
   COMMON_CLI_ARGS,
   getProcessCliArgs,
@@ -70,6 +71,7 @@ function ensurePluginsDirectory(targetDir: string, dryRun?: boolean): void {
 export function syncEnvScripts(options: SyncEnvOptions = {}): {
   success: boolean;
   filesUpdated: string[];
+  pluginsDirectoryEnsured: boolean;
   message: string;
 } {
   const targetDir = path.resolve(options.targetDir || process.cwd());
@@ -91,11 +93,15 @@ export function syncEnvScripts(options: SyncEnvOptions = {}): {
     }
   }
 
-  ensurePluginsDirectory(targetDir, options.dryRun);
+  const isSelfProvider = isSelfProviderProject(targetDir);
+  if (!isSelfProvider) {
+    ensurePluginsDirectory(targetDir, options.dryRun);
+  }
 
   return {
     success: true,
     filesUpdated,
+    pluginsDirectoryEnsured: !isSelfProvider && !options.dryRun,
     message: `Synchronized canonical environment scripts in ${targetDir}`
   };
 }
@@ -125,7 +131,9 @@ if (isMainModule(import.meta.url)) {
     for (const f of result.filesUpdated) {
       console.log(`  - ${f}`);
     }
-    console.log('\nPlugin structure initialized in scripts/setup/plugins/');
+    if (result.pluginsDirectoryEnsured) {
+      console.log('\nPlugin structure initialized in scripts/setup/plugins/');
+    }
     console.log('Zero divergence from official @francogp/auditor standard.\n');
   } else {
     console.error(`[Error] Failed to synchronize: ${result.message}`);

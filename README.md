@@ -93,10 +93,10 @@ Install `@francogp/auditor` in any consumer project (Vue/React applications, bac
 
 ### Direct Installation from GitHub via npm
 
-Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.20.5`):
+Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.21.0`):
 
 ```bash
-npm install -D github:francogp/auditor#v10.20.5 --allow-git=all
+npm install -D github:francogp/auditor#v10.21.0 --allow-git=all
 ```
 
 The `--allow-git=all` flag is needed only on the first install (npm 12+ blocks git dependencies by default and fails with `EALLOWGIT`). Afterwards the pre-flight bootstrap writes `allow-git=all` to `.npmrc`, so subsequent installations work without flags.
@@ -106,7 +106,7 @@ Or declare it directly in `package.json` using a **pinned release tag** (floatin
 ```json
 {
   "devDependencies": {
-    "@francogp/auditor": "github:francogp/auditor#v10.20.5"
+    "@francogp/auditor": "github:francogp/auditor#v10.21.0"
   }
 }
 ```
@@ -160,9 +160,9 @@ auditor-update
 You can also target a specific release version (including major version upgrades):
 
 ```bash
-npm run auditor:update v10.20.5
+npm run auditor:update v10.21.0
 # or directly:
-auditor-update v10.20.5
+auditor-update v10.21.0
 ```
 
 `auditor-update` snapshots `package.json`, `package-lock.json`, and `.npmrc` (rolling them back cleanly on failure), pre-elevates declared dependency ranges to SSoT minimums while pruning stale `vite-plus`/`vitest`/`@vitest/*` lockfile clusters to prevent `ERESOLVE` peer conflicts, installs the pinned `@francogp/auditor` tag, synchronizes agent skills registration and environment scripts (`setup-windows.ps1`, `setup-linux.sh`), runs `auditor fix`, and automatically upgrades any declared production or development dependencies below the newly installed auditor's `peerDependencies` floors.
@@ -249,7 +249,7 @@ import { defineAuditConfig } from '@francogp/auditor';
 export default defineAuditConfig({
   name: 'MyProject',
   // Automatically synchronized by the auditor pre-flight bootstrap (SemVer + Build ID):
-  auditorVersion: '10.20.5-build.20261209-113533',
+  auditorVersion: '10.21.0-build.20261210-102440',
   paths: {
     enabled: true,
     srcRoots: ['src'],
@@ -312,7 +312,7 @@ When an AI coding agent (Antigravity, Claude, Cursor, Copilot, etc.) integrates,
 
 #### Step 1: Declare the Dependency
 
-Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.20.5"`), or install via `npm install -D github:francogp/auditor#v10.20.5 --allow-git=all`.
+Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.21.0"`), or install via `npm install -D github:francogp/auditor#v10.21.0 --allow-git=all`.
 
 #### Step 2: Bootstrap the Environment
 
@@ -749,14 +749,14 @@ export const plugins: PluginOption[] = [
 
 `@francogp/auditor` distributes **68 canonical engineering skills** for Google DeepMind Antigravity AI agents (11 framework-owned governance skills + 57 locked upstream vendor skills tracked in `skills-lock.json`).
 
-### 8.1. Initialize Plugin in Host Projects
+### 8.1. Initialize Plugin & Cross-IDE Skill Links in Host Projects
 
 ```bash
 auditor-init-agent
 ```
 
-Automatically runs during the Pre-Flight Zero-Setup Auto-Bootstrap (`ensureProjectBootstrapped`), during `npm run auditor:update`, or directly via the `auditor-init-agent` CLI (since npm 12+ blocks `postinstall` lifecycle scripts by default).
-Registers `"node_modules/@francogp/auditor"` in `.agents/plugins.json`. Autonomous agents automatically discover and trigger the bundled skills and `AGENTS.md` guidelines.
+Automatically runs during the Pre-Flight Zero-Setup Auto-Bootstrap (`ensureProjectBootstrapped`), during `npm run auditor:update`, `npm run auditor:fix`, or directly via the `auditor-init-agent` CLI (since npm 12+ blocks `postinstall` lifecycle scripts by default).
+Registers `"node_modules/@francogp/auditor"` in `.agents/plugins.json` and synchronizes cross-platform skill links (Windows `'junction'` / POSIX relative symlinks) into `.agents/skills/` (for Codex, Cursor, VS Code, Windsurf, and OpenCode via `agentskills.io`) and `.claude/skills/` (single-hop mirror for Claude Code when `agentPlugin.claudeCode` is `true`, plus `.claude-plugin/plugin.json`), while managing `.agents/skills/.gitignore` and pruning stale auditor links.
 
 ### 8.2. Skill Catalog Summary
 
@@ -1020,7 +1020,8 @@ export default defineAuditConfig({
     atLeast: 95
   },
   agentPlugin: {
-    enabled: true
+    enabled: true,
+    claudeCode: true
   },
   fallow: {
     enabled: true,

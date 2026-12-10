@@ -50,6 +50,11 @@ export declare function matchesSinglePattern(normalized: string, pattern: string
  */
 export declare function isPathIgnored(relPath: string, extraIgnorePatterns?: readonly string[], unignoreDirs?: ReadonlySet<string> | readonly string[], projectRoot?: string): boolean;
 /**
+ * Returns true if targetPath is a non-placeholder file or a directory containing
+ * at least one non-placeholder file (skipping symlinks and ignored directories).
+ */
+export declare function hasNonPlaceholderFile(targetPath: string, projectRoot?: string): boolean;
+/**
  * Recursively collects scannable files from a directory, applying ignore filters.
  */
 export declare function collectRepositoryFiles(dir: string, projectRoot?: string, extraIgnorePatterns?: readonly string[], allowedExtensions?: ReadonlySet<string>, unignoreDirs?: ReadonlySet<string> | readonly string[]): string[];

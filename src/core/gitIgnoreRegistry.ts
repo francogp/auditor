@@ -8,6 +8,7 @@
 
 import type { AuditEngineConfig } from './auditConfigTypes.ts';
 import type { GitIgnoreRequirement } from './auditContract.ts';
+import { isAuditorPackageName } from './auditProjectIdentity.ts';
 import { BaseEntityRegistry, type IBaseEntityRegistry } from './baseRegistry.ts';
 
 function normalizeSupabaseDir(config: AuditEngineConfig): string {
@@ -72,6 +73,22 @@ export const CORE_GITIGNORE_REQUIREMENTS: readonly GitIgnoreRequirement[] = [
       Boolean(config.supabaseDocker?.enabled && normalizeSupabaseDir(config).length > 0),
     resolvePattern: (config) => `${normalizeSupabaseDir(config)}/generated/`,
     resolveSamplePath: (config) => `${normalizeSupabaseDir(config)}/generated/docker-compose.yml`
+  },
+  {
+    id: 'claude-skills',
+    pattern: '.claude/skills/',
+    samplePath: '.claude/skills/auditor/SKILL.md',
+    reason: 'Local Claude Code mirror symlinks managed by auditor fix',
+    isApplicable: (config) =>
+      config.agentPlugin?.enabled !== false && config.agentPlugin?.claudeCode !== false
+  },
+  {
+    id: 'auditor-skills-gitignore',
+    pattern: '.agents/skills/.gitignore',
+    samplePath: '.agents/skills/.gitignore',
+    reason: 'Generated ignore list for projected auditor skill symlinks',
+    isApplicable: (config) =>
+      config.agentPlugin?.enabled !== false && !isAuditorPackageName(config.name)
   }
 ];
 

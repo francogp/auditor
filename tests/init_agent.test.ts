@@ -27,11 +27,15 @@ describe('init_agent CLI Tool', () => {
     }
   });
 
-  it('skips registration when run on the self-provider @francogp/auditor repository', () => {
-    const result = initAgentSkill({ targetDir: process.cwd() });
-    expect(result.success).toBe(true);
-    expect(result.created).toBe(false);
-    expect(result.message).toContain('Provider repository');
+  it('skips .agents plugin registration on the self-provider @francogp/auditor repository while keeping .claude/skills/ in sync', () => {
+    const first = initAgentSkill({ targetDir: process.cwd() });
+    expect(first.success).toBe(true);
+    expect(first.message).toContain('Provider repository');
+    expect(fs.existsSync(path.join(process.cwd(), '.agents/plugins.json'))).toBe(false);
+
+    const second = initAgentSkill({ targetDir: process.cwd() });
+    expect(second.success).toBe(true);
+    expect(second.created).toBe(false);
   });
 
   it('registers auditor in .agents/plugins.json and skills.json for host projects', () => {

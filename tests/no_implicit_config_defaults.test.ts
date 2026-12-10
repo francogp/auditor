@@ -141,6 +141,8 @@ describe('No Implicit Config Defaults Guardrails', () => {
     fs.mkdirSync(path.join(tempDir, '.auditor'), { recursive: true });
     fs.mkdirSync(path.join(tempDir, 'src/cli'), { recursive: true });
     fs.mkdirSync(path.join(tempDir, 'src/data'), { recursive: true });
+    fs.writeFileSync(path.join(tempDir, 'src/cli/README.md'), '# CLI\n', 'utf8');
+    fs.writeFileSync(path.join(tempDir, 'src/data/README.md'), '# Data\n', 'utf8');
     fs.writeFileSync(
       path.join(tempDir, 'package.json'),
       JSON.stringify({ name: 'roundtrip-app', type: 'module' }, null, 2),

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "auditor",
+  "version": "10.21.0-build.20261210-102440",
+  "description": "High-performance static analysis, architecture verification, and code quality governance engine for Node.js projects",
+  "author": {
+    "name": "Franco Gastón Pellegrini"
+  },
+  "skills": "./.agents/skills"
+}
