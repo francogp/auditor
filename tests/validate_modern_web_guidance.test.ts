@@ -253,6 +253,20 @@ describe('ValidateModernWebGuidanceAuditor', () => {
       'modern-web-guidance-setup-check',
       'modern-web-legacy-pattern'
     ]);
+
+    fs.mkdirSync(path.join(tempRoot, 'src/components'), { recursive: true });
+    resetAuditConfig();
+    writeProjectConfig(tempRoot, { webRoots: ['src/components'] });
+    const webAuditor = new ValidateModernWebGuidanceAuditor({
+      projectRoot: tempRoot,
+      homeDir: fakeHome
+    });
+    const coverage = webAuditor.getCoverageRecorder().declaration;
+    expect(coverage.source).toBe('declared-only');
+    expect(coverage.include).toContain(
+      'src/components/**/*.{html,htm,css,scss,sass,js,mjs,cjs,ts,mts,cts,jsx,tsx,vue,svelte,astro}'
+    );
+    expect(coverage.include).not.toContain('src/components/**/*');
   });
 
   it('marks all rules not-applicable with zero warnings when no web roots exist on disk', async () => {

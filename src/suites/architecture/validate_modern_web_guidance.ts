@@ -570,9 +570,13 @@ export class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuida
         ].join('\n')
       },
       coverage: {
-        include: webRoots.map((r) => (r === 'index.html' ? 'index.html' : `${r}/**/*`)),
+        include: webRoots.map((r) =>
+          r === 'index.html'
+            ? 'index.html'
+            : `${r}/**/*.{html,htm,css,scss,sass,js,mjs,cjs,ts,mts,cts,jsx,tsx,vue,svelte,astro}`
+        ),
         allowEmpty: true,
-        source: 'runtime'
+        source: 'declared-only'
       },
       projectRoot: options.projectRoot
     });
