@@ -15,6 +15,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 import { partitionSetupPhaseResults } from '../src/cli/audit_full.ts';
 import { getPermissionsForTask } from '../src/cli/auditTaskFactory.ts';
 import { resetAuditConfig } from '../src/core/auditConfig.ts';
+import type { StandardAuditResult } from '../src/core/auditContract.ts';
 import { validateAuditorConstruction } from '../src/core/auditorContractConformance.ts';
 import {
   ValidateModernWebGuidanceAuditor,
@@ -255,6 +256,7 @@ describe('ValidateModernWebGuidanceAuditor', () => {
     ]);
 
     fs.mkdirSync(path.join(tempRoot, 'src/components'), { recursive: true });
+    fs.writeFileSync(path.join(tempRoot, 'index.html'), '<!doctype html>\n', 'utf8');
     resetAuditConfig();
     writeProjectConfig(tempRoot, { webRoots: ['src/components'] });
     const webAuditor = new ValidateModernWebGuidanceAuditor({
@@ -266,6 +268,7 @@ describe('ValidateModernWebGuidanceAuditor', () => {
     expect(coverage.include).toContain(
       'src/components/**/*.{html,htm,css,scss,sass,js,mjs,cjs,ts,mts,cts,jsx,tsx,vue,svelte,astro}'
     );
+    expect(coverage.include).toContain('index.html');
     expect(coverage.include).not.toContain('src/components/**/*');
   });
 
@@ -536,6 +539,64 @@ describe('ValidateModernWebGuidanceAuditor', () => {
     ).toBe(true);
   });
 
+  it('detects legacy Widely available violations and exits 1 under real node --permission subprocess canary', () => {
+    const pluginRoot = path.join(fakeHome, '.gemini/config/plugins/modern-web-guidance-plugin');
+    stageSelfContainedPlugin(pluginRoot, { version: '1.0.4' });
+    fs.writeFileSync(
+      path.join(tempRoot, 'package.json'),
+      JSON.stringify({ name: 'mwg-dirty-app', type: 'module' }),
+      'utf8'
+    );
+    fs.mkdirSync(path.join(tempRoot, 'src/components'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, 'src/components/Legacy.ts'),
+      [
+        "const ev = document.createEvent('Event');",
+        "const css = '.box { max-height: 100px; } @media (prefers-color-scheme: dark) {}';",
+        'export { ev, css };',
+        ''
+      ].join('\n'),
+      'utf8'
+    );
+    writeProjectConfig(tempRoot, { webRoots: ['src/components'] });
+
+    const proc = childProcess.spawnSync(
+      process.execPath,
+      [
+        '--disable-warning=PERM0002',
+        '--permission',
+        '--allow-fs-read=*',
+        '--allow-fs-write=*',
+        '--allow-child-process',
+        AUDITOR_SUITE_PATH
+      ],
+      {
+        cwd: tempRoot,
+        env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome },
+        encoding: 'utf8'
+      }
+    );
+
+    expect(proc.stderr).toBe('');
+    expect(proc.status).toBe(1);
+    const reportPath = path.join(
+      tempRoot,
+      'scratch/audits/architecture/validate_modern_web_guidance.json'
+    );
+    expect(fs.existsSync(reportPath)).toBe(true);
+    const report = JSON.parse(fs.readFileSync(reportPath, 'utf8')) as StandardAuditResult;
+    expect(report.status).toBe('failed');
+    expect(report.summary?.errors).toBe(1);
+    expect(report.summary?.warnings).toBe(0);
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]?.ruleId).toBe('modern-web-legacy-pattern');
+    expect(report.findings[0]?.severity).toBe('error');
+    expect(report.findings[0]?.file).toBe('src/components/Legacy.ts');
+    expect(report.findings[0]?.message).toContain('js/create-event');
+    expect(report.findings[0]?.message).not.toContain('animate-to-intrinsic-sizes');
+    expect(report.findings[0]?.message).not.toContain('dark-mode');
+  });
+
   it('resolves cached ~/.npm/_npx binary, reads /tmp saved guides, scans root index.html, and gates --allow-net', async () => {
     // 1. Selective --allow-net propagation
     expect(
@@ -733,5 +794,33 @@ describe('ValidateModernWebGuidanceAuditor', () => {
     expect(pureSetupRes.isSetupBlocking).toBe(true);
     expect(pureSetupRes.setupErrors).toBe(1);
     expect(pureSetupRes.setupResults).toHaveLength(1);
+
+    const mixedSetupErrorRes = partitionSetupPhaseResults(
+      [
+        {
+          id: 'validate_modern_web_guidance',
+          name: 'Modern Web Legacy Auditor',
+          family: 'architecture',
+          description: 'Test suite',
+          status: 'failed',
+          durationMs: 50,
+          metrics: {},
+          findings: [
+            {
+              ruleId: 'modern-web-guidance-setup-check',
+              severity: 'error',
+              file: '.auditor/audit.config.ts',
+              line: 1,
+              message: 'Setup error'
+            }
+          ],
+          summary: { errors: 1, warnings: 0, info: 0 }
+        }
+      ],
+      [mixedTask]
+    );
+    expect(mixedSetupErrorRes.isSetupBlocking).toBe(true);
+    expect(mixedSetupErrorRes.setupErrors).toBe(1);
+    expect(mixedSetupErrorRes.setupResults).toHaveLength(1);
   });
 });

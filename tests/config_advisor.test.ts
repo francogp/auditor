@@ -294,7 +294,8 @@ describe('configAdvisor - Unidirectional Configuration Hardening Engine', () => 
       },
       documentation: {
         enabled: true,
-        language: 'es'
+        language: 'es',
+        chatLanguage: 'es'
       },
       dependencyVulnerabilities: {
         enabled: true,
@@ -334,14 +335,15 @@ describe('configAdvisor - Unidirectional Configuration Hardening Engine', () => 
     });
 
     const modeRec = report.recommendations.find((r) => r.path === 'fallow.duplicates.mode');
-    expect(modeRec?.kind).toBe('default_drift');
+    expect(modeRec?.kind).toBe('relaxed_severity');
     expect(modeRec?.currentValue).toBe('strict');
     expect(modeRec?.recommendedValue).toBe('mild');
 
     const nearRec = report.recommendations.find((r) => r.path === 'fallow.duplicates.nearMiss');
-    expect(nearRec?.kind).toBe('default_drift');
-    expect(nearRec?.currentValue).toBe(true);
-    expect(nearRec?.recommendedValue).toBe(false);
+    expect(nearRec).toBeUndefined();
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'fallow.duplicates.nearMiss')?.currentValue
+    ).toBe(true);
 
     const pixelArtRec = report.recommendations.find(
       (r) => r.path === 'scssArchitecture.allowPixelArtSpacing'
@@ -372,12 +374,132 @@ describe('configAdvisor - Unidirectional Configuration Hardening Engine', () => 
 
     const outputPathRec = report.recommendations.find((r) => r.path === 'fallow.viz.outputPath');
     const langRec = report.recommendations.find((r) => r.path === 'documentation.language');
+    const chatLangRec = report.recommendations.find((r) => r.path === 'documentation.chatLanguage');
     const runCmdRec = report.recommendations.find((r) => r.path === 'testCoverage.runCommand');
     expect(outputPathRec).toBeUndefined();
     expect(langRec).toBeUndefined();
+    expect(chatLangRec).toBeUndefined();
     expect(runCmdRec).toBeUndefined();
 
     expect(report.hardenedSettings.find((h) => h.path === 'paths.ignoredDirs')).toBeUndefined();
     expect(report.hardenedSettings.find((h) => h.path === 'coverage.exemptGlobs')).toBeUndefined();
+  });
+
+  it('preserves enabled optional subsystems, includeTestsInCodeAudit, and project-identity strings without emitting default_drift', () => {
+    const rawConfigOverride: Record<string, unknown> = {
+      paths: {
+        includeTestsInCodeAudit: true
+      },
+      persistence: {
+        dockerContainer: 'example-dev-db'
+      },
+      supabaseDocker: {
+        enabled: true,
+        projectSlug: 'example-project',
+        upstreamRef: 'master'
+      },
+      dependencyVulnerabilities: {
+        failOn: 'info',
+        includeDev: true
+      },
+      fallow: {
+        maxTargetPriority: 'all',
+        architecture: {
+          sharedState: true
+        },
+        duplicates: {
+          mode: 'semantic',
+          nearMiss: true
+        }
+      },
+      codeSimplification: {
+        allowMatrixLoops: true
+      }
+    };
+
+    const report = evaluateProjectConfig(process.cwd(), {
+      rawConfigOverride,
+      tasks: []
+    });
+
+    const pathsByKey = new Set(report.recommendations.map((r) => r.path));
+    expect(pathsByKey.has('supabaseDocker.enabled')).toBe(false);
+    expect(pathsByKey.has('paths.includeTestsInCodeAudit')).toBe(false);
+    expect(pathsByKey.has('persistence.dockerContainer')).toBe(false);
+    expect(pathsByKey.has('supabaseDocker.projectSlug')).toBe(false);
+    expect(pathsByKey.has('supabaseDocker.upstreamRef')).toBe(false);
+    expect(pathsByKey.has('dependencyVulnerabilities.failOn')).toBe(false);
+    expect(pathsByKey.has('dependencyVulnerabilities.includeDev')).toBe(false);
+    expect(pathsByKey.has('fallow.maxTargetPriority')).toBe(false);
+    expect(pathsByKey.has('fallow.architecture.sharedState')).toBe(false);
+    expect(pathsByKey.has('fallow.duplicates.mode')).toBe(false);
+    expect(pathsByKey.has('fallow.duplicates.nearMiss')).toBe(false);
+
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'supabaseDocker.enabled')?.currentValue
+    ).toBe(true);
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'paths.includeTestsInCodeAudit')?.currentValue
+    ).toBe(true);
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'dependencyVulnerabilities.failOn')
+        ?.currentValue
+    ).toBe('info');
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'dependencyVulnerabilities.includeDev')
+        ?.currentValue
+    ).toBe(true);
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'persistence.dockerContainer')
+    ).toBeUndefined();
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'supabaseDocker.projectSlug')
+    ).toBeUndefined();
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'supabaseDocker.upstreamRef')
+    ).toBeUndefined();
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'fallow.maxTargetPriority')?.currentValue
+    ).toBe('all');
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'fallow.architecture.sharedState')
+        ?.currentValue
+    ).toBe(true);
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'fallow.duplicates.mode')?.currentValue
+    ).toBe('semantic');
+    expect(
+      report.hardenedSettings.find((h) => h.path === 'fallow.duplicates.nearMiss')?.currentValue
+    ).toBe(true);
+
+    const matrixRec = report.recommendations.find(
+      (r) => r.path === 'codeSimplification.allowMatrixLoops'
+    );
+    expect(matrixRec?.kind).toBe('default_drift');
+    expect(matrixRec?.recommendedValue).toBe(false);
+
+    const emptyDefaultTask = createMockTask('validate_custom_label', 'customLabelSuite', {
+      enabled: true,
+      label: ''
+    });
+    const emptyDefaultReport = evaluateProjectConfig(process.cwd(), {
+      rawConfigOverride: {
+        customLabelSuite: { enabled: true, label: 'non-empty-value' }
+      },
+      tasks: [emptyDefaultTask]
+    });
+    expect(
+      emptyDefaultReport.recommendations.find((r) => r.path === 'customLabelSuite.label')
+    ).toBeUndefined();
+
+    const whitespaceReport = evaluateProjectConfig(process.cwd(), {
+      rawConfigOverride: {
+        customLabelSuite: { enabled: true, label: '   ' }
+      },
+      tasks: [emptyDefaultTask]
+    });
+    expect(
+      whitespaceReport.recommendations.find((r) => r.path === 'customLabelSuite.label')?.kind
+    ).toBe('default_drift');
   });
 });

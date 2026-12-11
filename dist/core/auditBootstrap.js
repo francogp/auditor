@@ -199,7 +199,7 @@ async function ensureProjectBootstrapped(options = {}) {
 		sectionsInjected = await ensureMissingSectionsInjected(projectRoot, configPath, jsonConfigPath, tasks);
 		await enforceCriticalConfigurations(projectRoot, tasks);
 		if (versionDiverged) {
-			if (syncAuditorVersionInConfigFile(targetConfigPath, "10.22.1-build.20261211-120434")) {
+			if (syncAuditorVersionInConfigFile(targetConfigPath, "10.22.2-build.20261211-122354")) {
 				versionUpdated = true;
 				resetAuditConfig();
 			}

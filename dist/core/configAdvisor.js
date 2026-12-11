@@ -75,7 +75,7 @@ function handleMissingProperty(subsystem, currentPath, expectedVal, recommendati
 }
 function isOptInStrictBoolean(dotPath) {
 	const leaf = dotPath.split(".").pop() ?? dotPath;
-	return leaf === "typeAware" || /^(enforce|strict|require|check|verify)[A-Z]/.test(leaf) || leaf === "strict";
+	return leaf === "enabled" || leaf === "typeAware" || leaf === "sharedState" || leaf === "nearMiss" || /^(enforce|strict|require|check|verify|include)[A-Z]/.test(leaf) || leaf === "strict";
 }
 function handleBooleanProperty(subsystem, currentPath, values, recommendations, hardenedSettings) {
 	const { expectedVal, localVal } = values;
@@ -191,15 +191,25 @@ const ORDERED_ENUM_SCALES = [
 		off: 1
 	},
 	{
+		all: 6,
+		info: 5,
 		low: 4,
 		medium: 3,
+		moderate: 3,
 		high: 2,
 		critical: 1
+	},
+	{
+		semantic: 4,
+		weak: 3,
+		mild: 2,
+		strict: 1
 	}
 ];
 const FREEFORM_STRING_EXACT_KEYS = /* @__PURE__ */ new Set([
 	"name",
 	"language",
+	"chatLanguage",
 	"engine",
 	"packageManager",
 	"runtime",
@@ -211,7 +221,7 @@ function isFreeformProjectString(dotPath) {
 	const leaf = dotPath.split(".").pop() ?? dotPath;
 	if (FREEFORM_STRING_EXACT_KEYS.has(leaf)) return true;
 	if (dotPath.startsWith("paths.")) return true;
-	return /(Path|File|Dir|Root|Roots|Url|Glob|Globs|Pattern|Patterns|Command|Commands|Cmd)$/.test(leaf);
+	return /(Path|File|Dir|Root|Roots|Url|Glob|Globs|Pattern|Patterns|Command|Commands|Cmd|Container|Slug|Ref|Branch|Tag|Host|Image|Repo|Repository)$/.test(leaf);
 }
 function handleStringProperty(subsystem, currentPath, expectedVal, localVal, recommendations, hardenedSettings) {
 	if (localVal === expectedVal) return;
@@ -237,6 +247,7 @@ function handleStringProperty(subsystem, currentPath, expectedVal, localVal, rec
 		});
 		return;
 	}
+	if (expectedVal === "" && localVal.trim().length > 0) return;
 	if (isFreeformProjectString(currentPath)) return;
 	recommendations.push({
 		path: currentPath,

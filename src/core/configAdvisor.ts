@@ -181,8 +181,11 @@ function handleMissingProperty(
 function isOptInStrictBoolean(dotPath: string): boolean {
   const leaf = dotPath.split('.').pop() ?? dotPath;
   return (
+    leaf === 'enabled' ||
     leaf === 'typeAware' ||
-    /^(enforce|strict|require|check|verify)[A-Z]/.test(leaf) ||
+    leaf === 'sharedState' ||
+    leaf === 'nearMiss' ||
+    /^(enforce|strict|require|check|verify|include)[A-Z]/.test(leaf) ||
     leaf === 'strict'
   );
 }
@@ -345,12 +348,14 @@ function handleNumericProperty(
 const ORDERED_ENUM_SCALES: readonly Readonly<Record<string, number>>[] = [
   { error: 3, warning: 2, suggestion: 1 },
   { error: 3, warn: 2, off: 1 },
-  { low: 4, medium: 3, high: 2, critical: 1 }
+  { all: 6, info: 5, low: 4, medium: 3, moderate: 3, high: 2, critical: 1 },
+  { semantic: 4, weak: 3, mild: 2, strict: 1 }
 ];
 
 const FREEFORM_STRING_EXACT_KEYS: ReadonlySet<string> = new Set([
   'name',
   'language',
+  'chatLanguage',
   'engine',
   'packageManager',
   'runtime',
@@ -363,7 +368,7 @@ function isFreeformProjectString(dotPath: string): boolean {
   const leaf = dotPath.split('.').pop() ?? dotPath;
   if (FREEFORM_STRING_EXACT_KEYS.has(leaf)) return true;
   if (dotPath.startsWith('paths.')) return true;
-  return /(Path|File|Dir|Root|Roots|Url|Glob|Globs|Pattern|Patterns|Command|Commands|Cmd)$/.test(
+  return /(Path|File|Dir|Root|Roots|Url|Glob|Globs|Pattern|Patterns|Command|Commands|Cmd|Container|Slug|Ref|Branch|Tag|Host|Image|Repo|Repository)$/.test(
     leaf
   );
 }
@@ -405,6 +410,7 @@ function handleStringProperty(
     return;
   }
 
+  if (expectedVal === '' && localVal.trim().length > 0) return;
   if (isFreeformProjectString(currentPath)) return;
 
   recommendations.push({

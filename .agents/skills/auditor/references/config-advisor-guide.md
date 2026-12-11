@@ -49,6 +49,8 @@ flowchart TD
    Some canonical taxonomy properties recommended by `auditor:config`—specifically `paths.cliRoots`, `paths.dataRoots`, and `paths.demoRoots`—are monitored by the Config Ratchet under `PATH_EXEMPTION_FIELDS` because declaring them activates scope-specific exemptions (e.g., permitting `console.*` in CLI scripts or isolating static data catalogs). Applying them via `auditor:config apply` will legitimately cause `validate_audit_config` (`phase: 'setup'`) to emit `audit-config-ratchet-relaxation` with an authorization code (`RELAX-<8hex>`).
    - **NEVER contradict your own recommendation**: Do NOT panic or suggest `(Recommended) Revert` simply because the setup phase fails with `audit-config-ratchet-relaxation` after an authorized `auditor:config apply`.
    - **Explain and Authorize**: Inform the user that the Ratchet alert is an expected security checkpoint confirming that adding those directory roles is intentional, and ask the user to type/confirm the `RELAX-<8hex>` code in chat so the Ratchet records their explicit authorization.
+6. **Ordered Scales & Opt-In Strict Booleans (`isOptInStrictBoolean`, `ORDERED_ENUM_SCALES`)**:
+   Opt-in strict booleans (`enabled`, `sharedState`, `nearMiss`, `typeAware`, `strict`, `enforce*`, `require*`, `check*`, `verify*`, `include*`) and stricter enum levels (`all`/`info` priority/severity, Fallow `duplicates.mode: 'semantic' | 'weak'`) are preserved under `hardenedSettings` without `default_drift`, while permissive `allow*` booleans and exact-token-only `duplicates.mode: 'strict'` are surfaced as recommendations.
 
 ---
 
