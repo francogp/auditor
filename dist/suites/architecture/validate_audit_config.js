@@ -162,6 +162,7 @@ function createDefaultAuditConfigContent(packageName = "Project", tasks = [], pr
 	const exportDecl = ts.factory.createExportAssignment(void 0, false, ts.factory.createCallExpression(ts.factory.createIdentifier("defineAuditConfig"), void 0, [dtoValueToTsExpression(defaultDto)]));
 	return `${formatTsNodeTwoSpaceIndent(importDecl)}\n\n${formatTsNodeTwoSpaceIndent(exportDecl)}\n`;
 }
+const EXEMPTION_ARRAY_KEY_PATTERN = /^(?:exempt|ignore|allowed|allowList|allows|disabled|safe|acknowledged)|(?:Exemptions|ExemptTokens|Whitelist|AllowList)$/;
 function computePropertyMissingDiff(expectedVal, currentVal, rootKey) {
 	if (currentVal === void 0) {
 		if (typeof expectedVal === "object" && expectedVal !== null && !Array.isArray(expectedVal)) return computeMissingConfigDiff(expectedVal, void 0, false, rootKey);
@@ -205,7 +206,9 @@ function diffObjectProperties(expected, current, rootKey) {
 		if (!preserveEmptyArrays && Array.isArray(expectedVal) && expectedVal.length === 0) continue;
 		if (typeof expectedVal === "object" && expectedVal !== null && !Array.isArray(expectedVal) && Object.keys(expectedVal).length === 0) continue;
 		if (isSupabaseExclusiveKey(key, current, rootKey)) continue;
-		const diff = computePropertyMissingDiff(expectedVal, Reflect.get(current, key), rootKey);
+		const currentVal = Reflect.get(current, key);
+		if (Array.isArray(expectedVal) && Array.isArray(currentVal) && EXEMPTION_ARRAY_KEY_PATTERN.test(key)) continue;
+		const diff = computePropertyMissingDiff(expectedVal, currentVal, rootKey);
 		if (diff !== void 0) missingObj[key] = diff;
 	}
 	return Object.keys(missingObj).length > 0 ? missingObj : void 0;

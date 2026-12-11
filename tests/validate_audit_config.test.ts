@@ -22,7 +22,8 @@ import { PackageScriptRegistry } from '../src/core/packageScriptRegistry.ts';
 import { toPosixPath } from '../src/core/safePath.ts';
 import {
   ValidateAuditConfigAuditor,
-  applyFilesystemConstraintsToExpectedTree
+  applyFilesystemConstraintsToExpectedTree,
+  computeMissingConfigDiff
 } from '../src/suites/architecture/validate_audit_config.ts';
 import { ValidateFileEncodingAuditor } from '../src/suites/architecture/validate_file_encoding.ts';
 
@@ -1194,6 +1195,106 @@ export default defineAuditConfig({
 
     const repaired = await fs.readFile(path.join(tempDir, '.auditor', 'audit.config.ts'), 'utf-8');
     expect(repaired).toContain('enabled: true');
+  });
+
+  it('preserves user-cleared or narrowed exemption arrays without re-injecting default exemptions while still merging enforcement arrays', async () => {
+    const expected = {
+      enabled: true,
+      exemptRules: ['js/structured-clone'],
+      ignoreGlobs: ['legacy/**'],
+      allowedHosts: ['localhost', '127.0.0.1'],
+      testFragmentationWhitelist: ['legacy.test.ts'],
+      plugins: ['oxc', 'typescript']
+    };
+
+    // Explicit empty or narrowed exemption arrays are preserved as intentional hardening
+    expect(
+      computeMissingConfigDiff(
+        expected,
+        {
+          enabled: true,
+          exemptRules: [],
+          ignoreGlobs: [],
+          allowedHosts: [],
+          testFragmentationWhitelist: [],
+          plugins: ['oxc', 'typescript']
+        },
+        true,
+        'modernWebGuidance'
+      )
+    ).toBeUndefined();
+
+    expect(
+      computeMissingConfigDiff(
+        expected,
+        {
+          enabled: true,
+          exemptRules: ['other/rule'],
+          ignoreGlobs: ['custom/**'],
+          allowedHosts: ['127.0.0.1'],
+          testFragmentationWhitelist: ['other.test.ts'],
+          plugins: ['oxc', 'typescript']
+        },
+        true,
+        'modernWebGuidance'
+      )
+    ).toBeUndefined();
+
+    // Omitted exemption property still materializes the default
+    expect(
+      computeMissingConfigDiff(
+        expected,
+        {
+          enabled: true,
+          ignoreGlobs: [],
+          allowedHosts: [],
+          testFragmentationWhitelist: [],
+          plugins: ['oxc', 'typescript']
+        },
+        true,
+        'modernWebGuidance'
+      )
+    ).toEqual({ exemptRules: ['js/structured-clone'] });
+
+    // Non-exemption enforcement arrays still report missing canonical entries
+    expect(
+      computeMissingConfigDiff(
+        expected,
+        {
+          enabled: true,
+          exemptRules: [],
+          ignoreGlobs: [],
+          allowedHosts: [],
+          testFragmentationWhitelist: [],
+          plugins: ['oxc']
+        },
+        true,
+        'modernWebGuidance'
+      )
+    ).toEqual({ plugins: ['typescript'] });
+
+    // Real disk fixture canary: ValidateAuditConfigAuditor.fix() must NOT re-inject 'js/structured-clone'
+    const configContent = `
+import { defineAuditConfig } from '${AUDIT_CONFIG_MODULE_PATH}';
+export default defineAuditConfig({
+  name: 'test-app',
+  paths: { srcRoots: ['src'], testRoots: ['tests'] },
+  ${buildDynamicTestConfigSections({
+    modernWebGuidance: { enabled: true, exemptRules: [], maxFiles: 5000 }
+  })}
+});
+    `;
+    await fs.mkdir(path.join(tempDir, '.auditor'), { recursive: true });
+    await fs.writeFile(path.join(tempDir, '.auditor', 'audit.config.ts'), configContent, 'utf-8');
+    await fs.mkdir(path.join(tempDir, 'src'), { recursive: true });
+    await fs.mkdir(path.join(tempDir, 'tests'), { recursive: true });
+
+    const fixAuditor = new ValidateAuditConfigAuditor({ projectRoot: tempDir });
+    await fixAuditor.fix();
+
+    const repaired = await fs.readFile(path.join(tempDir, '.auditor', 'audit.config.ts'), 'utf-8');
+    expect(repaired).toContain('"exemptRules": []');
+    expect(repaired).not.toContain('js/structured-clone');
   });
 });
 

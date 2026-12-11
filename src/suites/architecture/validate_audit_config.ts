@@ -356,6 +356,9 @@ export interface MissingSectionEntry {
   missingPaths: string[]; // List of dot-separated paths for missing sections or sub-configurations
 }
 
+const EXEMPTION_ARRAY_KEY_PATTERN =
+  /^(?:exempt|ignore|allowed|allowList|allows|disabled|safe|acknowledged)|(?:Exemptions|ExemptTokens|Whitelist|AllowList)$/;
+
 function computePropertyMissingDiff(
   expectedVal: unknown,
   currentVal: unknown,
@@ -437,6 +440,13 @@ function diffObjectProperties(
     if (isSupabaseExclusiveKey(key, current, rootKey)) continue;
 
     const currentVal = Reflect.get(current, key);
+    if (
+      Array.isArray(expectedVal) &&
+      Array.isArray(currentVal) &&
+      EXEMPTION_ARRAY_KEY_PATTERN.test(key)
+    ) {
+      continue;
+    }
     const diff = computePropertyMissingDiff(expectedVal, currentVal, rootKey);
     if (diff !== undefined) {
       missingObj[key] = diff;
