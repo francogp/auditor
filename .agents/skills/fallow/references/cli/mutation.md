@@ -58,15 +58,16 @@ fallow mutation src/retry.ts --mutants authored.json --format json --quiet
 
 An authored mutant is an edit that you write, for example a retry that skips its write. The document is a JSON array of entries with `id`, `source` (a root-relative path), `find`, `replace`, `intent` and `author`, and an optional `source_sha256` of the file. Unknown fields, a repeated `id`, an empty `find` and a `source` outside the root exit `2` with `FALLOW_MUTATION_AUTHORED_INVALID` before a test runs.
 
-- Fallow applies each edit only in memory, as a mutant with the operator `authored`. It writes no patch to a file.
+- Fallow applies each switchable edit in memory as a mutant with the operator `authored`. An authored edit without a switch host that changes runtime code runs as a whole-file overlay in a separate runner process after the switch run, with its temporary overlay file removed when that process exits. No authored text stays after the run ends or after a signal stops the run. After a `SIGKILL` or a power loss, the text stays until the next `fallow mutation` run with the same cache directory starts.
 - Read the `authored` section, not `mutants`. Authored mutants do not count in `summary`, `functions`, the score or the exit code.
 - `authored.mutants[].status` is a run status (`killed`, `survived`, ...) or `does_not_apply`. A `survived` entry is behavior that no test protects. Write a test that fails on that edit.
-- For `does_not_apply`, read `reason`: `no-match` and `multiple-matches` (the `find` text must occur exactly once, overlapping matches count), `source-changed`, `parse-error`, `type-error` (with `--typecheck`, also for an edit that a test killed), `not-switchable` (for example an edit of a top-level declaration), `unsupported-file`, `file-skipped`, `out-of-scope` (the scope of the run does not select the file; pass the file as a path).
-- The report holds `patch_sha256`, never the `find` or `replace` text. `result` holds `mutant_id`, `line`, `column`, `span`, `function`, `killed_by` and `covering_tests` of an applied entry. A repeat run gives the same bytes.
-- `fallow mutation tasks --mutants authored.json` lists each `survived` or `no_coverage` authored mutant as a task with `operator: "authored"` and an `authored` object (`id`, `author`, `intent`). The code comes from the document. Without the document, or with an entry whose `patch_sha256` differs, the task has no code and `stale_reason` is `patch-missing` or `patch-changed`.
-- `fallow mutation inspect <id> --mutants authored.json` takes the entry `id` or the `mutant_id` of an authored mutant.
-- `fallow mutation --recheck --mutants authored.json` runs each open authored mutant again, also with `--mutant <id>`. Each entry must have the `patch_sha256` of the report (else exit `2`, `FALLOW_MUTATION_AUTHORED_INVALID`), and its file the `source_sha256` of the report (else `FALLOW_MUTATION_SOURCE_CHANGED`). The report keeps the earlier result of each other authored mutant.
-- In `--verdicts`, a `review_key` can be the entry `id` or the `mutant_id` of an authored mutant. The verdict changes only the `authored` section.
+- For `does_not_apply`, read `reason`: `no-match` and `multiple-matches` (the `find` text must occur exactly once, overlapping matches count), `source-changed`, `parse-error`, `type-error` (with `--typecheck`, also for an edit that a test killed), `no-runtime-change` (an edit without a switch host that changes only comments or erasable TypeScript syntax), `not-switchable` (for example an overlay edit during `--kill-matrix-for`), `unsupported-file`, `file-skipped`, `out-of-scope` (the scope of the run does not select the file; pass the file as a path unless `mutation.ignore` or `ignorePatterns` excludes it).
+- The report holds `patch_sha256`, never the `find` or `replace` text. `result` holds `mutant_id`, `line`, `column`, `span`, `function`, optional `mode` (`"overlay"` for whole-file overlays, absent for switch runs), `killed_by` and `covering_tests` of an applied entry. `timings.overlay_ms` records the wall time of the overlay pass. A repeat run gives the same bytes.
+- `fallow mutation tasks --mutants authored.json` lists each `survived` or `no_coverage` authored mutant (including whole-file overlays) as a task with `operator: "authored"` and an `authored` object (`id`, `author`, `intent`, and optional `mode: "overlay"`). The code comes from the document. Without the document, or with an entry whose `patch_sha256` differs, the task has no code and `stale_reason` is `patch-missing` or `patch-changed`.
+- `fallow mutation inspect <id> --mutants authored.json` takes the entry `id` or the `mutant_id` of an authored mutant and includes `authored.mode` for whole-file overlays.
+- `fallow mutation --recheck --mutants authored.json` runs each open authored mutant (including whole-file overlays) again, also with `--mutant <id>`. Each entry must have the `patch_sha256` of the report (else exit `2`, `FALLOW_MUTATION_AUTHORED_INVALID`), and its file the `source_sha256` of the report (else `FALLOW_MUTATION_SOURCE_CHANGED`). The merged report keeps `result.mode` on new and carried entries. Earlier `does_not_apply` entries (including `not-switchable` entries from older reports) are not selected; run `fallow mutation --mutants authored.json` again to run them.
+- In `--verdicts`, a `review_key` can be the entry `id` or the `mutant_id` of an authored mutant. A verdict for a `survived` overlay result gives `equivalent`, and a verdict for `no-runtime-change` is `deferred`. The verdict changes only the `authored` section.
+- `--typecheck` checks whole-file overlay edits too. An overlay edit that fails type-checking reports `does_not_apply` with `reason: "type-error"`.
 - `--mutants` does not combine with `--plan`.
 
 ## `mutation claims`: Check a defect claim against a control
@@ -146,7 +147,7 @@ fallow mutation --changed-since main --operators reverted-change --record-args v
 
 The opt-in operator `reverted-change` runs each changed function with its body at the merge base of the base ref. It needs a changed scope with a git base ref. A `--diff-file`, `--all` or path scope gives no such mutant, and `reverted_changes.note` says why.
 
-The mutants stay out of `summary`, `functions`, the `mutation-min-score` gate, `fallow mutation tasks` and `--recheck`. Read the `reverted_changes` object:
+The mutants stay out of `summary`, `functions`, the `mutation-min-score` and `mutation-min-coverage` gates, `fallow mutation tasks` and `--recheck`. Read the `reverted_changes` object:
 
 | Field | Meaning |
 |---|---|
@@ -190,3 +191,27 @@ The project needs `fallow` in `devDependencies` (the version of the CLI) and `pl
 - Read `cache.test_run.refused` first. When it is set, `fallback_reasons` holds that value for each file. `no-facts`: the Vitest config did not load the plugin, or the variable did not reach Vitest. `other-scope`: the scope flags differ.
 - Runs with `--shard`, `-t`, `--no-isolate`, watch mode or a Vitest command-line option that can change the tests give no facts.
 - A run with coverage on gives no facts (`coverage-enabled`) and stays a plain run. `fallowMutation({ coverage: true })` accepts the V8 and the Istanbul provider, but then the coverage report of the planned files is not valid.
+## Gates: `--min-score` and `--min-coverage`
+
+```bash
+fallow mutation --min-score 80 --min-coverage 80 --format json --quiet
+```
+
+- `--min-score <0-100>` (or `mutation.minScore`) compares `summary.score * 100` against the minimum and emits `gate_outcomes["mutation-min-score"]`. `no_coverage` mutants stay out of `summary.score`.
+- `--min-coverage <0-100>` (or `mutation.minCoverage`) compares `summary.coverage * 100` against the minimum and emits `gate_outcomes["mutation-min-coverage"]`. Because `summary.coverage` measures the full plan, this gate works on both capped (`--max-mutants`) and uncapped runs.
+- Each CLI flag overrides its config key. Either failing gate exits with code `1`. When the measured value is `null`, that gate reports `status: "skipped"` and exits `0`. `--recheck` conflicts with both flags and ignores both config keys.
+
+## Setup timeout
+
+`--setup-timeout <duration>` (default `2m`) sets the wait limit for runner startup, each dry-run test file, and reload. Set `mutation.setupTimeout` in config to persist a longer value such as `"5m"`; `--setup-timeout` takes precedence. Multi-file dry runs reset this timer after each completed test file, while a single hung file still fails at the limit.
+
+## Skipping static mutants
+
+`--ignore-static` (or `mutation.ignoreStatic: true` in config, default `false`) skips covered static mutants without running tests. Pass `--no-ignore-static` on the CLI to run static mutants when `mutation.ignoreStatic` is `true`.
+
+- Skipped static mutants get `status: "pruned"`, `prune_reason: "ignored-static"`, and `static_mutant: true`.
+- They stay out of `summary.score` and `functions[].score`, and leave `completion.status` as `complete`.
+- `summary.ignored_static` reports the skipped static count and is omitted when `0`.
+- `summary.coverage` still counts them as covered because the dry run proved test reach.
+- Uncovered static mutants stay `no_coverage`. Authored mutants (`--mutants`) stay unaffected.
+- `--plan` rejects `--ignore-static` and `--no-ignore-static` with exit code `2` because static mutants require a dry run. `--recheck` rejects both flags and ignores `mutation.ignoreStatic`.

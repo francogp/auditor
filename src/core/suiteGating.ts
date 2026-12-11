@@ -152,6 +152,11 @@ const SIMPLE_GATING_SPECS: Record<string, SuiteGatingSpec> = {
     reason: 'Disabled in config (htmlValidate.enabled = false)',
     path: ['htmlValidate', 'enabled']
   },
+  validate_modern_web_guidance: {
+    configKey: 'modernWebGuidance.enabled',
+    reason: 'Disabled in config (modernWebGuidance.enabled = false)',
+    path: ['modernWebGuidance', 'enabled']
+  },
   validate_accessibility: {
     configKey: 'accessibility.enabled',
     reason: 'Disabled in config (accessibility.enabled = false)',

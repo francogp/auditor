@@ -798,6 +798,47 @@ function printCompactExecutiveSummary(params, cliOptions) {
 	console.log(output);
 	return output;
 }
+/**
+* Partitions audit results into setup-blocking vs normal suites by inspecting
+* per-rule phase capabilities so mixed-phase suites only block setup when an
+* actual setup-phase rule emits an error.
+*/
+function partitionSetupPhaseResults(results, allAvailableTasks) {
+	const setupRuleIdsByTask = /* @__PURE__ */ new Map();
+	for (const task of allAvailableTasks) {
+		if (task.capabilities?.phase !== "setup") continue;
+		if (task.ruleCapabilities) {
+			const setupRuleIds = new Set(Object.entries(task.ruleCapabilities).filter(([, cap]) => cap.phase === "setup").map(([ruleId]) => ruleId));
+			setupRuleIdsByTask.set(task.id, setupRuleIds);
+		} else setupRuleIdsByTask.set(task.id, null);
+	}
+	const setupResults = [];
+	const nonSetupResults = [];
+	let setupErrors = 0;
+	for (const r of results) {
+		if (!setupRuleIdsByTask.has(r.id)) {
+			nonSetupResults.push(r);
+			continue;
+		}
+		const setupRuleIds = setupRuleIdsByTask.get(r.id);
+		if (setupRuleIds && Array.isArray(r.findings) && r.findings.length > 0) {
+			const taskSetupErrors = r.findings.filter((f) => f.severity === "error" && (!f.ruleId || setupRuleIds.has(f.ruleId))).length;
+			if (taskSetupErrors > 0) {
+				setupResults.push(r);
+				setupErrors += taskSetupErrors;
+			} else nonSetupResults.push(r);
+		} else {
+			setupResults.push(r);
+			setupErrors += r.summary?.errors ?? 0;
+		}
+	}
+	return {
+		setupResults,
+		nonSetupResults,
+		setupErrors,
+		isSetupBlocking: setupErrors > 0
+	};
+}
 async function renderAndPersistMasterReport(ctx) {
 	const { results, tasksToRun, allAvailableTasks, omittedSuiteIds, totalDuration, activeFamilies, cliOptions, scratchAuditsDir } = ctx;
 	const totalErrors = results.reduce((acc, r) => acc + (r.summary?.errors ?? 0), 0);
@@ -842,11 +883,8 @@ async function renderAndPersistMasterReport(ctx) {
 	const isBuildMode = cliOptions.phase === "post-build" || cliOptions.targetPreset === "post-build" || Boolean(cliOptions.values["post-build"]);
 	const isFullAudit = !isBuildMode && !isFixMode && !cliOptions.onlySpeed && (cliOptions.speed === void 0 || cliOptions.speed === "heavy" || cliOptions.speed === "full") && tasksToRun.length === allAvailableTasks.length && omittedSuiteIds.length === 0;
 	const byFamily = groupResultsByFamily(results, activeFamilies);
-	const setupTaskIds = new Set(allAvailableTasks.filter((t) => t.capabilities?.phase === "setup").map((t) => t.id));
-	const setupResults = results.filter((r) => setupTaskIds.has(r.id));
-	const setupErrors = setupResults.reduce((acc, r) => acc + (r.summary?.errors ?? 0), 0);
-	const isSetupBlocking = setupErrors > 0;
-	const postponedAppErrors = results.filter((r) => !setupTaskIds.has(r.id)).reduce((acc, r) => acc + (r.summary?.errors ?? 0), 0);
+	const { setupResults, nonSetupResults, setupErrors, isSetupBlocking } = partitionSetupPhaseResults(results, allAvailableTasks);
+	const postponedAppErrors = nonSetupResults.reduce((acc, r) => acc + (r.summary?.errors ?? 0), 0);
 	const displayResults = isSetupBlocking ? setupResults : results;
 	const sortedCategories = computeAuditCategoryCounts(displayResults);
 	const tieredGroups = computeTieredAuditCategoryCounts(displayResults);
@@ -1449,4 +1487,4 @@ if (isMainModule(import.meta.url)) runMasterAudit().catch((err) => {
 	console.error(styleText("red", `\n💥 Fatal error in audit_full: ${err.stack || err.message}`));
 	process.exit(1);
 });
-export { MAX_BANNER_SUBTITLE_WIDTH, buildTaskArgs, computeAuditCategoryCounts, computeFixableViolations, computeTieredAuditCategoryCounts, createAuditBannerDetails, determineRunMode, extractSubprocessErrorMessage, formatSetupBlockingRemediationHint, formatSubtitleDetails, isRatchetScope, parseAuditFullCliArgs, printCompactExecutiveSummary, renderAndPersistMasterReport, resolveConcurrencyLimit, resolveConsoleMode, resolveFixOrderWeight, resolveFormattedRules, resolveSkipSimilar, resolveTargetFamily, resolveTargetPreset, resolveTargetSuites, runMasterAudit, sortTasksByOrder };
+export { MAX_BANNER_SUBTITLE_WIDTH, buildTaskArgs, computeAuditCategoryCounts, computeFixableViolations, computeTieredAuditCategoryCounts, createAuditBannerDetails, determineRunMode, extractSubprocessErrorMessage, formatSetupBlockingRemediationHint, formatSubtitleDetails, isRatchetScope, parseAuditFullCliArgs, partitionSetupPhaseResults, printCompactExecutiveSummary, renderAndPersistMasterReport, resolveConcurrencyLimit, resolveConsoleMode, resolveFixOrderWeight, resolveFormattedRules, resolveSkipSimilar, resolveTargetFamily, resolveTargetPreset, resolveTargetSuites, runMasterAudit, sortTasksByOrder };

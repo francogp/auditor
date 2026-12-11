@@ -3,9 +3,10 @@
  *
  * Canonical default configuration schema and subsystem key collectors.
  */
-import { AuditDockerConfig, AuditEngineConfig, AuditPathsConfig, AuditVitePlusConfig, DeepPartial } from "./auditConfigTypes.js";
+import { AuditDockerConfig, AuditEngineConfig, AuditModernWebGuidanceConfig, AuditPathsConfig, AuditVitePlusConfig, DeepPartial } from "./auditConfigTypes.js";
 import { GsapDomMigrationRuleId } from "./gsapMigrationGuides.js";
 export declare const DEFAULT_DOCKER_AUDIT_CONFIG: AuditDockerConfig;
+export declare const DEFAULT_MODERN_WEB_GUIDANCE_CONFIG: AuditModernWebGuidanceConfig;
 export declare const DEFAULT_SIMILAR_CODE_THRESHOLD = 0.95;
 export declare const DEFAULT_TEST_COVERAGE_PERCENTAGE = 80;
 export declare const DEFAULT_TYPE_COVERAGE_AT_LEAST = 95;

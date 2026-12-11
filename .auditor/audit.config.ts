@@ -522,5 +522,10 @@ export default defineAuditConfig({
   docker: {
     enabled: true,
     requireComposeHealthchecks: true
+  },
+  modernWebGuidance: {
+    enabled: true,
+    exemptRules: ['js/structured-clone'],
+    maxFiles: 5000
   }
 });

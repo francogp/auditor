@@ -23,6 +23,7 @@ function getTimeoutForTask(_filename, configRunnerTimeout) {
 function getPermissionsForTask(filename, options) {
 	const perms = options === void 0 || options.isFixMode !== false || !options.requiredPermissions || options.requiredPermissions.includes("--allow-fs-write=*") ? [...DEFAULT_PERMISSIONS] : DEFAULT_PERMISSIONS.map((flag) => flag === "--allow-fs-write=*" ? "--allow-fs-write=scratch" : flag);
 	if (filename.includes("audit_project") || filename.includes("convert_assets")) perms.push("--allow-worker");
+	if (options?.requiredPermissions?.includes("--allow-net")) perms.push("--allow-net");
 	return perms;
 }
 /** Convert snake_case or kebab-case filename to Title Case */
@@ -148,6 +149,7 @@ async function createAuditTaskDefinition(fullPath, filename, family, config, opt
 		isBuiltin,
 		icon: effectiveIcon,
 		capabilities: capabilities ?? void 0,
+		ruleCapabilities: metadata.ruleCapabilities,
 		gitIgnoreEntries: gitIgnoreEntries.length > 0 ? gitIgnoreEntries : void 0,
 		scripts: scripts && scripts.length > 0 ? scripts : void 0,
 		manifest: metadata.manifest,

@@ -114,6 +114,18 @@ export interface CompactExecutiveSummaryParams {
   fixableWarnings: number;
 }
 export declare function printCompactExecutiveSummary(params: CompactExecutiveSummaryParams, cliOptions?: AuditFullCliOptions): string;
+export interface SetupPhasePartition {
+  readonly setupResults: readonly StandardAuditResult[];
+  readonly nonSetupResults: readonly StandardAuditResult[];
+  readonly setupErrors: number;
+  readonly isSetupBlocking: boolean;
+}
+/**
+ * Partitions audit results into setup-blocking vs normal suites by inspecting
+ * per-rule phase capabilities so mixed-phase suites only block setup when an
+ * actual setup-phase rule emits an error.
+ */
+export declare function partitionSetupPhaseResults(results: readonly StandardAuditResult[], allAvailableTasks: readonly AuditTaskDefinition[]): SetupPhasePartition;
 export declare function renderAndPersistMasterReport(ctx: MasterReportContext): Promise<boolean>;
 export interface CreateAuditBannerDetailsOptions {
   readonly cliOptions: AuditFullCliOptions;

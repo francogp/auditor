@@ -22,6 +22,7 @@ import {
 import {
   DEFAULT_AUDIT_CONFIG,
   DEFAULT_DOCKER_AUDIT_CONFIG,
+  DEFAULT_MODERN_WEB_GUIDANCE_CONFIG,
   DEFAULT_SQLITE_MIGRATIONS_DIR,
   DEFAULT_SIMILAR_CODE_THRESHOLD,
   DEFAULT_TEST_COVERAGE_PERCENTAGE,
@@ -32,6 +33,7 @@ import {
 import {
   type AuditDockerConfig,
   type AuditEngineConfig,
+  type AuditModernWebGuidanceConfig,
   type DeepPartial,
   type AuditPersistenceConfig,
   type AuditDomainConfig,
@@ -1473,6 +1475,24 @@ function buildSupabaseDockerConfig(
   };
 }
 
+function buildModernWebGuidanceConfig(
+  raw?: DeepPartial<AuditModernWebGuidanceConfig>
+): AuditModernWebGuidanceConfig {
+  const base = buildBaseSubsystemConfig<AuditModernWebGuidanceConfig>(raw, true);
+  const exemptRules = Array.isArray(raw?.exemptRules)
+    ? raw.exemptRules.filter((r): r is string => typeof r === 'string')
+    : [...(DEFAULT_MODERN_WEB_GUIDANCE_CONFIG.exemptRules ?? [])];
+  const maxFiles =
+    typeof raw?.maxFiles === 'number' && Number.isInteger(raw.maxFiles) && raw.maxFiles >= 1
+      ? raw.maxFiles
+      : (DEFAULT_MODERN_WEB_GUIDANCE_CONFIG.maxFiles ?? 5000);
+  return {
+    ...base,
+    exemptRules,
+    maxFiles
+  };
+}
+
 export function defineAuditConfig(
   config: DeepPartial<AuditEngineConfig> & { name: string }
 ): AuditEngineConfig {
@@ -1524,6 +1544,7 @@ export function defineAuditConfig(
     scssArchitecture: buildScssArchitectureConfig(config.scssArchitecture),
     docker: buildDockerAuditConfig(config.docker),
     supabaseDocker: buildSupabaseDockerConfig(config.supabaseDocker),
+    modernWebGuidance: buildModernWebGuidanceConfig(config.modernWebGuidance),
     types: buildTypesConfig(config.types),
     encoding: buildEncodingConfig(config.encoding),
     dox: buildDoxConfig(config.dox),

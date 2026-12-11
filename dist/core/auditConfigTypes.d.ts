@@ -629,6 +629,10 @@ export interface AuditDockerConfig extends BaseAuditSubsystemConfig {
   readonly requireComposeHealthchecks: boolean;
 }
 export type DeepPartial<T> = { [P in keyof T]?: string extends P ? unknown : NonNullable<T[P]> extends Function ? T[P] : NonNullable<T[P]> extends readonly (infer U)[] ? readonly U[] : NonNullable<T[P]> extends ReadonlySet<infer S> ? ReadonlySet<S> : NonNullable<T[P]> extends ReadonlyMap<infer K, infer V> ? ReadonlyMap<K, V> : NonNullable<T[P]> extends object ? DeepPartial<NonNullable<T[P]>> : T[P]; };
+export interface AuditModernWebGuidanceConfig extends BaseAuditSubsystemConfig {
+  readonly exemptRules?: readonly string[];
+  readonly maxFiles?: number;
+}
 export interface AuditEngineConfig {
   readonly [key: string]: unknown;
   readonly name: string;
@@ -680,6 +684,7 @@ export interface AuditEngineConfig {
   readonly scssArchitecture?: AuditScssArchitectureConfig;
   readonly docker?: AuditDockerConfig;
   readonly supabaseDocker?: SupabaseDockerConfig;
+  readonly modernWebGuidance?: AuditModernWebGuidanceConfig;
   readonly customFamilies?: readonly CustomAuditFamilyConfig[];
   readonly extensions?: readonly string[];
   readonly presets?: Record<string, readonly string[]>;

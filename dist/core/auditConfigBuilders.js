@@ -2,7 +2,7 @@ import path from "node:path";
 import { DEFAULT_AGENTS_SIZE_BUDGET } from "../analyzers/agentsSizeBudgetAnalyzer.js";
 import { DEFAULT_SUPABASE_DOCKER_CONFIG } from "../supabase/supabaseConfigTypes.js";
 import { assertCoverageReason, assertNarrowCoverageGlob, filterOutExemptRoots, getExemptRootsForPolicy } from "./auditConfigAntiAbuse.js";
-import { DEFAULT_AUDIT_CONFIG, DEFAULT_DOCKER_AUDIT_CONFIG, DEFAULT_SQLITE_MIGRATIONS_DIR, collectDeclaredSubsystems } from "./auditConfigDefaults.js";
+import { DEFAULT_AUDIT_CONFIG, DEFAULT_DOCKER_AUDIT_CONFIG, DEFAULT_MODERN_WEB_GUIDANCE_CONFIG, DEFAULT_SQLITE_MIGRATIONS_DIR, collectDeclaredSubsystems } from "./auditConfigDefaults.js";
 import { ACKNOWLEDGEABLE_EXEMPTION_POLICIES, CANONICAL_RULE_SEVERITY_LEVELS } from "./auditConfigTypes.js";
 import { createDomainSet } from "./domainCollections.js";
 import { normalizePosixPath } from "./reportUtils.js";
@@ -866,6 +866,16 @@ function buildSupabaseDockerConfig(raw) {
 		profiles: buildSupabaseProfiles(raw.profiles)
 	};
 }
+function buildModernWebGuidanceConfig(raw) {
+	const base = buildBaseSubsystemConfig(raw, true);
+	const exemptRules = Array.isArray(raw?.exemptRules) ? raw.exemptRules.filter((r) => typeof r === "string") : [...DEFAULT_MODERN_WEB_GUIDANCE_CONFIG.exemptRules ?? []];
+	const maxFiles = typeof raw?.maxFiles === "number" && Number.isInteger(raw.maxFiles) && raw.maxFiles >= 1 ? raw.maxFiles : DEFAULT_MODERN_WEB_GUIDANCE_CONFIG.maxFiles ?? 5e3;
+	return {
+		...base,
+		exemptRules,
+		maxFiles
+	};
+}
 function defineAuditConfig(config) {
 	const declared = collectDeclaredSubsystems(config);
 	const agentAndSecurity = buildAgentAndSecurityConfig(config);
@@ -912,6 +922,7 @@ function defineAuditConfig(config) {
 		scssArchitecture: buildScssArchitectureConfig(config.scssArchitecture),
 		docker: buildDockerAuditConfig(config.docker),
 		supabaseDocker: buildSupabaseDockerConfig(config.supabaseDocker),
+		modernWebGuidance: buildModernWebGuidanceConfig(config.modernWebGuidance),
 		types: buildTypesConfig(config.types),
 		encoding: buildEncodingConfig(config.encoding),
 		dox: buildDoxConfig(config.dox),

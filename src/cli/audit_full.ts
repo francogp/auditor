@@ -1345,6 +1345,71 @@ export function printCompactExecutiveSummary(
   return output;
 }
 
+export interface SetupPhasePartition {
+  readonly setupResults: readonly StandardAuditResult[];
+  readonly nonSetupResults: readonly StandardAuditResult[];
+  readonly setupErrors: number;
+  readonly isSetupBlocking: boolean;
+}
+
+/**
+ * Partitions audit results into setup-blocking vs normal suites by inspecting
+ * per-rule phase capabilities so mixed-phase suites only block setup when an
+ * actual setup-phase rule emits an error.
+ */
+export function partitionSetupPhaseResults(
+  results: readonly StandardAuditResult[],
+  allAvailableTasks: readonly AuditTaskDefinition[]
+): SetupPhasePartition {
+  const setupRuleIdsByTask = new Map<string, ReadonlySet<string> | null>();
+  for (const task of allAvailableTasks) {
+    if (task.capabilities?.phase !== 'setup') continue;
+    if (task.ruleCapabilities) {
+      const setupRuleIds = new Set(
+        Object.entries(task.ruleCapabilities)
+          .filter(([, cap]) => cap.phase === 'setup')
+          .map(([ruleId]) => ruleId)
+      );
+      setupRuleIdsByTask.set(task.id, setupRuleIds);
+    } else {
+      setupRuleIdsByTask.set(task.id, null);
+    }
+  }
+
+  const setupResults: StandardAuditResult[] = [];
+  const nonSetupResults: StandardAuditResult[] = [];
+  let setupErrors = 0;
+
+  for (const r of results) {
+    if (!setupRuleIdsByTask.has(r.id)) {
+      nonSetupResults.push(r);
+      continue;
+    }
+    const setupRuleIds = setupRuleIdsByTask.get(r.id);
+    if (setupRuleIds && Array.isArray(r.findings) && r.findings.length > 0) {
+      const taskSetupErrors = r.findings.filter(
+        (f) => f.severity === 'error' && (!f.ruleId || setupRuleIds.has(f.ruleId))
+      ).length;
+      if (taskSetupErrors > 0) {
+        setupResults.push(r);
+        setupErrors += taskSetupErrors;
+      } else {
+        nonSetupResults.push(r);
+      }
+    } else {
+      setupResults.push(r);
+      setupErrors += r.summary?.errors ?? 0;
+    }
+  }
+
+  return {
+    setupResults,
+    nonSetupResults,
+    setupErrors,
+    isSetupBlocking: setupErrors > 0
+  };
+}
+
 export async function renderAndPersistMasterReport(ctx: MasterReportContext): Promise<boolean> {
   const {
     results,
@@ -1429,18 +1494,12 @@ export async function renderAndPersistMasterReport(ctx: MasterReportContext): Pr
 
   const byFamily = groupResultsByFamily(results, activeFamilies);
 
-  const setupTaskIds = new Set(
-    allAvailableTasks.filter((t) => t.capabilities?.phase === 'setup').map((t) => t.id)
-  );
+  const { setupResults, nonSetupResults, setupErrors, isSetupBlocking } =
+    partitionSetupPhaseResults(results, allAvailableTasks);
 
-  const setupResults = results.filter((r) => setupTaskIds.has(r.id));
-  const setupErrors = setupResults.reduce((acc, r) => acc + (r.summary?.errors ?? 0), 0);
-  const isSetupBlocking = setupErrors > 0;
-
-  const nonSetupResults = results.filter((r) => !setupTaskIds.has(r.id));
   const postponedAppErrors = nonSetupResults.reduce((acc, r) => acc + (r.summary?.errors ?? 0), 0);
 
-  const displayResults = isSetupBlocking ? setupResults : results;
+  const displayResults: readonly StandardAuditResult[] = isSetupBlocking ? setupResults : results;
   const sortedCategories = computeAuditCategoryCounts(displayResults);
   const tieredGroups = computeTieredAuditCategoryCounts(displayResults);
 

@@ -807,6 +807,11 @@ export type DeepPartial<T> = {
               : T[P];
 };
 
+export interface AuditModernWebGuidanceConfig extends BaseAuditSubsystemConfig {
+  readonly exemptRules?: readonly string[];
+  readonly maxFiles?: number;
+}
+
 export interface AuditEngineConfig {
   readonly [key: string]: unknown;
   readonly name: string;
@@ -858,6 +863,7 @@ export interface AuditEngineConfig {
   readonly scssArchitecture?: AuditScssArchitectureConfig;
   readonly docker?: AuditDockerConfig;
   readonly supabaseDocker?: SupabaseDockerConfig;
+  readonly modernWebGuidance?: AuditModernWebGuidanceConfig;
   readonly customFamilies?: readonly CustomAuditFamilyConfig[];
   readonly extensions?: readonly string[];
   readonly presets?: Record<string, readonly string[]>;

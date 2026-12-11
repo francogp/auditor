@@ -77,6 +77,9 @@ export function getPermissionsForTask(
   if (filename.includes('audit_project') || filename.includes('convert_assets')) {
     perms.push('--allow-worker');
   }
+  if (options?.requiredPermissions?.includes('--allow-net')) {
+    perms.push('--allow-net');
+  }
   return perms;
 }
 
@@ -346,6 +349,7 @@ export async function createAuditTaskDefinition(
     isBuiltin,
     icon: effectiveIcon,
     capabilities: capabilities ?? undefined,
+    ruleCapabilities: metadata.ruleCapabilities,
     gitIgnoreEntries: gitIgnoreEntries.length > 0 ? gitIgnoreEntries : undefined,
     scripts: scripts && scripts.length > 0 ? scripts : undefined,
     manifest: metadata.manifest,

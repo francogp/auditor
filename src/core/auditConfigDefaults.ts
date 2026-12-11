@@ -9,6 +9,7 @@ import { DEFAULT_SUPABASE_DOCKER_CONFIG } from '../supabase/supabaseConfigTypes.
 import {
   type AuditDockerConfig,
   type AuditEngineConfig,
+  type AuditModernWebGuidanceConfig,
   type AuditPathsConfig,
   type AuditVitePlusConfig,
   type DeepPartial,
@@ -23,6 +24,15 @@ export const DEFAULT_DOCKER_AUDIT_CONFIG: AuditDockerConfig = {
   exemptPaths: [],
   exemptFiles: [],
   requireComposeHealthchecks: true
+};
+
+export const DEFAULT_MODERN_WEB_GUIDANCE_CONFIG: AuditModernWebGuidanceConfig = {
+  enabled: true,
+  ignoreGlobs: [],
+  exemptPaths: [],
+  exemptRules: ['js/structured-clone'],
+  exemptFiles: [],
+  maxFiles: 5000
 };
 
 export const DEFAULT_SIMILAR_CODE_THRESHOLD = 0.95;
@@ -909,6 +919,7 @@ export const DEFAULT_AUDIT_CONFIG: AuditEngineConfig = {
   customFamilies: [],
   docker: DEFAULT_DOCKER_AUDIT_CONFIG,
   supabaseDocker: DEFAULT_SUPABASE_DOCKER_CONFIG,
+  modernWebGuidance: DEFAULT_MODERN_WEB_GUIDANCE_CONFIG,
   extensions: [],
   runner: {
     enabled: true,
@@ -963,6 +974,7 @@ export function collectDeclaredSubsystems(config: DeepPartial<AuditEngineConfig>
     'scssArchitecture',
     'docker',
     'supabaseDocker',
+    'modernWebGuidance',
     'vitePlusConfig'
   ] as const;
   for (const k of keys) {
