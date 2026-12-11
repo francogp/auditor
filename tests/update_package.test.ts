@@ -406,8 +406,10 @@ describe('update_package CLI', () => {
       fs.writeFileSync(hostAuditorPkg, '// runner stub');
 
       let executedCmd = '';
-      const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd) => {
+      let executedArgs: readonly string[] = [];
+      const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
         executedCmd = cmd;
+        executedArgs = args ?? [];
         return {
           status: 0,
           stdout: Buffer.from(''),
@@ -423,6 +425,8 @@ describe('update_package CLI', () => {
 
       expect(success).toBe(true);
       expect(executedCmd).toBe('node');
+      expect(executedArgs).toContain('--disable-warning=PERM0002');
+      expect(executedArgs).not.toContain('--allow-addons');
     });
   });
 
@@ -461,6 +465,38 @@ describe('update_package CLI', () => {
       spy.mockRestore();
 
       expect(success).toBe(false);
+    });
+
+    it('runs real host node --permission subprocess without PERM0001 or PERM0002 warnings', () => {
+      const hostAuditorPkg = path.join(
+        sandboxDir,
+        'node_modules/@francogp/auditor/dist/cli/audit_full.js'
+      );
+      fs.mkdirSync(path.dirname(hostAuditorPkg), { recursive: true });
+      fs.writeFileSync(hostAuditorPkg, 'process.exit(0);\n');
+
+      let capturedStderr = '';
+      const origSpawnSync = childProcess.spawnSync;
+      const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args, opts) => {
+        const res = origSpawnSync(cmd, args, opts);
+        capturedStderr = res.stderr
+          ? typeof res.stderr === 'string'
+            ? res.stderr
+            : res.stderr.toString('utf8')
+          : '';
+        return res;
+      });
+
+      let success = false;
+      try {
+        success = runAuditorSetupCheck(sandboxDir, true);
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(success).toBe(true);
+      expect(capturedStderr).not.toContain('PERM0001');
+      expect(capturedStderr).not.toContain('PERM0002');
     });
   });
 

@@ -78,7 +78,7 @@ Architecture & Tooling Engineers.
 - [`refactor_hygiene.ts`](./refactor_hygiene.ts): Interactive member accessibility, globalThis, and void expressions refactoring CLI (`auditor-hygiene`, `npm run auditor:hygiene`).
 - [`refactor_types.ts`](./refactor_types.ts): Interactive type assertion, double casting, and return type refactoring CLI (`auditor-types`, `npm run auditor:types`).
 - [`sync_env_scripts.ts`](./sync_env_scripts.ts): Synchronizer for environment setup scripts across OS environments.
-- [`update_package.ts`](./update_package.ts): Native CLI updater (`auditor-update`) for updating `@francogp/auditor` across host repositories.
+- [`update_package.ts`](./update_package.ts): Native CLI updater (`auditor-update`) for updating `@francogp/auditor` across host repositories (spawns host `audit_full.js` with `--disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process` and without `--allow-addons`).
 
 ## Work Guidance
 

@@ -729,11 +729,11 @@ function runHostAuditorSubprocess(
   if (!isSelf && fs.existsSync(hostAuditorPkg)) {
     cmd = 'node';
     args = [
+      '--disable-warning=PERM0002',
       '--permission',
       '--allow-fs-read=*',
       '--allow-fs-write=*',
       '--allow-child-process',
-      '--allow-addons',
       hostAuditorPkg,
       options.directCliArg
     ];

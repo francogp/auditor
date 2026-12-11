@@ -11,10 +11,10 @@ description: >-
   ('modal stack', 'z-index'), refactors ('duplicados', 'auditor:dupes',
   'numeros magicos', 'auditor:magic', 'auditor:motion', 'auditor:o1',
   'auditor:types', 'auditor:domain', 'auditor:dependencies'), updates
-  ('auditor:update', 'check updates', 'changelogs'), project improvements
-  ('mejoras para el proyecto'), or config hardening ('auditor:config', 'config
-  ratchet', 'comparar con defaults'). Never invoke npx; pass Citty args
-  without --.
+  ('auditor:update', 'hay actualizaciones', 'actualizaciones', 'check updates',
+  'changelogs'), project improvements ('mejoras para el proyecto'), or config
+  hardening ('auditor:config', 'config ratchet', 'comparar con defaults'). Never
+  invoke npx; pass Citty args without --.
 license: MIT
 metadata:
   author: Franco Gastón Pellegrini
@@ -438,11 +438,11 @@ For broad project improvement requests (`"sugerencias de mejoras"`, `"qué mejor
 3. **Web & Security Pillars**: Run `/modern-web-guidance` (`legacy-scan` + `search`/`retrieve` with `--offline` fallback) strictly on `WEB_PROJECT` (`SKIPPED` otherwise), and run `/security-review` + `/security-and-hardening` (reusing `validate_dependency_vulnerabilities` before `npm audit --json`). Pause before applying edits to unify `Ask First` & SSoT Sovereignty confirmations.
 4. **Clean Chat Presentation**: Internal phase numbering (`Phase 0..5`) is strictly for `task.md` tracking — **NEVER** expose phase numbers (e.g., `"Phase 4"`, `"Phase 5"`) in user-facing chat messages; use natural headings localized to `config.documentation.chatLanguage` (e.g., `"Next Step"` or `"Confirmation"`).
 
-## 🔄 Update Discovery Protocol ("busca actualizaciones")
-For any update-discovery request (`"busca actualizaciones"`, `"buscar actualizaciones"`, `"revisar actualizaciones"`, `"check for updates"`, `"changelogs"`, including typos or compound prompts like `"busca actualizaciones y corregí errores nuevos"`):
-1. **Mandatory Protocol & Task Ledger**: Immediately read [`references/update-discovery-guide.md`](./references/update-discovery-guide.md) and instantiate `task.md` from [`references/update-discovery-task-template.md`](./references/update-discovery-task-template.md) (`Status: IN_PROGRESS`). Read from `.agents/skills/auditor/references/` — NEVER grep inside `node_modules/@francogp/auditor/`.
+## 🔄 Update Discovery Protocol ("hay actualizaciones" / "busca actualizaciones")
+For any update-discovery request (`"hay actualizaciones"`, `"actualizaciones"`, `"busca actualizaciones"`, `"buscar actualizaciones"`, `"revisar actualizaciones"`, `"check for updates"`, `"changelogs"`, including typos or compound prompts like `"busca actualizaciones y corregí errores nuevos"`):
+1. **All-Surfaces-By-Default & Task Ledger**: Unless the user explicitly narrows scope (`"solo librerías"`, `"solo skills"`), ALWAYS audit ALL surfaces—npm libraries (`npm outdated --json` + `auditor:dependencies`), `@francogp/auditor` (`auditor:update check` in consumers), skills (`npm exec --yes -- skills check` + `/find-skills` + `.agents/skills/`), and configured runtimes/Docker (Node.js, Supabase)—NEVER return a libraries-only report without the Skills Status Table. Read [`references/update-discovery-guide.md`](./references/update-discovery-guide.md) and instantiate `task.md` from [`references/update-discovery-task-template.md`](./references/update-discovery-task-template.md) (`Status: IN_PROGRESS`); NEVER grep `node_modules/@francogp/auditor/`.
 2. **Compound Prompts & Approval Gate**: Even when fixing audit errors in the same prompt, NEVER skip discovery steps, NEVER use `node -e` to read `package.json`, and NEVER mutate `package.json` / `package-lock.json` before user approval (follow the Clean Chat Presentation rule above).
-3. **Required Output & Guardrails**: Include `/find-skills` + `skills check` (marking skills covered by `/auditor` as `REDUNDANT`), **Pending Libraries & Changelogs** with real **Changelog Summary** entries (marking `AUDITOR_MAXIMUM_VERSIONS` / `vite-plus`-pinned packages as `HOLD / PINNED`), and **Required Project Changes**.
+3. **Required Output & Guardrails**: Include `/find-skills` + `skills check` (marking skills covered by `/auditor` as `REDUNDANT`, and reporting local skills state in consumers), **Pending Libraries & Changelogs** with real **Changelog Summary** entries (marking `AUDITOR_MAXIMUM_VERSIONS` / `vite-plus`-pinned packages as `HOLD / PINNED`), and **Required Project Changes**.
 
 ## 🚫 Zero-Hardcoding Mandate for AST Rules & Linter Plugins
 
