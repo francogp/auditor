@@ -7,6 +7,7 @@ import "../../core/auditConfig.js";
 import { DEFAULT_MODERN_WEB_GUIDANCE_CONFIG } from "../../core/auditConfigDefaults.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, createRuleCapabilities, isPathIgnored } from "../../core/auditorBase.js";
+import { isProductionEnvironment } from "../../core/auditorEnvironment.js";
 import { runNpmCommandSync } from "../../core/npmCommandUtils.js";
 import { isPathExempt } from "../../core/reportUtils.js";
 import { toPosixRelative } from "../../core/safePath.js";
@@ -409,10 +410,10 @@ var ValidateModernWebGuidanceAuditor = class extends BaseAuditor {
 		}
 		const plugin = discoverModernWebGuidancePlugin(this.projectRoot, this.homeDir, this.extraPluginRoots);
 		if (!plugin) {
-			if (process.env.CI === "true") {
+			if (isProductionEnvironment()) {
 				this.cachedReadiness = {
 					ready: false,
-					notApplicableReason: "IDE plugin absent in headless CI environment"
+					notApplicableReason: "IDE plugin absent in headless CI/production environment"
 				};
 				return this.cachedReadiness;
 			}

@@ -218,6 +218,9 @@ describe('ValidateModernWebGuidanceAuditor', () => {
   let tempRoot: string;
   let fakeHome: string;
   let prevCi: string | undefined;
+  let prevAuditorEnv: string | undefined;
+  let prevGithubActions: string | undefined;
+  let prevContinuousIntegration: string | undefined;
   let prevSubprocess: string | undefined;
 
   beforeEach(() => {
@@ -225,8 +228,14 @@ describe('ValidateModernWebGuidanceAuditor', () => {
     tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-mwg-test-'));
     fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-mwg-home-'));
     prevCi = process.env.CI;
+    prevAuditorEnv = process.env.AUDITOR_ENV;
+    prevGithubActions = process.env.GITHUB_ACTIONS;
+    prevContinuousIntegration = process.env.CONTINUOUS_INTEGRATION;
     prevSubprocess = process.env.AUDIT_SUBPROCESS;
     delete process.env.CI;
+    delete process.env.AUDITOR_ENV;
+    delete process.env.GITHUB_ACTIONS;
+    delete process.env.CONTINUOUS_INTEGRATION;
     process.env.AUDIT_SUBPROCESS = 'true';
   });
 
@@ -234,6 +243,12 @@ describe('ValidateModernWebGuidanceAuditor', () => {
     resetAuditConfig();
     if (prevCi === undefined) delete process.env.CI;
     else process.env.CI = prevCi;
+    if (prevAuditorEnv === undefined) delete process.env.AUDITOR_ENV;
+    else process.env.AUDITOR_ENV = prevAuditorEnv;
+    if (prevGithubActions === undefined) delete process.env.GITHUB_ACTIONS;
+    else process.env.GITHUB_ACTIONS = prevGithubActions;
+    if (prevContinuousIntegration === undefined) delete process.env.CONTINUOUS_INTEGRATION;
+    else process.env.CONTINUOUS_INTEGRATION = prevContinuousIntegration;
     if (prevSubprocess === undefined) delete process.env.AUDIT_SUBPROCESS;
     else process.env.AUDIT_SUBPROCESS = prevSubprocess;
     fs.rmSync(tempRoot, { recursive: true, force: true });
@@ -298,6 +313,23 @@ describe('ValidateModernWebGuidanceAuditor', () => {
     const res = await auditor.audit();
     expect(res.status).toBe('passed');
     expect(res.findings).toHaveLength(0);
+  });
+
+  it('marks rules not-applicable with zero warnings in AUDITOR_ENV=production when plugin is absent', async () => {
+    process.env.AUDITOR_ENV = 'production';
+    fs.mkdirSync(path.join(tempRoot, 'src/components'), { recursive: true });
+    fs.writeFileSync(path.join(tempRoot, 'src/components/App.ts'), 'export const x = 1;\n', 'utf8');
+    writeProjectConfig(tempRoot, { webRoots: ['src/components'] });
+
+    const auditor = new ValidateModernWebGuidanceAuditor({
+      projectRoot: tempRoot,
+      homeDir: fakeHome
+    });
+    const res = await auditor.audit();
+    expect(res.status).toBe('passed');
+    expect(res.findings).toHaveLength(0);
+    expect(res.summary.errors).toBe(0);
+    expect(res.summary.warnings).toBe(0);
   });
 
   it('emits setup warning and deactivates scan locally when plugin is missing', async () => {

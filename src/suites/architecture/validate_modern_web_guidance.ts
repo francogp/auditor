@@ -21,6 +21,7 @@ import { getAuditConfig, type AuditEngineConfig } from '../../core/auditConfig.t
 import { DEFAULT_MODERN_WEB_GUIDANCE_CONFIG } from '../../core/auditConfigDefaults.ts';
 import type { AuditModernWebGuidanceConfig } from '../../core/auditConfigTypes.ts';
 import { BaseAuditor, createRuleCapabilities, isPathIgnored } from '../../core/auditorBase.ts';
+import { isProductionEnvironment } from '../../core/auditorEnvironment.ts';
 import { runNpmCommandSync } from '../../core/npmCommandUtils.ts';
 import { isPathExempt } from '../../core/reportUtils.ts';
 import { toPosixRelative } from '../../core/safePath.ts';
@@ -602,10 +603,10 @@ export class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuida
       this.extraPluginRoots
     );
     if (!plugin) {
-      if (process.env.CI === 'true') {
+      if (isProductionEnvironment()) {
         this.cachedReadiness = {
           ready: false,
-          notApplicableReason: 'IDE plugin absent in headless CI environment'
+          notApplicableReason: 'IDE plugin absent in headless CI/production environment'
         };
         return this.cachedReadiness;
       }
