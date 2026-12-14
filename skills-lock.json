@@ -56,13 +56,6 @@
       "source": "kylezantos/design-motion-principles",
       "sourceType": "github"
     },
-    "design-taste-frontend": {
-      "commit": "f6b76575f949707b4e3c37cd86cb44b0b98643e8",
-      "computedHash": "b10eab0a9684cd09cf34c31ef04a3bf530a5f4404422f9c520d42372d670c7fc",
-      "skillPath": "skills/taste-skill/SKILL.md",
-      "source": "Leonxlnx/taste-skill",
-      "sourceType": "github"
-    },
     "docker-agent-config": {
       "commit": "826ccc6fa8173a008868947737bff75a1adf9ba3",
       "computedHash": "19abb44f95549b10093ae2427af645882b4d44ff200e2c2f027e8f9bfb954574",
@@ -348,6 +341,13 @@
       "computedHash": "bffd3030bb0bf970d839dbff3e643492a45932d2a33e61edc8f193f4f69159a1",
       "skillPath": "skills/engineering/tdd/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "896748a3220f50b16070b065941d9abba9e9b4f3",
+      "computedHash": "304629915f4c8a94e67a467c3b4d2bfe25d092de900a08441aacf0737b7db604",
+      "skillPath": "skills/unslop/SKILL.md",
+      "source": "heydamir/unslop",
       "sourceType": "github"
     },
     "valibot": {
