@@ -14,6 +14,7 @@ import { detectUnacknowledgedDegradations } from "../../core/auditConfigDegradat
 import { loadAuditConfig, resetAuditConfig } from "../../core/auditConfigLoader.js";
 import { AuditedDocument } from "../../core/auditedDocument.js";
 import { BaseAuditor, collectRepositoryFiles, createRuleCapabilities, createUniformRemediationPhases, hasNonPlaceholderFile } from "../../core/auditorBase.js";
+import { isExemptionArrayKey } from "../../core/configPropertySemantics.js";
 import { auditConfigRatchet } from "../../core/configRatchet.js";
 import { appendGitIgnoreEntries, findMissingGitIgnoreRequirements } from "../../core/gitignoreMatcher.js";
 import { resolveGitIgnoreRequirement } from "../../core/gitIgnoreRegistry.js";
@@ -162,7 +163,6 @@ function createDefaultAuditConfigContent(packageName = "Project", tasks = [], pr
 	const exportDecl = ts.factory.createExportAssignment(void 0, false, ts.factory.createCallExpression(ts.factory.createIdentifier("defineAuditConfig"), void 0, [dtoValueToTsExpression(defaultDto)]));
 	return `${formatTsNodeTwoSpaceIndent(importDecl)}\n\n${formatTsNodeTwoSpaceIndent(exportDecl)}\n`;
 }
-const EXEMPTION_ARRAY_KEY_PATTERN = /^(?:exempt|ignore|allowed|allowList|allows|disabled|safe|acknowledged)|(?:Exemptions|ExemptTokens|Whitelist|AllowList)$/;
 function computePropertyMissingDiff(expectedVal, currentVal, rootKey) {
 	if (currentVal === void 0) {
 		if (typeof expectedVal === "object" && expectedVal !== null && !Array.isArray(expectedVal)) return computeMissingConfigDiff(expectedVal, void 0, false, rootKey);
@@ -207,7 +207,7 @@ function diffObjectProperties(expected, current, rootKey) {
 		if (typeof expectedVal === "object" && expectedVal !== null && !Array.isArray(expectedVal) && Object.keys(expectedVal).length === 0) continue;
 		if (isSupabaseExclusiveKey(key, current, rootKey)) continue;
 		const currentVal = Reflect.get(current, key);
-		if (Array.isArray(expectedVal) && Array.isArray(currentVal) && EXEMPTION_ARRAY_KEY_PATTERN.test(key)) continue;
+		if (Array.isArray(expectedVal) && Array.isArray(currentVal) && isExemptionArrayKey(key)) continue;
 		const diff = computePropertyMissingDiff(expectedVal, currentVal, rootKey);
 		if (diff !== void 0) missingObj[key] = diff;
 	}

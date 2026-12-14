@@ -4,6 +4,7 @@ import path from "node:path";
 import ts from "typescript";
 import { extractExportedConfigObjectLiteral } from "./astContext.js";
 import { normalizePosixPath } from "./reportUtils.js";
+import { isPathExemptionField, isRatchetedExemptionField, serializeExemptionItem } from "./configPropertySemantics.js";
 import { createDomainSet } from "./domainCollections.js";
 import { isPatternContainedInGlobs } from "./globContainment.js";
 import "./safePath.js";
@@ -116,32 +117,10 @@ function readGitFile(projectRoot, ref, relPath) {
 * Extracts all string elements from an array or Set.
 */
 function toStringSet(val) {
-	if (Array.isArray(val)) return new Set(val.map(String));
-	if (val && typeof val === "object" && val instanceof Set) return new Set(Array.from(val).map(String));
+	if (Array.isArray(val)) return new Set(val.map(serializeExemptionItem));
+	if (val && typeof val === "object" && val instanceof Set) return new Set(Array.from(val).map(serializeExemptionItem));
 	return /* @__PURE__ */ new Set();
 }
-const DISCRETE_EXEMPTION_FIELDS = createDomainSet([
-	"disabledDetectors",
-	"infraIdWhitelist",
-	"exemptMagicNumbers",
-	"testFragmentationWhitelist",
-	"ignoreDependencies",
-	"exemptDependencies",
-	"ignoreBinaries",
-	"exemptSignatures",
-	"exemptCollections"
-]);
-const PATH_EXEMPTION_FIELDS = createDomainSet([
-	"dataRoots",
-	"demoRoots",
-	"cliRoots",
-	"exemptFiles",
-	"exemptCssFiles",
-	"ignoreGlobs",
-	"exemptGlobs",
-	"ignorePatterns"
-]);
-const EXEMPTION_FIELD_NAMES = createDomainSet([...DISCRETE_EXEMPTION_FIELDS, ...PATH_EXEMPTION_FIELDS]);
 function addNonEmptyStrings(items, targetSet) {
 	for (const item of items) if (typeof item === "string" && item.trim().length > 0) targetSet.add(item.trim());
 }
@@ -155,7 +134,7 @@ function collectAllOnlinePathExemptions(onlineConfig) {
 	function collectFromObject(obj) {
 		if (!obj || typeof obj !== "object" || Array.isArray(obj)) return;
 		const record = obj;
-		for (const [key, val] of Object.entries(record)) if (PATH_EXEMPTION_FIELDS.has(key) && Array.isArray(val)) addNonEmptyStrings(val, allOnlinePaths);
+		for (const [key, val] of Object.entries(record)) if (isPathExemptionField(key) && Array.isArray(val)) addNonEmptyStrings(val, allOnlinePaths);
 		else if (val && typeof val === "object" && !Array.isArray(val)) collectFromObject(val);
 	}
 	collectFromObject(onlineConfig);
@@ -186,7 +165,7 @@ function compareExemptionLists(file, configPropPath, onlineVal, localVal, relaxa
 	const onlineSet = toStringSet(onlineVal);
 	const localSet = toStringSet(localVal);
 	const propKey = extractPropertyKey(configPropPath);
-	const added = PATH_EXEMPTION_FIELDS.has(propKey) ? Array.from(localSet).filter((pathEntry) => !isPathCoveredByOnlineExemptions(pathEntry, onlineSet, allOnlinePathExemptions)) : Array.from(localSet).filter((entry) => !onlineSet.has(entry));
+	const added = isPathExemptionField(propKey) ? Array.from(localSet).filter((pathEntry) => !isPathCoveredByOnlineExemptions(pathEntry, onlineSet, allOnlinePathExemptions)) : Array.from(localSet).filter((entry) => !onlineSet.has(entry));
 	if (added.length > 0) relaxations.push({
 		file,
 		path: configPropPath,
@@ -260,13 +239,13 @@ function inspectAuditConfigChanges(onlineConfig, localConfig, configFile = ".aud
 			const fieldPath = prefix ? `${prefix}.${key}` : key;
 			const onlineVal = onlineObj[key];
 			const localVal = localObj[key];
-			if (EXEMPTION_FIELD_NAMES.has(key)) {
+			if (evaluateDegradations(fieldPath, key, onlineVal, localVal)) continue;
+			if ((Array.isArray(onlineVal) || Array.isArray(localVal)) && isRatchetedExemptionField(key)) {
 				compareExemptionLists(configFile, fieldPath, onlineVal, localVal, relaxations, allOnlinePathExemptions);
 				continue;
 			}
 			if (evaluateNumericLimit(fieldPath, key, onlineVal, localVal)) continue;
 			if (evaluateSuiteEnabled(fieldPath, key, prefix, onlineVal, localVal)) continue;
-			if (evaluateDegradations(fieldPath, key, onlineVal, localVal)) continue;
 			if (onlineVal && localVal && typeof onlineVal === "object" && typeof localVal === "object" && !Array.isArray(onlineVal) && !Array.isArray(localVal)) scanObject(onlineVal, localVal, fieldPath);
 		}
 	}

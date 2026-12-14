@@ -21,7 +21,7 @@
   - [ ] Flag packages constrained by `AUDITOR_MAXIMUM_VERSIONS` (e.g. `typescript >= 7.0.0`) or `vite-plus` toolchain pinning (e.g. `@vitest/coverage-v8`, `vitest`, `vite`) as `HOLD / PINNED` (never recommend them as safe updates).
   - [ ] If `CONSUMER_PROJECT`: run `npm run auditor:update check` (read-only) and include `@francogp/auditor` in the **Pending Libraries Table** whenever a newer tag exists.
   - [ ] If `AUDITOR_REPO`: also inspect `peerDependencies` floors and upstream `supabase/supabase` `docker/` changelog (per `references/supabase-docker-guide.md`).
-  - [ ] Check configured upstream runtimes/stacks (Node.js / Supabase Docker) when applicable.
+  - [ ] Check configured upstream runtimes/stacks (Node.js via `node -v`, Docker Engine/Desktop via `docker --version`, and `supabase/supabase` `docker/` when applicable).
   - [ ] Research official changelogs and release notes for every pending library to identify new features, deprecations, and breaking changes.
 - [ ] **Phase 3: Consolidated Report & Required Project Changes Plan**
   - [ ] Render the **Skills Status Table** (`Skill | Status | Source | Action`).

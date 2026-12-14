@@ -17,6 +17,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
 import {
   findHostProjectRoot,
   readInstalledAuditorVersion,
+  isUpdateAvailable,
   updateAuditorPackage,
   runAuditorFixAutoRemediation,
   runAuditorSetupCheck,
@@ -364,6 +365,54 @@ describe('update_package CLI', () => {
       expect(result.previousVersion).toBe('10.0.0');
       expect(result.newVersion).toBe('v10.0.0');
       expect(result.updateAvailable).toBe(false);
+    });
+
+    it('treats build-metadata installed version matching clean release tag as up-to-date in checkOnly mode', () => {
+      fs.writeFileSync(
+        path.join(sandboxDir, 'package.json'),
+        JSON.stringify({
+          name: 'consumer-app',
+          devDependencies: {
+            '@francogp/auditor': 'github:francogp/auditor#v10.23.0'
+          }
+        })
+      );
+
+      const auditorPkgDir = path.join(sandboxDir, 'node_modules/@francogp/auditor');
+      fs.mkdirSync(auditorPkgDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(auditorPkgDir, 'package.json'),
+        JSON.stringify({ name: '@francogp/auditor', version: '10.23.0-build.20261214-064955' })
+      );
+
+      const result = updateAuditorPackage({
+        cwd: sandboxDir,
+        targetVersion: 'v10.23.0',
+        silent: true,
+        checkOnly: true
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.previousVersion).toBe('10.23.0-build.20261214-064955');
+      expect(result.newVersion).toBe('v10.23.0');
+      expect(result.updateAvailable).toBe(false);
+    });
+  });
+
+  describe('isUpdateAvailable', () => {
+    it('evaluates SemVer and build-metadata parity accurately without false positives or downgrades', () => {
+      expect(isUpdateAvailable('10.23.0-build.20261214-064955', 'v10.23.0')).toBe(false);
+      expect(isUpdateAvailable('10.22.4-build.20261211-132017', 'v10.23.0')).toBe(true);
+      expect(isUpdateAvailable('10.24.0-build.20261215-000000', 'v10.23.0')).toBe(false);
+      expect(
+        isUpdateAvailable('10.23.0-build.20261214-064955', 'v10.23.0-build.20261214-090000')
+      ).toBe(true);
+      expect(
+        isUpdateAvailable('10.23.0-build.20261214-090000', 'v10.23.0-build.20261214-064955')
+      ).toBe(false);
+      expect(isUpdateAvailable('10.23.0', 'v10.23.0-build.20261214-090000')).toBe(false);
+      expect(isUpdateAvailable('(not installed)', 'v10.23.0')).toBe(true);
+      expect(isUpdateAvailable('(unknown)', 'v10.23.0')).toBe(true);
     });
   });
 

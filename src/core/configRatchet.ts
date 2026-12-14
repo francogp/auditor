@@ -24,6 +24,11 @@ import ts from 'typescript';
 
 import { extractExportedConfigObjectLiteral } from './astContext.ts';
 import type { AuditRatchetConfig } from './auditConfigTypes.ts';
+import {
+  isPathExemptionField,
+  isRatchetedExemptionField,
+  serializeExemptionItem
+} from './configPropertySemantics.ts';
 import { createDomainSet } from './domainCollections.ts';
 import { isPatternContainedInGlobs } from './globContainment.ts';
 import { normalizePosixPath } from './safePath.ts';
@@ -170,41 +175,13 @@ export function readGitFile(projectRoot: string, ref: string, relPath: string): 
  */
 function toStringSet(val: unknown): Set<string> {
   if (Array.isArray(val)) {
-    return new Set(val.map(String));
+    return new Set(val.map(serializeExemptionItem));
   }
   if (val && typeof val === 'object' && val instanceof Set) {
-    return new Set(Array.from(val).map(String));
+    return new Set(Array.from(val).map(serializeExemptionItem));
   }
   return new Set();
 }
-
-const DISCRETE_EXEMPTION_FIELDS = createDomainSet([
-  'disabledDetectors',
-  'infraIdWhitelist',
-  'exemptMagicNumbers',
-  'testFragmentationWhitelist',
-  'ignoreDependencies',
-  'exemptDependencies',
-  'ignoreBinaries',
-  'exemptSignatures',
-  'exemptCollections'
-] as const);
-
-const PATH_EXEMPTION_FIELDS = createDomainSet([
-  'dataRoots',
-  'demoRoots',
-  'cliRoots',
-  'exemptFiles',
-  'exemptCssFiles',
-  'ignoreGlobs',
-  'exemptGlobs',
-  'ignorePatterns'
-] as const);
-
-const EXEMPTION_FIELD_NAMES = createDomainSet([
-  ...DISCRETE_EXEMPTION_FIELDS,
-  ...PATH_EXEMPTION_FIELDS
-] as const);
 
 function addNonEmptyStrings(items: readonly unknown[], targetSet: Set<string>): void {
   for (const item of items) {
@@ -228,7 +205,7 @@ export function collectAllOnlinePathExemptions(
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
     const record = obj as Record<string, unknown>;
     for (const [key, val] of Object.entries(record)) {
-      if (PATH_EXEMPTION_FIELDS.has(key) && Array.isArray(val)) {
+      if (isPathExemptionField(key) && Array.isArray(val)) {
         addNonEmptyStrings(val, allOnlinePaths);
       } else if (val && typeof val === 'object' && !Array.isArray(val)) {
         collectFromObject(val);
@@ -286,7 +263,7 @@ function compareExemptionLists(
   const localSet = toStringSet(localVal);
 
   const propKey = extractPropertyKey(configPropPath);
-  const isPathField = PATH_EXEMPTION_FIELDS.has(propKey);
+  const isPathField = isPathExemptionField(propKey);
 
   const added = isPathField
     ? Array.from(localSet).filter(
@@ -441,7 +418,11 @@ export function inspectAuditConfigChanges(
       const onlineVal = onlineObj[key];
       const localVal = localObj[key];
 
-      if (EXEMPTION_FIELD_NAMES.has(key)) {
+      if (evaluateDegradations(fieldPath, key, onlineVal, localVal)) {
+        continue;
+      }
+
+      if ((Array.isArray(onlineVal) || Array.isArray(localVal)) && isRatchetedExemptionField(key)) {
         compareExemptionLists(
           configFile,
           fieldPath,
@@ -458,10 +439,6 @@ export function inspectAuditConfigChanges(
       }
 
       if (evaluateSuiteEnabled(fieldPath, key, prefix, onlineVal, localVal)) {
-        continue;
-      }
-
-      if (evaluateDegradations(fieldPath, key, onlineVal, localVal)) {
         continue;
       }
 

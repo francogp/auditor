@@ -49,6 +49,7 @@ Architecture & Tooling Engineers.
 - [`cli_permission_execution.test.ts`](./cli_permission_execution.test.ts): Tests for Node.js Permission Model flag propagation and PERM0002 suppression.
 - [`config_advisor.test.ts`](./config_advisor.test.ts): Tests for interactive configuration hardening advisor (`auditor:config`) dynamic recommendations and AST diff generation.
 - [`config_file_registry.test.ts`](./config_file_registry.test.ts): Tests for centralized `ConfigFileRegistry`, declarative sub-auditor configuration requirements, and auto-scaffolding in fix mode.
+- [`config_property_semantics.test.ts`](./config_property_semantics.test.ts): Unit tests for `configPropertySemantics.ts` covering exemption key matching, spatial path/glob field classification, ratchet union invariants, and deterministic item serialization.
 - [`config_ratchet.test.ts`](./config_ratchet.test.ts): Tests for unidirectional config ratchet, relaxation code hashing, and branded types.
 - [`config_ratchet_hardening_subsumption.test.ts`](./config_ratchet_hardening_subsumption.test.ts): Tests for spatial path containment, discrete exemption subsets, and ratchet relaxation prevention on tightening.
 - [`docker_governance_analyzer.test.ts`](./docker_governance_analyzer.test.ts): Unit tests for `dockerGovernanceAnalyzer.ts` covering Dockerfile stage lexing, distroless tags, Compose YAML AST edge cases, and idempotent `# syntax=` header injection.

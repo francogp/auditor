@@ -502,4 +502,33 @@ describe('configAdvisor - Unidirectional Configuration Hardening Engine', () => 
       whitespaceReport.recommendations.find((r) => r.path === 'customLabelSuite.label')?.kind
     ).toBe('default_drift');
   });
+
+  it('classifies removed default exemption items (exemptRules: []) as hardenedSettings without missing_elements', () => {
+    const mockGuidanceTask = createMockTask('validate_modern_web', 'modernWebGuidance', {
+      enabled: true,
+      exemptRules: ['js/structured-clone']
+    });
+    const report = evaluateProjectConfig(process.cwd(), {
+      rawConfigOverride: {
+        modernWebGuidance: { enabled: true, exemptRules: [] },
+        paths: { ignoredDirs: [] },
+        coverage: { exemptGlobs: [] }
+      },
+      tasks: [mockGuidanceTask]
+    });
+
+    expect(
+      report.recommendations.find((r) => r.path === 'modernWebGuidance.exemptRules')
+    ).toBeUndefined();
+    const hardened = report.hardenedSettings.find(
+      (h) => h.path === 'modernWebGuidance.exemptRules'
+    );
+    expect(hardened).toBeDefined();
+    expect(hardened?.currentValue).toEqual([]);
+    expect(hardened?.defaultValue).toEqual(['js/structured-clone']);
+
+    // Path/scope arrays remain excluded from hardenedSettings
+    expect(report.hardenedSettings.find((h) => h.path === 'paths.ignoredDirs')).toBeUndefined();
+    expect(report.hardenedSettings.find((h) => h.path === 'coverage.exemptGlobs')).toBeUndefined();
+  });
 });

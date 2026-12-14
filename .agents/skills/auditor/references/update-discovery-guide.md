@@ -12,7 +12,7 @@ At the start of every update-discovery request (including typos and compound req
   1. npm libraries (`npm outdated --json` + `npm run auditor:dependencies`).
   2. `@francogp/auditor` itself (`npm run auditor:update check` in `CONSUMER_PROJECT`).
   3. Agent skills (`npm exec --yes -- skills check` + `/find-skills` + `.agents/skills/`).
-  4. Configured upstream runtimes/stacks (Node.js / Supabase Docker when applicable).
+  4. Configured upstream runtimes/stacks (Node.js, Docker Engine/Desktop via `docker --version`, and `supabase/supabase` `docker/` when applicable).
   Returning a libraries-only report without the **Skills Status Table** on an unqualified query is strictly incomplete.
 - **Active Skill Path**: Always read these guides from `.agents/skills/auditor/references/` — NEVER search or grep inside `node_modules/@francogp/auditor/`.
 - **Compound Prompts Rule**: If the user asks to search for updates **and** fix audit errors in the same turn, you may diagnose/fix blocking audit errors, but you MUST still produce the complete Update Discovery report (Phases 0–3) and you MUST NOT run `node -e` or modify `package.json` / `package-lock.json` to upgrade libraries until Phase 4 approval.
@@ -43,6 +43,7 @@ Inspect `package.json#name` at the active workspace root first:
    - **Coupled Toolchain Upgrades (`vite-plus` + `@vitest/coverage-v8`)**: Only mark `@vitest/coverage-v8` as `HOLD / PINNED` when `vite-plus` itself is held; when upgrading `vite-plus`, update `@vitest/coverage-v8` concurrently to match `vite-plus`'s bundled `vitest` version.
    - **Contract-First Verification**: Before adapting CLI reporters or config validators to a newly upgraded tool (`fallow`, `vite-plus`, etc.), inspect its installed `.d.ts` / `schema.json` output and config contracts rather than trusting legacy test mocks.
    - Fetch official changelogs or GitHub release notes for every outdated package so the **Changelog Summary** column explains real new features, deprecations, and breaking changes rather than version numbers alone.
+   - Check configured upstream runtimes/stacks (`node -v`, `docker --version`, and `supabase/supabase` `docker/` when applicable) against latest stable releases.
 3. **Required Project Changes Plan (Phase 3)**:
    - Always close the report with a concrete **Required Project Changes** checklist covering:
      - Code migrations or breaking-change adaptations.

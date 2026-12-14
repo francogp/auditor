@@ -369,7 +369,27 @@ echo " [SUCCESS] ENVIRONMENT AND DEPENDENCIES PREPARED SUCCESSFULLY!"
 echo " Project: $PROJECT_NAME"
 echo "======================================================"
 echo "Active versions:"
-node -v
-npm -v
+read_pkg_version() {
+    node -e "try{console.log(require(process.argv[1]).version||'')}catch{}" "$1" 2>/dev/null || true
+}
+PROJECT_FULL_VER=$(read_pkg_version "$PKG_PATH")
+if [ -n "$PROJECT_FULL_VER" ]; then
+    echo "  Project: $PROJECT_NAME@$PROJECT_FULL_VER"
+fi
+AUDITOR_PKG_PATH="$SCRIPT_DIR/node_modules/@francogp/auditor/package.json"
+if [ -f "$AUDITOR_PKG_PATH" ]; then
+    AUDITOR_FULL_VER=$(read_pkg_version "$AUDITOR_PKG_PATH")
+    if [ -n "$AUDITOR_FULL_VER" ]; then
+        echo "  @francogp/auditor: $AUDITOR_FULL_VER"
+    fi
+fi
+echo "  Node.js: $(node -v)"
+echo "  npm: $(npm -v)"
+if command -v docker >/dev/null 2>&1; then
+    DOCKER_VER=$(docker --version 2>/dev/null || true)
+    if [ -n "$DOCKER_VER" ]; then
+        echo "  Docker: $DOCKER_VER"
+    fi
+fi
 echo -e "\n[NOTE] If you have open IDE terminal sessions, reload them to inherit the updated PATH."
 echo -e "Ready to work.\n"

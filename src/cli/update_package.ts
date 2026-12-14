@@ -506,6 +506,26 @@ function tryHandoffToInstalledUpdater(
   return { handled: true, ok: true };
 }
 
+export function isUpdateAvailable(previousVersion: string, targetTag: string): boolean {
+  if (previousVersion === '(not installed)' || previousVersion === '(unknown)') {
+    return true;
+  }
+
+  const cleanPrev = previousVersion.replace(/^v/, '');
+  const cleanTarget = targetTag.replace(/^v/, '');
+  const prevSem = parseTagSemver(previousVersion);
+  const targetSem = parseTagSemver(targetTag);
+  if (prevSem && targetSem) {
+    if (targetSem.major !== prevSem.major) return targetSem.major > prevSem.major;
+    if (targetSem.minor !== prevSem.minor) return targetSem.minor > prevSem.minor;
+    if (targetSem.patch !== prevSem.patch) return targetSem.patch > prevSem.patch;
+    if (targetSem.isClean || prevSem.isClean) return false;
+    return cleanTarget > cleanPrev;
+  }
+
+  return cleanPrev !== cleanTarget;
+}
+
 export function updateAuditorPackage(options: UpdateAuditorOptions = {}): UpdateAuditorResult {
   const projectRoot = findHostProjectRoot(options.cwd ?? process.cwd(), options.stopAt);
   const hostPkgJsonPath = path.join(projectRoot, 'package.json');
@@ -578,20 +598,13 @@ export function updateAuditorPackage(options: UpdateAuditorOptions = {}): Update
   const previousVersion = readInstalledAuditorVersion(projectRoot);
 
   if (options.checkOnly) {
-    const cleanTarget = targetTag.replace(/^v/, '');
-    const cleanPrev = previousVersion.replace(/^v/, '');
-    const updateAvailable =
-      previousVersion === '(not installed)' ||
-      previousVersion === '(unknown)' ||
-      cleanPrev !== cleanTarget;
-
     return {
       success: true,
       projectRoot,
       previousVersion,
       newVersion: targetTag,
       updated: false,
-      updateAvailable
+      updateAvailable: isUpdateAvailable(previousVersion, targetTag)
     };
   }
 
@@ -931,7 +944,7 @@ export function runCli(): void {
       console.log(
         styleText(
           'yellow',
-          `\n[Notice] A newer version of @francogp/auditor is available (v${result.previousVersion} -> ${result.newVersion}).\n` +
+          `\n[Notice] A newer version of @francogp/auditor is available (${result.previousVersion} -> ${result.newVersion}).\n` +
             '         Run "npm run auditor:update" to upgrade.\n'
         )
       );
@@ -939,7 +952,7 @@ export function runCli(): void {
       console.log(
         styleText(
           'green',
-          `\n[OK] @francogp/auditor is already up to date (v${result.previousVersion}).\n`
+          `\n[OK] @francogp/auditor is already up to date (${result.previousVersion}).\n`
         )
       );
     }
@@ -978,7 +991,7 @@ export function runCli(): void {
     console.log(
       styleText(
         'green',
-        `\n[OK] @francogp/auditor was successfully updated from v${result.previousVersion} to v${result.newVersion}.\n`
+        `\n[OK] @francogp/auditor was successfully updated from ${result.previousVersion} to ${result.newVersion}.\n`
       )
     );
     console.log(
@@ -991,7 +1004,7 @@ export function runCli(): void {
     console.log(
       styleText(
         'cyan',
-        `\n[Notice] @francogp/auditor is already up to date (v${result.newVersion}).\n`
+        `\n[Notice] @francogp/auditor is already up to date (${result.newVersion}).\n`
       )
     );
   }

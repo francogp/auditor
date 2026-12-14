@@ -672,8 +672,28 @@ Write-Host " [SUCCESS] ENVIRONMENT AND DEPENDENCIES PREPARED SUCCESSFULLY!" -For
 Write-Host " Project: $projectName" -ForegroundColor Green
 Write-Host "======================================================" -ForegroundColor Green
 Write-Host "Active versions in this session:"
-node -v
-npm -v
+if ($pkgContent.version) {
+    Write-Host "  Project: $projectName@$($pkgContent.version)"
+}
+$auditorPkgPath = Join-Path $PSScriptRoot "node_modules\@francogp\auditor\package.json"
+if (Test-Path $auditorPkgPath) {
+    try {
+        $auditorPkg = Get-Content -Path $auditorPkgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($auditorPkg.version) {
+            Write-Host "  @francogp/auditor: $($auditorPkg.version)"
+        }
+    } catch {}
+}
+Write-Host "  Node.js: $(node -v)"
+Write-Host "  npm: $(npm -v)"
+if (Get-Command docker -ErrorAction SilentlyContinue) {
+    try {
+        $dockerVer = docker --version 2>$null
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($dockerVer)) {
+            Write-Host "  Docker: $dockerVer"
+        }
+    } catch {}
+}
 Write-Host ""
 Write-Host "[NOTE] If you have open IDE terminal sessions, reload them to inherit the updated PATH." -ForegroundColor Cyan
 Write-Host "Ready to work." -ForegroundColor Yellow

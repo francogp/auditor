@@ -36,6 +36,7 @@ export declare function extractTagsFromLsRemote(stdout: string): string[];
 export declare function resolveLatestAuditorTag(repoUrl?: string): string;
 export declare function preSyncHostPackageJson(projectRoot: string): boolean;
 export declare function isEresolveErrorOutput(output: string): boolean;
+export declare function isUpdateAvailable(previousVersion: string, targetTag: string): boolean;
 export declare function updateAuditorPackage(options?: UpdateAuditorOptions): UpdateAuditorResult;
 export declare function runAuditorSetupCheck(projectRoot: string, silent?: boolean): boolean;
 export declare function runAuditorFixAutoRemediation(projectRoot: string, silent?: boolean): boolean;

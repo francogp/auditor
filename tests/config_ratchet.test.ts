@@ -214,5 +214,100 @@ export default defineAuditConfig({
       expect(relaxations.some((r) => r.path === 'magicNumbers.exemptMagicNumbers')).toBe(true);
       expect(relaxations.some((r) => r.path === 'analyzers.disabledDetectors')).toBe(true);
     });
+
+    it('ratchets modernWebGuidance.exemptRules additions and allows narrowing to []', () => {
+      const onlineEmpty = {
+        modernWebGuidance: { exemptRules: [] }
+      };
+      const localAdded = {
+        modernWebGuidance: { exemptRules: ['js/structured-clone'] }
+      };
+      const addedRelaxations = inspectAuditConfigChanges(onlineEmpty, localAdded);
+      expect(addedRelaxations).toHaveLength(1);
+      expect(addedRelaxations[0]?.path).toBe('modernWebGuidance.exemptRules');
+
+      const narrowedRelaxations = inspectAuditConfigChanges(localAdded, onlineEmpty);
+      expect(narrowedRelaxations).toHaveLength(0);
+    });
+
+    it('does not misclassify acknowledgedDegradations, booleans, or non-array ignore objects into compareExemptionLists', () => {
+      const onlineConfig = {
+        coverage: {
+          acknowledgedDegradations: {
+            baseline: ['src/a.ts']
+          }
+        },
+        fallow: {
+          similarCode: {
+            ignoreSameFile: false
+          }
+        },
+        styles: {
+          stylelint: {
+            strictValues: {
+              ignoreValues: {
+                color: ['inherit']
+              }
+            }
+          }
+        }
+      };
+
+      const localRelaxedDegradation = {
+        coverage: {
+          acknowledgedDegradations: {
+            baseline: ['src/a.ts', 'src/b.ts']
+          }
+        },
+        fallow: {
+          similarCode: {
+            ignoreSameFile: true
+          }
+        },
+        styles: {
+          stylelint: {
+            strictValues: {
+              ignoreValues: {
+                color: ['inherit', 'currentColor']
+              }
+            }
+          }
+        }
+      };
+
+      const relaxations = inspectAuditConfigChanges(onlineConfig, localRelaxedDegradation);
+      expect(relaxations).toHaveLength(1);
+      expect(relaxations[0]?.path).toBe('coverage.acknowledgedDegradations.baseline');
+      expect(relaxations.some((r) => r.path === 'fallow.similarCode.ignoreSameFile')).toBe(false);
+      expect(relaxations.some((r) => r.path === 'styles.stylelint.strictValues.ignoreValues')).toBe(
+        false
+      );
+    });
+
+    it('compares object exemption entries deterministically without [object Object] collisions', () => {
+      const onlineConfig = {
+        coverage: {
+          exemptGlobs: [{ glob: 'src/legacy/**', reason: 'Legacy wrapper module' }]
+        }
+      };
+      const localSame = {
+        coverage: {
+          exemptGlobs: [{ glob: 'src/legacy/**', reason: 'Legacy wrapper module' }]
+        }
+      };
+      const localAdded = {
+        coverage: {
+          exemptGlobs: [
+            { glob: 'src/legacy/**', reason: 'Legacy wrapper module' },
+            { glob: 'src/other/**', reason: 'Added exemption entry' }
+          ]
+        }
+      };
+
+      expect(inspectAuditConfigChanges(onlineConfig, localSame)).toHaveLength(0);
+      const relaxations = inspectAuditConfigChanges(onlineConfig, localAdded);
+      expect(relaxations).toHaveLength(1);
+      expect(relaxations[0]?.description).not.toContain('[object Object]');
+    });
   });
 });

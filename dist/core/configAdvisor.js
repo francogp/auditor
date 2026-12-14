@@ -4,6 +4,7 @@ import { discoverAuditors } from "../cli/auditScanner.js";
 import { buildUnifiedExpectedConfigTree } from "../suites/architecture/validate_audit_config.js";
 import { validateAuditConfigAst } from "./auditConfigAstValidator.js";
 import { isSupabaseExclusivePersistenceKey } from "./auditConfigTypes.js";
+import { isExemptionArrayKey, isPathExemptionField, serializeExemptionItem } from "./configPropertySemantics.js";
 import { parseAuditConfigTextToRecord } from "./configRatchet.js";
 import { safeReadFileSync } from "./safeUtils.js";
 // src/core/configAdvisor.ts
@@ -108,26 +109,36 @@ function handleBooleanProperty(subsystem, currentPath, values, recommendations, 
 	}
 }
 function handleArrayProperty(subsystem, currentPath, expectedVal, localVal, recommendations, hardenedSettings) {
+	const leaf = currentPath.split(".").pop() ?? currentPath;
 	const isPluginArray = currentPath.endsWith("plugins");
-	const isPathOrScopeArray = subsystem === "paths" || currentPath.includes("Roots") || currentPath.endsWith("Dir") || currentPath.endsWith("Dirs") || currentPath.endsWith("extensions") || currentPath.endsWith("Files") || currentPath.endsWith("Globs");
-	const itemKey = (item) => typeof item === "object" && item !== null ? JSON.stringify(item) : String(item);
-	const localSet = new Set(localVal.map(itemKey));
-	if (!isPathOrScopeArray) {
-		const missingItems = expectedVal.filter((item) => !localSet.has(itemKey(item)));
-		if (missingItems.length > 0) recommendations.push({
+	if (subsystem === "paths" || isPathExemptionField(leaf) || currentPath.includes("Roots") || currentPath.endsWith("Dir") || currentPath.endsWith("Dirs") || currentPath.endsWith("extensions") || currentPath.endsWith("Files") || currentPath.endsWith("Globs")) return;
+	const localSet = new Set(localVal.map(serializeExemptionItem));
+	if (isExemptionArrayKey(leaf)) {
+		const removedDefaults = expectedVal.filter((item) => !localSet.has(serializeExemptionItem(item)));
+		if (removedDefaults.length > 0) hardenedSettings.push({
 			path: currentPath,
 			subsystem,
-			kind: isPluginArray ? "missing_plugin" : "missing_elements",
-			currentValue: [...localVal],
-			recommendedValue: [...localVal, ...missingItems],
-			rationale: isPluginArray ? `Missing ${missingItems.length} canonical plugin(s): [${missingItems.map(itemKey).join(", ")}]. Adding them enforces modern Node.js, Vitest, Vue, and Promise standards without altering custom plugins.` : `Missing ${missingItems.length} canonical default element(s) in '${currentPath}': [${missingItems.map(itemKey).join(", ")}].`,
-			impact: "hardening"
+			currentValue: localVal,
+			defaultValue: expectedVal,
+			reason: `Project removed/narrowed ${removedDefaults.length} default exemption(s) in '${currentPath}'. Stricter than default baseline.`
 		});
+		return;
 	}
+	const missingItems = expectedVal.filter((item) => !localSet.has(serializeExemptionItem(item)));
+	if (missingItems.length > 0) recommendations.push({
+		path: currentPath,
+		subsystem,
+		kind: isPluginArray ? "missing_plugin" : "missing_elements",
+		currentValue: localVal,
+		recommendedValue: [...localVal, ...missingItems],
+		rationale: isPluginArray ? `Missing ${missingItems.length} canonical plugin(s): [${missingItems.map(serializeExemptionItem).join(", ")}]. Adding them enforces modern Node.js, Vitest, Vue, and Promise standards without altering custom plugins.` : `Missing ${missingItems.length} canonical default element(s) in '${currentPath}': [${missingItems.map(serializeExemptionItem).join(", ")}].`,
+		impact: "hardening"
+	});
 	if (isPluginArray) {
-		const extraItems = localVal.filter((item) => !expectedVal.map(itemKey).includes(itemKey(item)));
+		const expectedKeys = new Set(expectedVal.map(serializeExemptionItem));
+		const extraItems = localVal.filter((item) => !expectedKeys.has(serializeExemptionItem(item)));
 		if (extraItems.length > 0) {
-			const formattedSummary = extraItems.length <= 3 && extraItems.every((i) => typeof i !== "object" || i === null) ? `[${extraItems.map(itemKey).join(", ")}]` : `[+${extraItems.length} custom item(s)]`;
+			const formattedSummary = extraItems.length <= 3 && extraItems.every((i) => typeof i !== "object" || i === null) ? `[${extraItems.map(serializeExemptionItem).join(", ")}]` : `[+${extraItems.length} custom item(s)]`;
 			hardenedSettings.push({
 				path: currentPath,
 				subsystem,
@@ -179,6 +190,11 @@ function handleNumericProperty(subsystem, currentPath, expectedVal, localVal, re
 		});
 	}
 }
+/**
+* Ordered strictness scales (higher numeric rank = stricter).
+* Note: Fallow clone sensitivity ranks `semantic` (4) broadest/strictest because it detects
+* renamed-variable clones, whereas `strict` (1) only matches exact tokens.
+*/
 const ORDERED_ENUM_SCALES = [
 	{
 		error: 3,
@@ -206,6 +222,24 @@ const ORDERED_ENUM_SCALES = [
 		strict: 1
 	}
 ];
+/**
+* Compares `localVal` strictness against `expectedVal` across known ordered enum scales.
+*
+* @param expectedVal Canonical default enum value.
+* @param localVal Project-configured enum value.
+*/
+function compareOrderedEnumStrictness(expectedVal, localVal) {
+	if (localVal === expectedVal) return "equal";
+	for (const rankMap of ORDERED_ENUM_SCALES) {
+		const expRank = rankMap[expectedVal];
+		const locRank = rankMap[localVal];
+		if (expRank === void 0 || locRank === void 0) continue;
+		if (locRank > expRank) return "stricter";
+		if (locRank < expRank) return "relaxed";
+		return "equal";
+	}
+	return "unknown";
+}
 const FREEFORM_STRING_EXACT_KEYS = /* @__PURE__ */ new Set([
 	"name",
 	"language",
@@ -225,11 +259,10 @@ function isFreeformProjectString(dotPath) {
 }
 function handleStringProperty(subsystem, currentPath, expectedVal, localVal, recommendations, hardenedSettings) {
 	if (localVal === expectedVal) return;
-	for (const rankMap of ORDERED_ENUM_SCALES) {
-		const expRank = rankMap[expectedVal];
-		const locRank = rankMap[localVal];
-		if (expRank === void 0 || locRank === void 0) continue;
-		if (locRank < expRank) recommendations.push({
+	const cmp = compareOrderedEnumStrictness(expectedVal, localVal);
+	if (cmp === "equal") return;
+	if (cmp === "relaxed") {
+		recommendations.push({
 			path: currentPath,
 			subsystem,
 			kind: "relaxed_severity",
@@ -238,7 +271,10 @@ function handleStringProperty(subsystem, currentPath, expectedVal, localVal, rec
 			rationale: `Severity level '${currentPath}' ('${localVal}') is more permissive than canonical default ('${expectedVal}'). Raising to '${expectedVal}' prevents defect accumulation.`,
 			impact: "hardening"
 		});
-		else if (locRank > expRank) hardenedSettings.push({
+		return;
+	}
+	if (cmp === "stricter") {
+		hardenedSettings.push({
 			path: currentPath,
 			subsystem,
 			currentValue: localVal,
