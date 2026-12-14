@@ -559,4 +559,20 @@ describe('sync_env_scripts CLI Utility', () => {
     expect(proc.stdout).not.toContain('.gitkeep');
     expect(proc.stdout).not.toContain('01_sample.sh.sample');
   });
+
+  it('sets nvm alias default node unconditionally after activating Node.js in setup-linux.sh', () => {
+    const setupLinuxRaw = fs.readFileSync(path.resolve('setup-linux.sh'), 'utf8');
+    const useIndex = setupLinuxRaw.indexOf('nvm use "$TARGET_NODE_VER"');
+    const aliasIndex = setupLinuxRaw.indexOf('nvm alias default node');
+
+    expect(useIndex).toBeGreaterThan(-1);
+    expect(aliasIndex).toBeGreaterThan(useIndex);
+    expect(setupLinuxRaw).not.toContain('SET_DEFAULT');
+  });
+
+  it('sets fnm default and removes unused $SetDefault in setup-windows.ps1', () => {
+    const setupWinRaw = fs.readFileSync(path.resolve('setup-windows.ps1'), 'utf8');
+    expect(setupWinRaw).toContain('fnm default $targetNodeVer');
+    expect(setupWinRaw).not.toContain('SetDefault');
+  });
 });

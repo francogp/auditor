@@ -4,7 +4,6 @@ param(
     [switch]$Pinned = $false,
     [switch]$UpdateVersion = $false,
     [switch]$PruneOtherVersions = $false,
-    [switch]$SetDefault = $false,
     [switch]$ConfigureFallow = $false
 )
 
@@ -332,9 +331,12 @@ if (-not $activated -and (Get-Command nvm -ErrorAction SilentlyContinue)) {
     } catch {}
 }
 
-if (-not $activated -and (Get-Command fnm -ErrorAction SilentlyContinue)) {
+if (Get-Command fnm -ErrorAction SilentlyContinue) {
     try {
-        fnm use $targetNodeVer 2>$null
+        if (-not $activated) {
+            fnm use $targetNodeVer 2>$null
+        }
+        fnm default $targetNodeVer 2>$null
     } catch {}
 }
 
