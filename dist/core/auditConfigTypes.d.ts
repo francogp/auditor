@@ -295,11 +295,14 @@ export interface AuditFallowVizConfig extends BaseAuditSubsystemConfig {
 export declare const FALLOW_TARGET_PRIORITIES: readonly ["critical", "high", "medium", "moderate", "low", "all"];
 export type FallowTargetPriorityNamed = (typeof FALLOW_TARGET_PRIORITIES)[number];
 export type FallowTargetPriority = FallowTargetPriorityNamed | number;
+export declare const FALLOW_CRAP_COVERAGE_MODES: readonly ["estimate", "measured"];
+export type FallowCrapCoverageMode = (typeof FALLOW_CRAP_COVERAGE_MODES)[number];
 export interface AuditFallowHealthConfig {
   readonly maxCrap?: number;
   readonly maxCyclomatic?: number;
   readonly maxCognitive?: number;
   readonly cyclomaticPolicy?: 'standard' | 'literal-membership';
+  readonly crapCoverage?: FallowCrapCoverageMode;
   readonly exemptPaths?: readonly string[];
 }
 export declare const FALLOW_TYPE_AWARE_REQUIRE_POLICIES: readonly ["best-effort", "complete"];

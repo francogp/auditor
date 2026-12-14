@@ -798,5 +798,55 @@ describe('ValidateFallowConfigAuditor', () => {
       const absResult = await absAuditor.audit();
       expect(absResult.findings.some((f) => f.ruleId === 'fallow-config-syntax')).toBe(true);
     });
+
+    it('projects fallow.health.crapCoverage to .fallowrc.json and flags invalid or divergent values', async () => {
+      fs.mkdirSync(path.join(scratchDir, '.auditor'), { recursive: true });
+      fs.writeFileSync(
+        path.join(scratchDir, '.auditor', 'audit.config.ts'),
+        `export default {\n  fallow: {\n    health: {\n      crapCoverage: 'measured'\n    }\n  }\n};\n`,
+        'utf-8'
+      );
+      resetAuditConfig();
+      await loadAuditConfig(scratchDir);
+
+      const satelliteConfig: Parameters<typeof validateUndeclaredFallowEntries>[0] = {
+        health: {
+          maxCrap: 0,
+          crapCoverage: 'estimate'
+        }
+      };
+
+      // Divergent crapCoverage reports fallow-undeclared-config-entry in check mode
+      const checkAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      validateUndeclaredFallowEntries(satelliteConfig, checkAuditor);
+      const checkResult = await checkAuditor.finishAudit();
+      expect(
+        checkResult.findings.some(
+          (f) =>
+            f.ruleId === 'fallow-undeclared-config-entry' && f.context === 'health.crapCoverage'
+        )
+      ).toBe(true);
+
+      // Fix mode projects SSoT crapCoverage: 'measured'
+      const fixAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      Reflect.set(fixAuditor, 'currentFixActive', true);
+      const modified = validateUndeclaredFallowEntries(satelliteConfig, fixAuditor);
+      expect(modified).toBe(true);
+      expect(satelliteConfig.health?.crapCoverage).toBe('measured');
+
+      // Invalid crapCoverage in .fallowrc.json reports fallow-config-syntax
+      fs.writeFileSync(
+        path.join(scratchDir, '.fallowrc.json'),
+        JSON.stringify({ health: { crapCoverage: 'invalid-mode' } }),
+        'utf-8'
+      );
+      const syntaxAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      const syntaxResult = await syntaxAuditor.audit();
+      expect(
+        syntaxResult.findings.some(
+          (f) => f.ruleId === 'fallow-config-syntax' && f.message.includes('health.crapCoverage')
+        )
+      ).toBe(true);
+    });
   });
 });

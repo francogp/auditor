@@ -25,7 +25,7 @@ Audits changed files for dead code, complexity, duplication, and styling. Return
 | `--worsened` | `warn\|error\|off` | - | How a worsened complexity finding affects the audit verdict (`warn`, `error`, or `off`). Overrides `audit.worsened` in the config file and has no effect with `--gate all`. A finding is worsened if it existed in the base snapshot and its cyclomatic, cognitive, or CRAP score increased, or its line count (including comments and blank lines) grew by at least 5 lines. `warn` (default) raises the verdict to at least `warn` without failing; `error` treats it like an introduced finding; `off` warns only when an already-exceeded metric grows. |
 | `--fail-on-warnings` | `bool` | `false` | Fail the audit on a `warn` finding that the gate counts. Overrides `audit.failOnWarnings` in the config file. A counted `warn` dead-code, complexity or clone-group finding then fails the verdict with exit code 1. Each finding keeps its configured severity. Diff-risk findings and worsened findings that the gate does not count stay `warn`. Use with `--only dead-code` to gate on new dead code only. |
 | `--no-fail-on-warnings` | `bool` | `false` | Keep `warn` findings advisory for this run, also when the config sets `audit.failOnWarnings` |
-| `--fail-on-weakening` | `all\|test-weakened\|threshold-lowered\|suppression-added\|security-check-removed\|trusted-file-edited` | - | Fail the audit with exit code 1 when the change weakens a guardrail. Overrides `audit.failOnWeakening` in the config file. Without a value or with `all`, every kind fails the run. With a list, only the listed kinds fail it, for example `--fail-on-weakening=test-weakened,threshold-lowered`. The `guardrail-weakening` entry of `gate_outcomes` reports the result. The gate is independent of the audit verdict. The review brief never applies it. |
+| `--fail-on-weakening` | `all\|test-weakened\|threshold-lowered\|suppression-added\|security-check-removed\|trusted-file-edited\|policy-relaxed` | - | Fail the audit with exit code 1 when the change weakens a guardrail. Overrides `audit.failOnWeakening` in the config file. Without a value or with `all`, every kind fails the run. With a list, only the listed kinds fail it, for example `--fail-on-weakening=test-weakened,threshold-lowered`. The `guardrail-weakening` entry of `gate_outcomes` reports the result. The gate is independent of the audit verdict. The review brief never applies it. |
 | `--no-fail-on-weakening` | `bool` | `false` | Turn the guardrail-weakening gate off for this run, also when the config sets `audit.failOnWeakening` |
 | `--gate-test-files` | `bool` | `false` | Gate complexity findings in test files like findings in other files. Overrides `audit.gateTestFiles` in the config file. A complexity finding in a test file then has no `gate_exemption`, and the gate rules for findings in other files apply to it. |
 | `--no-gate-test-files` | `bool` | `false` | Keep complexity findings in test files out of the gate for this run, also when the config sets `audit.gateTestFiles` |
@@ -42,6 +42,7 @@ Audits changed files for dead code, complexity, duplication, and styling. Return
 | `--mark-viewed` | `string` | - | Mark one or more changed files as viewed in `.fallow/walkthrough-state.json` before rendering the walkthrough (repeatable). Already-viewed unchanged files collapse into the Cleared panel; stale entries from earlier edits are ignored on render. Applies only with `--walkthrough` |
 | `--show-cleared` | `bool` | `false` | Expand the Cleared panel in the walkthrough output to list every deprioritized and already-viewed file. Applies only with `--walkthrough` |
 | `--show-deprioritized` | `bool` | `false` | Expand deprioritized files in the human focus map of the review brief (`--brief` or `fallow review`). JSON output always includes the `deprioritized` list |
+| `--critical-entry` | `string` | - | Compare the eager startup closure of this entry module on base and head (repeatable). The review brief lists the project modules that the change made eager, each with one import chain, and the modules that left the closure. The path is relative to the project root; a path without an extension also matches `main.ts` or `main.js`. Needs `--brief` or `fallow review` |
 
 Common global flags for this command: [`--format`](global-flags.md), [`--quiet`](global-flags.md), [`--changed-since`](global-flags.md), [`--diff-file`](global-flags.md), [`--diff-stdin`](global-flags.md), [`--workspace`](global-flags.md), [`--changed-workspaces`](global-flags.md), [`--group-by`](global-flags.md), [`--output-file`](global-flags.md).
 <!-- generated:flags:audit:end -->
@@ -152,7 +153,7 @@ fallow audit \
 {
   "kind": "audit",
   "schema_version": 15,
-  "version": "3.57.0",
+  "version": "3.58.0",
   "command": "audit",
   "verdict": "fail",
   "changed_files_count": 12,

@@ -11,7 +11,7 @@
  */
 import "../../core/auditConfig.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
-import { AuditFallowBaselinesConfig, CanonicalRuleSeverityLevel, FallowTypeAwareRequirePolicy } from "../../core/auditConfigTypes.js";
+import { AuditFallowBaselinesConfig, CanonicalRuleSeverityLevel, FallowCrapCoverageMode, FallowTypeAwareRequirePolicy } from "../../core/auditConfigTypes.js";
 import { AuditorConfigFileRequirement } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
 export type FallowConfigRuleId = 'fallow-config-missing' | 'fallow-config-syntax' | 'fallow-banned-entry-glob' | 'fallow-stale-file' | 'fallow-stale-export' | 'fallow-empty-export-list' | 'fallow-duplicate-entry' | 'fallow-config-workspace-diagnostic' | 'fallow-undeclared-config-entry' | 'fallow-config-doctor';
@@ -58,6 +58,7 @@ export interface FallowConfigSchema {
   health?: {
     maxCrap?: number;
     cyclomaticPolicy?: FallowCyclomaticPolicy;
+    crapCoverage?: FallowCrapCoverageMode;
   };
   architecture?: {
     sharedState?: boolean;

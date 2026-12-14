@@ -7,7 +7,7 @@ import { normalizePosixPath } from "../../core/reportUtils.js";
 import "../../core/auditConfig.js";
 import { DEFAULT_FALLOW_DUPLICATES_SETTINGS, DEFAULT_SIMILAR_CODE_THRESHOLD } from "../../core/auditConfigDefaults.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
-import { CANONICAL_RULE_SEVERITY_LEVELS } from "../../core/auditConfigTypes.js";
+import { CANONICAL_RULE_SEVERITY_LEVELS, FALLOW_CRAP_COVERAGE_MODES } from "../../core/auditConfigTypes.js";
 import { SATELLITE_CONFIG_EXPLANATIONS } from "../../core/auditContract.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
@@ -64,6 +64,7 @@ function isSymbolExportedInContent(content, symbol, isVue = false) {
 }
 const FALLOW_CYCLOMATIC_POLICIES = ["standard", "literal-membership"];
 const VALID_CYCLOMATIC_POLICIES = new Set(FALLOW_CYCLOMATIC_POLICIES);
+const VALID_CRAP_COVERAGE_MODES = new Set(FALLOW_CRAP_COVERAGE_MODES);
 const FALLOW_BASELINE_KEYS = [
 	"deadCode",
 	"health",
@@ -131,6 +132,16 @@ function validateFallowSchemaFields(parsed, auditor) {
 			file: ".fallowrc.json",
 			line: 1,
 			message: `Invalid value for health.cyclomaticPolicy in .fallowrc.json: '${String(parsed.health.cyclomaticPolicy)}'. Must be one of: 'standard', 'literal-membership'.`,
+			context: ".fallowrc.json"
+		});
+	}
+	if (parsed.health?.crapCoverage !== void 0) {
+		if (typeof parsed.health.crapCoverage !== "string" || !VALID_CRAP_COVERAGE_MODES.has(parsed.health.crapCoverage)) auditor.addViolation({
+			ruleId: "fallow-config-syntax",
+			severity: "error",
+			file: ".fallowrc.json",
+			line: 1,
+			message: `Invalid value for health.crapCoverage in .fallowrc.json: '${String(parsed.health.crapCoverage)}'. Must be one of: 'estimate', 'measured'.`,
 			context: ".fallowrc.json"
 		});
 	}
@@ -601,6 +612,7 @@ function projectHealthConfig(fallow) {
 	if (fallow?.health?.maxCyclomatic !== void 0) healthCfg["maxCyclomatic"] = fallow.health.maxCyclomatic;
 	if (fallow?.health?.maxCognitive !== void 0) healthCfg["maxCognitive"] = fallow.health.maxCognitive;
 	if (fallow?.health?.cyclomaticPolicy !== void 0) healthCfg["cyclomaticPolicy"] = fallow.health.cyclomaticPolicy;
+	if (fallow?.health?.crapCoverage !== void 0) healthCfg["crapCoverage"] = fallow.health.crapCoverage;
 	return healthCfg;
 }
 function projectMutationConfig(mutation) {
@@ -751,6 +763,7 @@ function validateUndeclaredHealth(config, projected, auditConfig, auditor) {
 	if (!config.health) return;
 	const allowedHealthKeys = /* @__PURE__ */ new Set();
 	if (config.health.cyclomaticPolicy && VALID_CYCLOMATIC_POLICIES.has(config.health.cyclomaticPolicy) && auditConfig.fallow?.health?.cyclomaticPolicy === void 0) allowedHealthKeys.add("cyclomaticPolicy");
+	if (config.health.crapCoverage && VALID_CRAP_COVERAGE_MODES.has(config.health.crapCoverage) && auditConfig.fallow?.health?.crapCoverage === void 0) allowedHealthKeys.add("crapCoverage");
 	const healthDiffs = deepCompareSatelliteConfig({
 		ssotProjection: projected.health,
 		actualConfig: config.health,

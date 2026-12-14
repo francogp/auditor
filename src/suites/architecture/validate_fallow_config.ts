@@ -24,8 +24,10 @@ import {
 import {
   type AuditFallowBaselinesConfig,
   type CanonicalRuleSeverityLevel,
+  type FallowCrapCoverageMode,
   type FallowTypeAwareRequirePolicy,
-  CANONICAL_RULE_SEVERITY_LEVELS
+  CANONICAL_RULE_SEVERITY_LEVELS,
+  FALLOW_CRAP_COVERAGE_MODES
 } from '../../core/auditConfigTypes.ts';
 import {
   type AuditorConfigFileRequirement,
@@ -130,6 +132,7 @@ export interface FallowIgnoreExportEntry {
 export const FALLOW_CYCLOMATIC_POLICIES = ['standard', 'literal-membership'] as const;
 export type FallowCyclomaticPolicy = (typeof FALLOW_CYCLOMATIC_POLICIES)[number];
 const VALID_CYCLOMATIC_POLICIES: ReadonlySet<string> = new Set<string>(FALLOW_CYCLOMATIC_POLICIES);
+const VALID_CRAP_COVERAGE_MODES: ReadonlySet<string> = new Set<string>(FALLOW_CRAP_COVERAGE_MODES);
 
 export interface FallowTypeAwareConfig {
   enabled?: boolean;
@@ -167,6 +170,7 @@ export interface FallowConfigSchema {
   health?: {
     maxCrap?: number;
     cyclomaticPolicy?: FallowCyclomaticPolicy;
+    crapCoverage?: FallowCrapCoverageMode;
   };
   architecture?: {
     sharedState?: boolean;
@@ -284,6 +288,22 @@ function validateFallowSchemaFields(
         file: '.fallowrc.json',
         line: 1,
         message: `Invalid value for health.cyclomaticPolicy in .fallowrc.json: '${String(parsed.health.cyclomaticPolicy)}'. Must be one of: 'standard', 'literal-membership'.`,
+        context: '.fallowrc.json'
+      });
+    }
+  }
+
+  if (parsed.health?.crapCoverage !== undefined) {
+    if (
+      typeof parsed.health.crapCoverage !== 'string' ||
+      !VALID_CRAP_COVERAGE_MODES.has(parsed.health.crapCoverage)
+    ) {
+      auditor.addViolation({
+        ruleId: 'fallow-config-syntax',
+        severity: 'error',
+        file: '.fallowrc.json',
+        line: 1,
+        message: `Invalid value for health.crapCoverage in .fallowrc.json: '${String(parsed.health.crapCoverage)}'. Must be one of: 'estimate', 'measured'.`,
         context: '.fallowrc.json'
       });
     }
@@ -979,6 +999,9 @@ function projectHealthConfig(
   if (fallow?.health?.cyclomaticPolicy !== undefined) {
     healthCfg['cyclomaticPolicy'] = fallow.health.cyclomaticPolicy;
   }
+  if (fallow?.health?.crapCoverage !== undefined) {
+    healthCfg['crapCoverage'] = fallow.health.crapCoverage;
+  }
   return healthCfg;
 }
 
@@ -1205,6 +1228,13 @@ function validateUndeclaredHealth(
     auditConfig.fallow?.health?.cyclomaticPolicy === undefined
   ) {
     allowedHealthKeys.add('cyclomaticPolicy');
+  }
+  if (
+    config.health.crapCoverage &&
+    VALID_CRAP_COVERAGE_MODES.has(config.health.crapCoverage) &&
+    auditConfig.fallow?.health?.crapCoverage === undefined
+  ) {
+    allowedHealthKeys.add('crapCoverage');
   }
 
   const healthDiffs = deepCompareSatelliteConfig({

@@ -148,8 +148,8 @@
       "sourceType": "github"
     },
     "fallow": {
-      "commit": "b458398a6d22c2e2e768da40697611a7a32323f1",
-      "computedHash": "44bf080a1856883446093c068c43a7bbe756bc09e0740e2def574340df013768",
+      "commit": "588b2043cf7d86ecb512e86b1fe51c196ea84d34",
+      "computedHash": "e7120a551ea346ed928aa2d7b48b84c9ff56c0e5cfe3b8abd10ab2a2516aefe9",
       "skillPath": "fallow/skills/fallow/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -169,8 +169,8 @@
       "sourceType": "github"
     },
     "fallow-setup": {
-      "commit": "b458398a6d22c2e2e768da40697611a7a32323f1",
-      "computedHash": "75537934f708cc44d537b180bca5e39cd6cea515bb2bfe85aec2dff4f49e6cb5",
+      "commit": "588b2043cf7d86ecb512e86b1fe51c196ea84d34",
+      "computedHash": "9984bc60fc95876077b310912a4f21f83af4a75c020ca66595a76c253724d230",
       "skillPath": "fallow/skills/fallow-setup/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -309,15 +309,15 @@
       "sourceType": "github"
     },
     "ponytail-help": {
-      "commit": "96608e078b2d5ea607c5c3b8b5a54d1c1fba6846",
-      "computedHash": "decfe28950443ddc04cf06badab1ebe325d149bc7dccdd3ce43ff8be27d92103",
+      "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "computedHash": "9e9a4a4b9a6f2b10d136e3336f06ed8cbcde047c96e585b010d5e2ca2df15bbd",
       "skillPath": "skills/ponytail-help/SKILL.md",
       "source": "DietrichGebert/ponytail",
       "sourceType": "github"
     },
     "ponytail-review": {
-      "commit": "96608e078b2d5ea607c5c3b8b5a54d1c1fba6846",
-      "computedHash": "fe7b781db99ce79d931cdc798b3fbccd84b82538de4a3fc5f6d9d466946d1458",
+      "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "computedHash": "d3129d8175cfd80911ffae9c0ee8685688a679dbe5c02428fc2bbce6de8e900d",
       "skillPath": "skills/ponytail-review/SKILL.md",
       "source": "DietrichGebert/ponytail",
       "sourceType": "github"

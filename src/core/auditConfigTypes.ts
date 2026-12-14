@@ -363,11 +363,15 @@ export const FALLOW_TARGET_PRIORITIES = [
 export type FallowTargetPriorityNamed = (typeof FALLOW_TARGET_PRIORITIES)[number];
 export type FallowTargetPriority = FallowTargetPriorityNamed | number;
 
+export const FALLOW_CRAP_COVERAGE_MODES = ['estimate', 'measured'] as const;
+export type FallowCrapCoverageMode = (typeof FALLOW_CRAP_COVERAGE_MODES)[number];
+
 export interface AuditFallowHealthConfig {
   readonly maxCrap?: number;
   readonly maxCyclomatic?: number;
   readonly maxCognitive?: number;
   readonly cyclomaticPolicy?: 'standard' | 'literal-membership';
+  readonly crapCoverage?: FallowCrapCoverageMode;
   readonly exemptPaths?: readonly string[];
 }
 
