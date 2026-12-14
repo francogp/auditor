@@ -93,10 +93,10 @@ Install `@francogp/auditor` in any consumer project (Vue/React applications, bac
 
 ### Direct Installation from GitHub via npm
 
-Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.23.4`):
+Install `@francogp/auditor` as a development dependency pinned to a release tag (e.g. `#v10.23.5`):
 
 ```bash
-npm install -D github:francogp/auditor#v10.23.4 --allow-git=all
+npm install -D github:francogp/auditor#v10.23.5 --allow-git=all
 ```
 
 The `--allow-git=all` flag is needed only on the first install (npm 12+ blocks git dependencies by default and fails with `EALLOWGIT`). Afterwards the pre-flight bootstrap writes `allow-git=all` to `.npmrc`, so subsequent installations work without flags.
@@ -106,7 +106,7 @@ Or declare it directly in `package.json` using a **pinned release tag** (floatin
 ```json
 {
   "devDependencies": {
-    "@francogp/auditor": "github:francogp/auditor#v10.23.4"
+    "@francogp/auditor": "github:francogp/auditor#v10.23.5"
   }
 }
 ```
@@ -160,9 +160,9 @@ auditor-update
 You can also target a specific release version (including major version upgrades):
 
 ```bash
-npm run auditor:update v10.23.4
+npm run auditor:update v10.23.5
 # or directly:
-auditor-update v10.23.4
+auditor-update v10.23.5
 ```
 
 `auditor-update` snapshots `package.json`, `package-lock.json`, and `.npmrc` (rolling them back cleanly on failure), pre-elevates declared dependency ranges to SSoT minimums while pruning stale `vite-plus`/`vitest`/`@vitest/*` lockfile clusters to prevent `ERESOLVE` peer conflicts, installs the pinned `@francogp/auditor` tag, synchronizes agent skills registration and environment scripts (`setup-windows.ps1`, `setup-linux.sh`), runs `auditor fix`, and automatically upgrades any declared production or development dependencies below the newly installed auditor's `peerDependencies` floors.
@@ -251,7 +251,7 @@ import { defineAuditConfig } from '@francogp/auditor';
 export default defineAuditConfig({
   name: 'MyProject',
   // Automatically synchronized by the auditor pre-flight bootstrap (SemVer + Build ID):
-  auditorVersion: '10.23.4-build.20261214-122603',
+  auditorVersion: '10.23.5-build.20261214-132023',
   paths: {
     enabled: true,
     srcRoots: ['src'],
@@ -314,7 +314,7 @@ When an AI coding agent (Antigravity, Claude, Cursor, Copilot, etc.) integrates,
 
 #### Step 1: Declare the Dependency
 
-Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.23.4"`), or install via `npm install -D github:francogp/auditor#v10.23.4 --allow-git=all`.
+Add `@francogp/auditor` to `devDependencies` in `package.json` pinned to an exact release tag (e.g. `"github:francogp/auditor#v10.23.5"`), or install via `npm install -D github:francogp/auditor#v10.23.5 --allow-git=all`.
 
 #### Step 2: Bootstrap the Environment
 
@@ -763,7 +763,7 @@ Registers `"node_modules/@francogp/auditor"` in `.agents/plugins.json` and synch
 ### 8.2. Skill Catalog Summary
 
 - **Architecture, Planning & Spec Governance**: `auditor`, `architecture`, `brainstorming`, `clean-code`, `codebase-design`, `context-engineering`, `domain-modeling`, `domain-type-first`, `handoff`, `implement-spec`, `improve-codebase-architecture`, `incremental-implementation`, `to-spec`.
-- **Vue 3, SFC, Styles & UI Craft**: `awesome-design-md`, `create-adaptable-composable`, `design-motion-principles`, `design-taste-frontend`, `frontend-design`, `pinia`, `scss-best-practices`, `vite`, `vue-best-practices`, `vue-debug-guides`, `vue-jsx-best-practices`, `vue-options-api-best-practices`, `vue-pinia-best-practices`, `vue-router-best-practices`, `vue-testing-best-practices`, `vueuse-functions`, `web-design-guidelines`.
+- **Vue 3, SFC, Styles & UI Craft**: `awesome-design-md`, `better-accessibility`, `better-colors`, `better-layout`, `better-typography`, `better-ui`, `create-adaptable-composable`, `frontend-design`, `pinia`, `scss-best-practices`, `vite`, `vue-best-practices`, `vue-debug-guides`, `vue-jsx-best-practices`, `vue-options-api-best-practices`, `vue-pinia-best-practices`, `vue-router-best-practices`, `vue-testing-best-practices`, `vueuse-functions`.
 - **GSAP UI Animation**: `gsap-core`, `gsap-frameworks`, `gsap-performance`, `gsap-plugins`, `gsap-react`, `gsap-scrolltrigger`, `gsap-timeline`, `gsap-utils`.
 - **Codebase Intelligence, Review & Optimization**: `code-review`, `code-simplification`, `fallow`, `fallow-review`, `fallow-setup`, `performance-optimization`, `ponytail`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`, `ponytail-review`.
 - **Security, Pentesting & Hardening**: `security-and-hardening`, `security-review`.

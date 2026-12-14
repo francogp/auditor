@@ -1,13 +1,17 @@
 import { defineConfig } from 'vite-plus';
 const LOCKED_SKILLS_IGNORE_PATTERNS = [
   '.agents/skills/awesome-design-md/**',
+  '.agents/skills/better-accessibility/**',
+  '.agents/skills/better-colors/**',
+  '.agents/skills/better-layout/**',
+  '.agents/skills/better-typography/**',
+  '.agents/skills/better-ui/**',
   '.agents/skills/ci-cd-and-automation/**',
   '.agents/skills/code-review/**',
   '.agents/skills/codebase-design/**',
   '.agents/skills/context-engineering/**',
   '.agents/skills/create-adaptable-composable/**',
   '.agents/skills/deep-research/**',
-  '.agents/skills/design-motion-principles/**',
   '.agents/skills/docker-agent-config/**',
   '.agents/skills/docker-agent-deploy/**',
   '.agents/skills/docker-agent-run/**',
@@ -49,7 +53,6 @@ const LOCKED_SKILLS_IGNORE_PATTERNS = [
   '.agents/skills/security-review/**',
   '.agents/skills/skill-creator/**',
   '.agents/skills/tdd/**',
-  '.agents/skills/unslop/**',
   '.agents/skills/valibot/**',
   '.agents/skills/vite/**',
   '.agents/skills/vitest/**',
@@ -59,8 +62,7 @@ const LOCKED_SKILLS_IGNORE_PATTERNS = [
   '.agents/skills/vue-pinia-best-practices/**',
   '.agents/skills/vue-router-best-practices/**',
   '.agents/skills/vue-testing-best-practices/**',
-  '.agents/skills/vueuse-functions/**',
-  '.agents/skills/web-design-guidelines/**'
+  '.agents/skills/vueuse-functions/**'
 ] as const;
 export default defineConfig({
   pack: {
