@@ -237,11 +237,11 @@ Governed by `validate_oxlint` (`@francogp/domain-type` GSAP rules) and `validate
    - Flags redundant else branches after `return` or `throw`.
    - Flags premature abstraction wrappers.
    - Restricts massive switch branching (>10 cases).
-5. **`validate_scss_architecture.ts`** (`architecture` suite, 21 rules):
+5. **`validate_scss_architecture.ts`** (`architecture` suite, 24 rules):
    - Enforces SCSS preprocessor architecture across Single File Components.
    - Governs `:deep()` selector scope, spacing grid tokens, theme tokens, and nesting depth (`<= 3` global, `<= 4` scoped).
    - Enforces 8 auto-fixable modern CSS/SCSS rules (`MODERN_SCSS_RULES`).
-   - Enforces 3 universal CSS animation hygiene AST rules (`scss-transition-all`, `scss-layout-property-animation`, `scss-will-change-in-keyframes`) and 5 GSAP-conditional AST rules (`scss-gsap-transform-important`, `scss-gsap-smooth-scroll`, `scss-gsap-stagger-for-loop`, `scss-gsap-auto-alpha-candidate`, `scss-gsap-svg-stroke-animation`) active only when `gsap` is declared in `package.json`.
+   - Enforces 5 universal CSS animation hygiene rules (`scss-transition-all`, `scss-layout-property-animation`, `scss-will-change-in-keyframes`, `scss-animation-reduced-motion-missing`, `scss-dead-keyframes`) and 6 GSAP-conditional rules (`scss-gsap-transform-important`, `scss-gsap-smooth-scroll`, `scss-gsap-stagger-for-loop`, `scss-gsap-auto-alpha-candidate`, `scss-gsap-svg-stroke-animation`, `scss-gsap-css-collision`) active only when `gsap` is declared in `package.json`. Compositor-only `@keyframes` (e.g. `pulse`, spinners) remain allowed when respecting `@media (prefers-reduced-motion: reduce)` and free of GSAP selector collisions.
    - Complementary Setup Guard (`validate_audit_config`, `phase: 'setup'`): `audit-config-untracked-style-root` flags `.scss`/`.css` files located outside `paths.stylesRoots` and `paths.srcRoots` (excluding `paths.testRoots`, `paths.e2eRoots`, `paths.demoRoots`, `coverage.exemptGlobs`, and `CANONICAL_SYSTEM_IGNORE_GLOBS`).
 
 ---

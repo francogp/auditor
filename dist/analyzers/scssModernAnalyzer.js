@@ -26,14 +26,17 @@ const MODERN_SCSS_RULES = [
 const UNIVERSAL_SCSS_ANIMATION_RULES = [
 	"scss-transition-all",
 	"scss-layout-property-animation",
-	"scss-will-change-in-keyframes"
+	"scss-will-change-in-keyframes",
+	"scss-animation-reduced-motion-missing",
+	"scss-dead-keyframes"
 ];
 const GSAP_SCSS_ANIMATION_RULES = [
 	"scss-gsap-transform-important",
 	"scss-gsap-smooth-scroll",
 	"scss-gsap-stagger-for-loop",
 	"scss-gsap-auto-alpha-candidate",
-	"scss-gsap-svg-stroke-animation"
+	"scss-gsap-svg-stroke-animation",
+	"scss-gsap-css-collision"
 ];
 const SCSS_ANIMATION_RULES = [...UNIVERSAL_SCSS_ANIMATION_RULES, ...GSAP_SCSS_ANIMATION_RULES];
 function parseDeclarationSegment(content, segStart, segEnd, lineOffsets) {
@@ -411,12 +414,12 @@ function isInsideKeyframes(ancestors) {
 		return sel.startsWith("@keyframes") || sel.startsWith("@-webkit-keyframes");
 	});
 }
+function isReducedMotionMediaSelector(rawSelector) {
+	const sel = rawSelector.toLowerCase();
+	return sel.startsWith("@media") && sel.includes("prefers-reduced-motion") && sel.includes("reduce");
+}
 function isInsideReducedMotionMedia(ancestors) {
-	return ancestors.some((a) => {
-		if (!a.isAtRule) return false;
-		const sel = a.selector.toLowerCase();
-		return sel.startsWith("@media") && sel.includes("prefers-reduced-motion") && sel.includes("reduce");
-	});
+	return ancestors.some((a) => a.isAtRule && isReducedMotionMediaSelector(a.selector));
 }
 function isScssLoopNode(node) {
 	if (!node.isAtRule) return false;
@@ -531,11 +534,184 @@ function checkAutoAlphaCandidate(rule, lineOffset, findings) {
 		fixable: false
 	});
 }
+const ANIMATION_KEYWORD_TOKENS = /* @__PURE__ */ new Set([
+	"none",
+	"initial",
+	"inherit",
+	"unset",
+	"revert",
+	"revert-layer",
+	"ease",
+	"linear",
+	"ease-in",
+	"ease-out",
+	"ease-in-out",
+	"step-start",
+	"step-end",
+	"infinite",
+	"normal",
+	"reverse",
+	"alternate",
+	"alternate-reverse",
+	"forwards",
+	"backwards",
+	"both",
+	"running",
+	"paused",
+	"!important"
+]);
+const GSAP_COLLISION_TRANSITION_PROPS = /* @__PURE__ */ new Set([
+	"transform",
+	"opacity",
+	"all"
+]);
+const REDUCED_MOTION_ANIMATION_PROPS = /* @__PURE__ */ new Set([
+	"animation",
+	"animation-name",
+	"animation-duration",
+	"animation-iteration-count",
+	"animation-play-state"
+]);
+function isGlobalReducedMotionResetSelector(selector) {
+	return selector.split(",").map((part) => part.trim().toLowerCase()).some((part) => part === "*" || part === "*::before" || part === "*::after" || ROOT_SCROLLER_SELECTORS.has(part));
+}
+function extractKeyframeNamesFromAnimationDecl(rawValue) {
+	const parsed = valueParser(rawValue.trim());
+	const names = [];
+	for (const node of parsed.nodes) {
+		if (node.type === "string") {
+			const unquoted = node.value.trim();
+			if (unquoted) names.push(unquoted);
+			continue;
+		}
+		if (node.type !== "word") continue;
+		const raw = node.value;
+		const lower = raw.toLowerCase();
+		if (ANIMATION_KEYWORD_TOKENS.has(lower)) continue;
+		if (raw.startsWith("$") || /^[+-]?(?:\d+\.?\d*|\.\d+)(?:s|ms)?$/i.test(raw)) continue;
+		names.push(raw.replace(/^['"]|['"]$/g, ""));
+	}
+	return names;
+}
+function isDisabledMotionValue(rawValue) {
+	const word = isSingleWordValue(rawValue.replace(/!important\s*$/i, ""));
+	return word === "none" || ZERO_TIME_VALUES.has(word);
+}
+const TRANSITION_NON_PROP_KEYWORDS = /* @__PURE__ */ new Set([
+	"ease",
+	"linear",
+	"ease-in",
+	"ease-out",
+	"ease-in-out",
+	"step-start",
+	"step-end",
+	"allow-discrete",
+	"normal",
+	"none",
+	"!important"
+]);
+function hasImplicitTransitionAll(rawValue) {
+	for (const segment of rawValue.split(",")) {
+		const parsed = valueParser(segment.trim());
+		let hasTime = false;
+		let hasExplicitProp = false;
+		for (const node of parsed.nodes) {
+			if (node.type !== "word") continue;
+			const lower = node.value.toLowerCase();
+			if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:s|ms)$/i.test(lower)) hasTime = true;
+			else if (!TRANSITION_NON_PROP_KEYWORDS.has(lower) && !lower.startsWith("$")) hasExplicitProp = true;
+		}
+		if (hasTime && !hasExplicitProp) return true;
+	}
+	return false;
+}
+function combineScssSelectors(parentSelector, childSelector) {
+	if (!parentSelector) return childSelector;
+	const parentBranches = parentSelector.split(",").map((p) => p.trim()).filter(Boolean);
+	const childBranches = childSelector.split(",").map((c) => c.trim()).filter(Boolean);
+	const combined = [];
+	for (const p of parentBranches) for (const c of childBranches) combined.push(c.includes("&") ? c.replace(/&/g, p) : `${p} ${c}`);
+	return combined.join(", ");
+}
+function resolveFullSelector(rule, ancestors) {
+	let current = "";
+	for (const anc of ancestors) if (!anc.isAtRule) current = combineScssSelectors(current, anc.selector.trim());
+	if (!rule.isAtRule) current = combineScssSelectors(current, rule.selector.trim());
+	return current;
+}
+function recordReducedMotionSelector(selector, meta) {
+	meta.reducedMotionSelectors.push(selector);
+	if (isGlobalReducedMotionResetSelector(selector)) meta.hasGlobalReducedMotionReset = true;
+}
+function collectAtRuleMotionMetadata(rule, ancestors, lineOffset, meta) {
+	const selTrimmed = rule.selector.trim();
+	const selLower = selTrimmed.toLowerCase();
+	if (selLower.startsWith("@keyframes ") || selLower.startsWith("@-webkit-keyframes ")) {
+		const name = selTrimmed.replace(/^@(?:-\w+-)?keyframes\s+/i, "").trim().replace(/^['"]|['"]$/g, "");
+		if (name && !name.startsWith("#{")) meta.declaredKeyframes.push({
+			name,
+			line: lineOffset + rule.line - 1
+		});
+		return;
+	}
+	if (isReducedMotionMediaSelector(selTrimmed) && rule.declarations.some((d) => REDUCED_MOTION_ANIMATION_PROPS.has(d.prop))) {
+		const parentSelector = resolveFullSelector(rule, ancestors);
+		if (parentSelector) recordReducedMotionSelector(parentSelector, meta);
+	}
+}
+function collectDeclarationMotionMetadata(fullSelector, decl, lineOffset, meta) {
+	const line = lineOffset + decl.line - 1;
+	if ((decl.prop === "animation" || decl.prop === "animation-name") && !isDisabledMotionValue(decl.value)) {
+		const keyframeNames = extractKeyframeNamesFromAnimationDecl(decl.value);
+		meta.animationUsages.push({
+			selector: fullSelector,
+			keyframeNames,
+			line
+		});
+		meta.cssMotionTargets.push({
+			selector: fullSelector,
+			kind: "animation",
+			properties: ["animation"],
+			line
+		});
+		return;
+	}
+	if ((decl.prop === "transition" || decl.prop === "transition-property") && !isDisabledMotionValue(decl.value)) {
+		const matched = extractTransitionTargetProps(decl.value).filter((p) => GSAP_COLLISION_TRANSITION_PROPS.has(p));
+		if (decl.prop === "transition" && !matched.includes("all") && hasImplicitTransitionAll(decl.value)) matched.push("all");
+		if (matched.length > 0) meta.cssMotionTargets.push({
+			selector: fullSelector,
+			kind: "transition",
+			properties: matched,
+			line
+		});
+	}
+}
+function collectScssMotionMetadataOnRule(rule, ancestors, lineOffset, meta) {
+	if (rule.isAtRule) {
+		collectAtRuleMotionMetadata(rule, ancestors, lineOffset, meta);
+		return;
+	}
+	if (isInsideKeyframes(ancestors)) return;
+	const fullSelector = resolveFullSelector(rule, ancestors);
+	if (isInsideReducedMotionMedia(ancestors)) {
+		if (rule.declarations.some((d) => REDUCED_MOTION_ANIMATION_PROPS.has(d.prop))) recordReducedMotionSelector(fullSelector, meta);
+		return;
+	}
+	for (const decl of rule.declarations) collectDeclarationMotionMetadata(fullSelector, decl, lineOffset, meta);
+}
 function analyzeModernScss(styleContent, lineOffset, enableFix, options) {
 	const lineOffsets = computeRawLineOffsets(styleContent);
 	const parsed = parseScssBlockNodes(styleContent, 0, styleContent.length, lineOffsets);
 	const ms = enableFix ? new MagicString(styleContent) : null;
 	const findings = [];
+	const motionMetadata = {
+		declaredKeyframes: [],
+		animationUsages: [],
+		reducedMotionSelectors: [],
+		hasGlobalReducedMotionReset: false,
+		cssMotionTargets: []
+	};
 	const hasGsap = options?.hasGsap === true;
 	let mutated = false;
 	walkScssRules(parsed.children, (rule, siblings, ancestors) => {
@@ -548,11 +724,13 @@ function analyzeModernScss(styleContent, lineOffset, enableFix, options) {
 		if (checkUniversalExpensiveSelectorsOnRule(rule, lineOffset, ms, findings)) mutated = true;
 		checkUniversalScssAnimationRules(rule, ancestors, lineOffset, findings);
 		if (hasGsap) checkGsapScssAnimationRules(rule, ancestors, lineOffset, findings);
+		collectScssMotionMetadataOnRule(rule, ancestors, lineOffset, motionMetadata);
 	});
 	if (checkDarkModeColorScheme(parsed.children, lineOffset, ms, findings)) mutated = true;
 	return {
 		findings,
-		fixedContent: mutated && ms ? ms.toString() : void 0
+		fixedContent: mutated && ms ? ms.toString() : void 0,
+		motionMetadata
 	};
 }
 export { GSAP_SCSS_ANIMATION_RULES, MODERN_SCSS_RULES, SCSS_ANIMATION_RULES, UNIVERSAL_SCSS_ANIMATION_RULES, analyzeModernScss, parseScssBlockNodes };

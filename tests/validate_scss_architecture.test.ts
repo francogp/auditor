@@ -467,4 +467,419 @@ describe('ValidateScssArchitectureAuditor Conformance & Rule Detection', () => {
       expect(analysis.findings.some((f) => f.ruleId === 'scss-gsap-stagger-for-loop')).toBe(true);
     });
   });
+
+  describe('@keyframes, reduced-motion, and GSAP collision governance', () => {
+    function setupKeyframesProject(
+      files: Readonly<Record<string, string>>,
+      withGsap: boolean
+    ): void {
+      const pkg = {
+        name: 'temp-scss-keyframes-app',
+        version: '1.0.0',
+        dependencies: withGsap ? { gsap: '^3.15.0', vue: '^3.5.0' } : { vue: '^3.5.0' }
+      };
+      fs.writeFileSync(path.join(tempDir, 'package.json'), JSON.stringify(pkg, null, 2), 'utf-8');
+
+      const auditDir = path.join(tempDir, '.auditor');
+      fs.mkdirSync(auditDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(auditDir, 'audit.config.ts'),
+        `export default {
+          name: 'temp-scss-keyframes-app',
+          paths: {
+            enabled: true,
+            srcRoots: ['src'],
+            codeRoots: ['src'],
+            componentsRoots: ['src/components'],
+            viewsRoots: ['src/views']
+          },
+          scssArchitecture: { enabled: true }
+        };\n`,
+        'utf-8'
+      );
+
+      for (const [relPath, content] of Object.entries(files)) {
+        const absPath = path.join(tempDir, relPath);
+        fs.mkdirSync(path.dirname(absPath), { recursive: true });
+        fs.writeFileSync(absPath, content, 'utf-8');
+      }
+    }
+
+    it('allows legitimate compositor-only @keyframes (pulse/spinner) when prefers-reduced-motion is handled', async () => {
+      setupKeyframesProject(
+        {
+          'src/styles/main.scss': `
+@keyframes pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+.status-badge {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-badge {
+    animation: none;
+  }
+}
+`
+        },
+        true
+      );
+
+      const auditor = new ValidateScssArchitectureAuditor({ projectRoot: tempDir });
+      await auditor.runAudit();
+      const result = await auditor.finishAudit();
+
+      expect(result.status).toBe('passed');
+      expect(result.findings).toHaveLength(0);
+    });
+
+    it('detects scss-animation-reduced-motion-missing when neither local nor global reset exists', async () => {
+      setupKeyframesProject(
+        {
+          'src/styles/login.scss': `
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.login-card {
+  animation: fade-in 0.3s ease-out;
+}
+`
+        },
+        true
+      );
+
+      const auditor = new ValidateScssArchitectureAuditor({ projectRoot: tempDir });
+      await auditor.runAudit();
+      const result = await auditor.finishAudit();
+
+      const missingReducedMotion = result.findings.filter(
+        (f) => f.ruleId === 'scss-animation-reduced-motion-missing'
+      );
+      expect(missingReducedMotion).toHaveLength(1);
+      expect(missingReducedMotion[0]?.file).toBe('src/styles/login.scss');
+    });
+
+    it('allows component animations when a project-wide reduced-motion reset exists', async () => {
+      setupKeyframesProject(
+        {
+          'src/styles/reset.scss': `
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+`,
+          'src/components/Spinner.vue': `
+<template>
+  <div class="spinner" />
+</template>
+<style lang="scss" scoped>
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.spinner {
+  animation: spin 1s linear infinite;
+}
+</style>
+`
+        },
+        true
+      );
+
+      const auditor = new ValidateScssArchitectureAuditor({ projectRoot: tempDir });
+      await auditor.runAudit();
+      const result = await auditor.finishAudit();
+
+      const missingReducedMotion = result.findings.filter(
+        (f) => f.ruleId === 'scss-animation-reduced-motion-missing'
+      );
+      expect(missingReducedMotion).toHaveLength(0);
+    });
+
+    it('detects scss-dead-keyframes for unused @keyframes declarations across SCSS and Vue files', async () => {
+      setupKeyframesProject(
+        {
+          'src/styles/_style.scss': `
+@keyframes slide-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+.active-badge {
+  animation: pulse 2s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active-badge {
+    animation: none;
+  }
+}
+`
+        },
+        false
+      );
+
+      const auditor = new ValidateScssArchitectureAuditor({ projectRoot: tempDir });
+      await auditor.runAudit();
+      const result = await auditor.finishAudit();
+
+      const deadKeyframes = result.findings.filter((f) => f.ruleId === 'scss-dead-keyframes');
+      expect(deadKeyframes).toHaveLength(1);
+      expect(deadKeyframes[0]?.message).toContain('slide-in-right');
+    });
+
+    it('detects scss-gsap-css-collision when CSS animation or transition targets a selector animated by GSAP', async () => {
+      setupKeyframesProject(
+        {
+          'src/styles/_style.scss': `
+@keyframes slide-down {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.notification-item {
+  animation: slide-down 0.25s ease-out;
+}
+
+.modal-card {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-item {
+    animation: none;
+  }
+}
+`,
+          'src/components/NotificationCenter.vue': `
+<script setup lang="ts">
+import gsap from 'gsap';
+import { onMounted } from 'vue';
+
+onMounted(() => {
+  gsap.from('.notification-item', { y: -12, opacity: 0, duration: 0.3 });
+  gsap.to('.modal-card', { scale: 1, opacity: 1, duration: 0.25 });
+});
+</script>
+<template>
+  <div class="notification-item" />
+  <div class="modal-card" />
+</template>
+`
+        },
+        true
+      );
+
+      const auditor = new ValidateScssArchitectureAuditor({ projectRoot: tempDir });
+      await auditor.runAudit();
+      const result = await auditor.finishAudit();
+
+      const collisions = result.findings.filter((f) => f.ruleId === 'scss-gsap-css-collision');
+      expect(collisions).toHaveLength(2);
+      expect(collisions.some((f) => f.message.includes('.notification-item'))).toBe(true);
+      expect(collisions.some((f) => f.message.includes('.modal-card'))).toBe(true);
+    });
+
+    it('handles nested @media reduced-motion, quoted keyframes, SCSS & parent selectors, and per-selector reduced-motion', async () => {
+      setupKeyframesProject(
+        {
+          'src/styles/edge-cases.scss': `
+@keyframes "pulse" {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+.badge {
+  animation: "pulse" 2s infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.unprotected {
+  animation: "pulse" 1s infinite;
+}
+
+.card {
+  &--active {
+    transition: transform 0.2s ease;
+  }
+  &:hover {
+    transition: opacity 0.2s ease;
+  }
+}
+`,
+          'src/components/CardPanel.vue': `
+<script setup lang="ts">
+import gsap from 'gsap';
+import { onMounted } from 'vue';
+
+onMounted(() => {
+  gsap.to('.card--active', { y: -4, duration: 0.2 });
+  gsap.to('.card', { opacity: 1, duration: 0.2 });
+});
+</script>
+<template>
+  <div class="card card--active" />
+</template>
+`
+        },
+        true
+      );
+
+      const auditor = new ValidateScssArchitectureAuditor({ projectRoot: tempDir });
+      await auditor.runAudit();
+      const result = await auditor.finishAudit();
+
+      const deadKeyframes = result.findings.filter((f) => f.ruleId === 'scss-dead-keyframes');
+      expect(deadKeyframes).toHaveLength(0);
+
+      const missingReduced = result.findings.filter(
+        (f) => f.ruleId === 'scss-animation-reduced-motion-missing'
+      );
+      expect(missingReduced).toHaveLength(1);
+      expect(missingReduced[0]?.line).toBe(15);
+
+      const collisions = result.findings.filter((f) => f.ruleId === 'scss-gsap-css-collision');
+      expect(collisions).toHaveLength(2);
+      expect(collisions.some((f) => f.message.includes('.card--active'))).toBe(true);
+      expect(collisions.some((f) => f.message.includes('.card'))).toBe(true);
+    });
+
+    it('detects implicit transition: 0.2s ease GSAP collisions, skips non-conflicting color transitions, ignores commented GSAP calls, and checks all branches of comma selectors', async () => {
+      setupKeyframesProject(
+        {
+          'src/styles/keyframes.scss': `
+@keyframes cross-file-glow {
+  from { opacity: 0.5; }
+  to { opacity: 1; }
+}
+`,
+          'src/styles/components.scss': `
+.safe-btn {
+  animation: none !important;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.safe-zero {
+  animation: 0s !important;
+}
+
+.implicit-all-card {
+  transition: 0.2s ease;
+}
+
+.pseudo-el::before {
+  transition: opacity 0.2s ease;
+}
+
+.covered-a, .uncovered-b {
+  animation: cross-file-glow 1.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .covered-a {
+    animation: none;
+  }
+}
+`,
+          'src/composables/useMotion.ts': `
+import gsap from 'gsap';
+
+export function animateUi(): void {
+  // gsap.to('.safe-btn', { opacity: 0 });
+  /* gsap.to('.pseudo-el', { opacity: 0 }); */
+  gsap.to('.safe-btn', { y: -2, duration: 0.2 });
+  gsap.to('.implicit-all-card', { opacity: 1, duration: 0.2 });
+  gsap.to('.pseudo-el', { scale: 1.02, duration: 0.2 });
+}
+`
+        },
+        true
+      );
+
+      const auditor = new ValidateScssArchitectureAuditor({ projectRoot: tempDir });
+      await auditor.runAudit();
+      const result = await auditor.finishAudit();
+
+      const deadKeyframes = result.findings.filter((f) => f.ruleId === 'scss-dead-keyframes');
+      expect(deadKeyframes).toHaveLength(0);
+
+      const missingReduced = result.findings.filter(
+        (f) => f.ruleId === 'scss-animation-reduced-motion-missing'
+      );
+      expect(missingReduced).toHaveLength(1);
+
+      const collisions = result.findings.filter((f) => f.ruleId === 'scss-gsap-css-collision');
+      expect(collisions).toHaveLength(1);
+      expect(collisions[0]?.message).toContain('.implicit-all-card');
+    });
+
+    it('recognizes script-referenced @keyframes and honors exemptPaths for GSAP collision script scanning', async () => {
+      setupKeyframesProject(
+        {
+          'src/styles/app.scss': `
+@keyframes script-driven-shimmer {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
+}
+
+.exempt-card {
+  transition: transform 0.2s ease;
+}
+`,
+          'src/composables/shimmer.ts': `
+export function applyShimmer(el: HTMLElement): void {
+  el.style.animationName = 'script-driven-shimmer';
+}
+`,
+          'src/legacy/exemptMotion.ts': `
+import gsap from 'gsap';
+
+export function animateLegacy(): void {
+  gsap.to('.exempt-card', { y: 10, duration: 0.2 });
+}
+`
+        },
+        true
+      );
+
+      fs.writeFileSync(
+        path.join(tempDir, '.auditor', 'audit.config.json'),
+        JSON.stringify({
+          name: 'temp-scss-keyframes-app',
+          paths: {
+            enabled: true,
+            srcRoots: ['src'],
+            codeRoots: ['src'],
+            componentsRoots: ['src/components'],
+            viewsRoots: ['src/views']
+          },
+          scssArchitecture: {
+            enabled: true,
+            exemptPaths: ['src/legacy/**']
+          }
+        }),
+        'utf-8'
+      );
+
+      const auditor = new ValidateScssArchitectureAuditor({ projectRoot: tempDir });
+      await auditor.runAudit();
+      const result = await auditor.finishAudit();
+
+      expect(result.findings.filter((f) => f.ruleId === 'scss-dead-keyframes')).toHaveLength(0);
+      expect(result.findings.filter((f) => f.ruleId === 'scss-gsap-css-collision')).toHaveLength(0);
+    });
+  });
 });

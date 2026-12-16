@@ -1,12 +1,17 @@
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
+import ts from "typescript";
 import { GSAP_SCSS_ANIMATION_RULES, MODERN_SCSS_RULES, SCSS_ANIMATION_RULES, UNIVERSAL_SCSS_ANIMATION_RULES, analyzeModernScss } from "../../analyzers/scssModernAnalyzer.js";
+import { SharedAstContext } from "../../core/astContext.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, FileScanAuditor, LIGHT_RULE_CAPABILITIES, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
+import { isTestPath } from "../../core/auditTestPredicates.js";
 import { hasPackageDependency } from "../../core/packageJson.js";
+import { isPathExempt } from "../../core/reportUtils.js";
+import { toPosixRelative } from "../../core/safePath.js";
 import { stripCommentsAndStrings } from "../../core/scannerUtils.js";
 import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
 // src/suites/architecture/validate_scss_architecture.ts
@@ -25,9 +30,27 @@ const SCANNABLE_EXTS = /* @__PURE__ */ new Set([
 	".vue",
 	".css"
 ]);
+const CROSS_FILE_SCSS_RULES = /* @__PURE__ */ new Set([
+	"scss-animation-reduced-motion-missing",
+	"scss-dead-keyframes",
+	"scss-gsap-css-collision"
+]);
+const GSAP_TWEEN_METHODS = /* @__PURE__ */ new Set([
+	"to",
+	"from",
+	"fromTo",
+	"set"
+]);
+const GSAP_CALLER_NAME_REGEX = /^(?:gsap|[a-zA-Z_$][\w$]*[Tt]l|tl|[a-zA-Z_$][\w$]*[Tt]imeline|timeline|tween)$/;
+const ANIMATION_PROP_NAMES = /* @__PURE__ */ new Set(["animation", "animationName"]);
 var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 	hasGsap;
 	gsapNotApplicableMarked = false;
+	fileMotionMetadata = /* @__PURE__ */ new Map();
+	vueScriptContents = /* @__PURE__ */ new Map();
+	gsapTargetSelectors = /* @__PURE__ */ new Map();
+	scriptAnimationTokens = /* @__PURE__ */ new Set();
+	hasGlobalReducedMotionReset = false;
 	constructor(options = {}) {
 		const scssRoots = resolveFileScanRoots(options);
 		const scssConfig = getAuditConfig(scssRoots.effectiveRoot);
@@ -75,11 +98,14 @@ var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 				"scss-transition-all": "Avoid transition: all",
 				"scss-layout-property-animation": "Avoid animating layout CSS properties",
 				"scss-will-change-in-keyframes": "Avoid will-change inside @keyframes",
+				"scss-animation-reduced-motion-missing": "CSS animation lacks reduced-motion",
+				"scss-dead-keyframes": "Unused @keyframes declaration",
 				"scss-gsap-transform-important": "Avoid transform !important with GSAP",
 				"scss-gsap-smooth-scroll": "Avoid root scroll-behavior: smooth",
 				"scss-gsap-stagger-for-loop": "Use GSAP stagger instead of @for delay",
 				"scss-gsap-auto-alpha-candidate": "Use GSAP autoAlpha instead of CSS",
-				"scss-gsap-svg-stroke-animation": "Use DrawSVGPlugin for stroke-dashoffset"
+				"scss-gsap-svg-stroke-animation": "Use DrawSVGPlugin for stroke-dashoffset",
+				"scss-gsap-css-collision": "CSS animation conflicts with GSAP"
 			},
 			ruleRemediations: {
 				"raw-css-in-sfc": "📖 REMEDIATION GUIDE: raw-css-in-sfc\n1. Root Cause: A `<style>` tag was found in a Vue SFC without the `lang=\"scss\"` attribute. Framework architecture standardizes the SCSS preprocessor across all components.\n2. Diagnosis: Locate the `<style>` tag in the Vue component.\n3. Canonical Solution: Add `lang=\"scss\"` (and `scoped` where appropriate): `<style lang=\"scss\" scoped>`.\n4. Example / Auto-fix command:\n   ❌ Incorrect: `<style scoped>`\n   ✅ Correct:   `<style lang=\"scss\" scoped>`",
@@ -102,7 +128,10 @@ var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 				"scss-gsap-smooth-scroll": "📖 REMEDIATION GUIDE: scss-gsap-smooth-scroll\n1. Root Cause: `scroll-behavior: smooth` on `html`, `body`, or `:root` fights GSAP `ScrollTrigger` and `ScrollSmoother` velocity calculations and programmatic scroll jumps.\n2. Diagnosis: Locate `scroll-behavior: smooth` on root scroller selectors.\n3. Canonical Solution: Remove CSS root `scroll-behavior: smooth` and register GSAP `ScrollToPlugin` for animated anchor jumps.\n4. Example:\n   ❌ Incorrect: `html { scroll-behavior: smooth; }`\n   ✅ Correct:   `gsap.registerPlugin(ScrollToPlugin); gsap.to(window, { scrollTo: \"#section\", duration: 0.6 });`",
 				"scss-gsap-stagger-for-loop": "📖 REMEDIATION GUIDE: scss-gsap-stagger-for-loop\n1. Root Cause: `@for` / `@each` loops emitting static `transition-delay` or `animation-delay` values duplicate work better handled by GSAP `stagger` and cannot adapt dynamically to filtered or reordered elements.\n2. Diagnosis: Inspect the `@for` or `@each` block generating `transition-delay` / `animation-delay`.\n3. Canonical Solution: Replace SCSS delay loops with `gsap.from(items, { opacity: 0, y: 16, stagger: 0.06 })`.\n4. Example:\n   ❌ Incorrect: `@for $i from 1 through 6 { .item:nth-child(#{$i}) { transition-delay: #{$i * 50}ms; } }`\n   ✅ Correct:   `gsap.from(\".item\", { autoAlpha: 0, y: 16, duration: 0.4, stagger: 0.05 });`",
 				"scss-gsap-auto-alpha-candidate": "📖 REMEDIATION GUIDE: scss-gsap-auto-alpha-candidate\n1. Root Cause: Combining `opacity: 0`, `visibility: hidden` (or `pointer-events: none`), and a CSS `transition` on `opacity`/`visibility` in a GSAP project duplicates GSAP `autoAlpha` and risks conflicting transitions.\n2. Diagnosis: Locate the rule block combining `opacity: 0` with `visibility: hidden` / `pointer-events: none` and `transition`.\n3. Canonical Solution: Animate visibility reveals with GSAP `autoAlpha` (`gsap.set(el, { autoAlpha: 0 })` and `gsap.to(el, { autoAlpha: 1 })`).\n4. Example:\n   ❌ Incorrect: `.modal { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }`\n   ✅ Correct:   `gsap.to(\".modal\", { autoAlpha: 1, duration: 0.3, ease: \"power2.out\" });`",
-				"scss-gsap-svg-stroke-animation": "📖 REMEDIATION GUIDE: scss-gsap-svg-stroke-animation\n1. Root Cause: Animating `stroke-dashoffset` in CSS `transition` or `@keyframes` requires brittle hardcoded path lengths and breaks across SVG viewport scaling.\n2. Diagnosis: Inspect the `stroke-dashoffset` animation in `transition` or `@keyframes`.\n3. Canonical Solution: Register GSAP `DrawSVGPlugin` (`gsap.registerPlugin(DrawSVGPlugin)`) and animate `{ drawSVG: \"0% 100%\" }`.\n4. Example:\n   ❌ Incorrect: `@keyframes draw { from { stroke-dashoffset: 320; } to { stroke-dashoffset: 0; } }`\n   ✅ Correct:   `gsap.registerPlugin(DrawSVGPlugin); gsap.from(\".path\", { drawSVG: 0, duration: 0.8 });`"
+				"scss-gsap-svg-stroke-animation": "📖 REMEDIATION GUIDE: scss-gsap-svg-stroke-animation\n1. Root Cause: Animating `stroke-dashoffset` in CSS `transition` or `@keyframes` requires brittle hardcoded path lengths and breaks across SVG viewport scaling.\n2. Diagnosis: Inspect the `stroke-dashoffset` animation in `transition` or `@keyframes`.\n3. Canonical Solution: Register GSAP `DrawSVGPlugin` (`gsap.registerPlugin(DrawSVGPlugin)`) and animate `{ drawSVG: \"0% 100%\" }`.\n4. Example:\n   ❌ Incorrect: `@keyframes draw { from { stroke-dashoffset: 320; } to { stroke-dashoffset: 0; } }`\n   ✅ Correct:   `gsap.registerPlugin(DrawSVGPlugin); gsap.from(\".path\", { drawSVG: 0, duration: 0.8 });`",
+				"scss-animation-reduced-motion-missing": "📖 REMEDIATION GUIDE: scss-animation-reduced-motion-missing\n1. Root Cause: A CSS `animation` or `animation-name` was declared without a local or global `@media (prefers-reduced-motion: reduce)` override, ignoring user motion accessibility preferences.\n2. Diagnosis: Inspect the `animation` declaration at the reported line.\n3. Canonical Solution: Add a `@media (prefers-reduced-motion: reduce)` rule disabling or attenuating the animation (`animation: none;` or `animation-duration: 0.01ms !important;`), or define a global reset in your base stylesheet.\n4. Example:\n   ✅ Correct:   `@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }`",
+				"scss-dead-keyframes": "📖 REMEDIATION GUIDE: scss-dead-keyframes\n1. Root Cause: A `@keyframes` declaration exists in a stylesheet but is never referenced by any `animation` or `animation-name` property across the project.\n2. Diagnosis: Locate the unused `@keyframes` block at the reported line.\n3. Canonical Solution: Remove the dead `@keyframes` declaration or wire it to its target selector.\n4. Example:\n   ❌ Dead:  `@keyframes unused-slide { from { opacity: 0; } to { opacity: 1; } }`\n   ✅ Clean: Deleted from stylesheet.",
+				"scss-gsap-css-collision": "📖 REMEDIATION GUIDE: scss-gsap-css-collision\n1. Root Cause: A selector animated by GSAP (`gsap.to`/`from`/`fromTo`/`set`) also declares CSS `animation` or `transition` on `transform`/`opacity`/`all`, causing frame fighting and stutter.\n2. Diagnosis: Locate the conflicting CSS `animation` or `transition` on the reported selector.\n3. Canonical Solution: Remove the CSS `animation` / `transition` on `transform` and `opacity` from elements orchestrated by GSAP, keeping CSS transitions strictly on non-GSAP properties (like `color` or `border-color`).\n4. Example:\n   ❌ Conflict: `.card { animation: slide-down 0.3s; }` + `gsap.from(\".card\", { y: -12, opacity: 0 })`\n   ✅ Clean:    Manage the full motion lifecycle in GSAP only."
 			},
 			ruleCapabilities: createRuleCapabilities(SCSS_ARCHITECTURE_RULES, LIGHT_RULE_CAPABILITIES),
 			projectRoot: scssRoots.effectiveRoot,
@@ -110,6 +139,23 @@ var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 			exemptPaths: scssConfig.scssArchitecture?.exemptPaths
 		});
 		this.hasGsap = hasGsap;
+	}
+	async runAudit(astContext) {
+		this.fileMotionMetadata.clear();
+		this.vueScriptContents.clear();
+		this.gsapTargetSelectors.clear();
+		this.scriptAnimationTokens.clear();
+		this.hasGlobalReducedMotionReset = false;
+		await super.runAudit(astContext);
+		if (this.isSuiteGatingDisabled("SCSS architecture disabled in config")) return;
+		const effectiveAst = astContext ?? new SharedAstContext();
+		for (const [relPath, scripts] of this.vueScriptContents) for (let i = 0; i < scripts.length; i++) {
+			const virtualPath = `${path.resolve(this.projectRoot, relPath)}.__script_${i}.ts`;
+			const sf = effectiveAst.getSourceFile(virtualPath, scripts[i]);
+			this.collectScriptMotionRefsFromAst(relPath, sf);
+		}
+		this.collectScriptMotionRefsFromSourceFiles(effectiveAst);
+		this.evaluateCrossFileMotionRules();
 	}
 	scanFile(relPath, content) {
 		const isVueSfc = relPath.endsWith(".vue");
@@ -126,6 +172,7 @@ var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 		});
 		if (isVueSfc) {
 			const sfc = parseVueSfcBlocks(content);
+			if (sfc.scripts.length > 0) this.vueScriptContents.set(relPath, sfc.scripts.map((s) => s.content));
 			let updatedSfc = content;
 			let sfcMutated = false;
 			for (let i = sfc.styles.length - 1; i >= 0; i--) {
@@ -155,20 +202,30 @@ var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 			this.auditExcessiveScssNesting(relPath, styleContent, startLine, isScoped);
 		});
 		const modernRes = analyzeModernScss(styleContent, startLine, isFix, { hasGsap: this.hasGsap });
+		const existingMeta = this.fileMotionMetadata.get(relPath) ?? [];
+		existingMeta.push(modernRes.motionMetadata);
+		this.fileMotionMetadata.set(relPath, existingMeta);
+		if (modernRes.motionMetadata.hasGlobalReducedMotionReset) this.hasGlobalReducedMotionReset = true;
 		const activeRules = this.hasGsap ? [...MODERN_SCSS_RULES, ...SCSS_ANIMATION_RULES] : [...MODERN_SCSS_RULES, ...UNIVERSAL_SCSS_ANIMATION_RULES];
-		for (const ruleId of activeRules) this.runSubAuditorSync(ruleId, () => {
-			for (const finding of modernRes.findings) {
-				if (finding.ruleId !== ruleId) continue;
-				this.addViolation({
-					ruleId: finding.ruleId,
-					severity: "error",
-					file: relPath,
-					line: finding.line,
-					message: finding.message,
-					fixable: finding.fixable
-				});
+		for (const ruleId of activeRules) {
+			if (CROSS_FILE_SCSS_RULES.has(ruleId)) {
+				this.runSubAuditorSync(ruleId, () => {});
+				continue;
 			}
-		});
+			this.runSubAuditorSync(ruleId, () => {
+				for (const finding of modernRes.findings) {
+					if (finding.ruleId !== ruleId) continue;
+					this.addViolation({
+						ruleId: finding.ruleId,
+						severity: "error",
+						file: relPath,
+						line: finding.line,
+						message: finding.message,
+						fixable: finding.fixable
+					});
+				}
+			});
+		}
 		if (isFix && modernRes.fixedContent !== void 0) onFixed(modernRes.fixedContent);
 	}
 	auditRawCssInSfc(relPath, content) {
@@ -281,6 +338,150 @@ var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 			});
 		});
 	}
+	collectScriptMotionRefsFromAst(relPath, sf) {
+		const gsapSelectors = this.gsapTargetSelectors.get(relPath) ?? /* @__PURE__ */ new Set();
+		const visit = (node) => {
+			if (this.hasGsap && ts.isCallExpression(node)) {
+				const selectorText = extractGsapCallLiteralSelector(node);
+				if (selectorText) for (const part of selectorText.split(",")) {
+					const trimmed = part.trim();
+					if (trimmed) gsapSelectors.add(trimmed);
+				}
+			}
+			const animValue = extractScriptAnimationPropertyValue(node);
+			if (animValue) {
+				for (const token of animValue.split(/[\s,]+/)) if (token) this.scriptAnimationTokens.add(token);
+			}
+			ts.forEachChild(node, visit);
+		};
+		ts.forEachChild(sf, visit);
+		if (gsapSelectors.size > 0) this.gsapTargetSelectors.set(relPath, gsapSelectors);
+	}
+	collectScriptMotionRefsFromSourceFiles(astContext) {
+		const srcRoots = getAuditConfig(this.projectRoot).paths.srcRoots ?? [];
+		if (srcRoots.length === 0) return;
+		const scriptFiles = this.context.collectFiles(srcRoots, /* @__PURE__ */ new Set([
+			".ts",
+			".js",
+			".mts",
+			".mjs"
+		]));
+		for (const relPath of scriptFiles) {
+			const absPath = path.resolve(this.projectRoot, relPath);
+			const posixRel = toPosixRelative(this.projectRoot, absPath);
+			if (isTestPath(posixRel) || isPathExempt(posixRel, this.exemptPaths, this.projectRoot)) continue;
+			const sf = astContext.getSourceFile(absPath);
+			this.collectScriptMotionRefsFromAst(posixRel, sf);
+		}
+	}
+	evaluateCrossFileMotionRules() {
+		this.evaluateReducedMotionRule();
+		this.evaluateDeadKeyframesRule();
+		if (this.hasGsap) this.evaluateGsapCssCollisionRule();
+	}
+	evaluateReducedMotionRule() {
+		this.runSubAuditorSync("scss-animation-reduced-motion-missing", () => {
+			if (this.hasGlobalReducedMotionReset) return;
+			for (const [relPath, metaList] of this.fileMotionMetadata) {
+				const localReducedMotionSelectors = collectLocalReducedMotionSelectors(metaList);
+				for (const meta of metaList) for (const usage of meta.animationUsages) {
+					if (isSelectorCoveredByReducedMotion(usage.selector, localReducedMotionSelectors)) continue;
+					this.addViolation({
+						ruleId: "scss-animation-reduced-motion-missing",
+						severity: "error",
+						file: relPath,
+						line: usage.line,
+						message: "CSS `animation` declared without a local or global `@media (prefers-reduced-motion: reduce)` override."
+					});
+				}
+			}
+		});
+	}
+	evaluateDeadKeyframesRule() {
+		this.runSubAuditorSync("scss-dead-keyframes", () => {
+			const usedNames = new Set(this.scriptAnimationTokens);
+			for (const metaList of this.fileMotionMetadata.values()) for (const meta of metaList) for (const usage of meta.animationUsages) for (const name of usage.keyframeNames) usedNames.add(name);
+			for (const [relPath, metaList] of this.fileMotionMetadata) for (const meta of metaList) for (const kf of meta.declaredKeyframes) if (!usedNames.has(kf.name)) this.addViolation({
+				ruleId: "scss-dead-keyframes",
+				severity: "error",
+				file: relPath,
+				line: kf.line,
+				message: `Unused @keyframes '${kf.name}' is never referenced by any animation property.`
+			});
+		});
+	}
+	evaluateGsapCssCollisionRule() {
+		this.runSubAuditorSync("scss-gsap-css-collision", () => {
+			const allGsapSelectors = /* @__PURE__ */ new Set();
+			for (const selectors of this.gsapTargetSelectors.values()) for (const sel of selectors) allGsapSelectors.add(sel);
+			if (allGsapSelectors.size === 0) return;
+			for (const [relPath, metaList] of this.fileMotionMetadata) for (const meta of metaList) for (const target of meta.cssMotionTargets) {
+				const matchedSelector = findCollidingGsapSelector(target.selector, allGsapSelectors);
+				if (!matchedSelector) continue;
+				const detail = target.kind === "animation" ? "CSS `animation`" : `CSS \`transition\` (${target.properties.join(", ")})`;
+				this.addViolation({
+					ruleId: "scss-gsap-css-collision",
+					severity: "error",
+					file: relPath,
+					line: target.line,
+					message: `${detail} on '${matchedSelector}' conflicts with GSAP animation targeting the same selector.`
+				});
+			}
+		});
+	}
 };
+function extractGsapCallLiteralSelector(node) {
+	if (!ts.isPropertyAccessExpression(node.expression)) return null;
+	if (!GSAP_TWEEN_METHODS.has(node.expression.name.text)) return null;
+	if (!ts.isIdentifier(node.expression.expression)) return null;
+	if (!GSAP_CALLER_NAME_REGEX.test(node.expression.expression.text)) return null;
+	const firstArg = node.arguments[0];
+	if (!firstArg || !ts.isStringLiteralLike(firstArg)) return null;
+	return firstArg.text.trim() || null;
+}
+function extractScriptAnimationPropertyValue(node) {
+	if (ts.isPropertyAssignment(node)) {
+		const propName = ts.isIdentifier(node.name) || ts.isStringLiteral(node.name) ? node.name.text : "";
+		if (ANIMATION_PROP_NAMES.has(propName) && ts.isStringLiteralLike(node.initializer)) return node.initializer.text.trim() || null;
+	}
+	if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+		if (ts.isPropertyAccessExpression(node.left) && ANIMATION_PROP_NAMES.has(node.left.name.text) && ts.isStringLiteralLike(node.right)) return node.right.text.trim() || null;
+	}
+	return null;
+}
+function collectLocalReducedMotionSelectors(metaList) {
+	const selectors = /* @__PURE__ */ new Set();
+	for (const meta of metaList) for (const sel of meta.reducedMotionSelectors) for (const branch of sel.split(",")) {
+		const normalized = branch.trim();
+		if (normalized) selectors.add(normalized);
+	}
+	return selectors;
+}
+function stripSingleColonPseudoClasses(selector) {
+	return selector.replace(/(?<!:):[a-zA-Z-]+(?:\([^)]*\))?/g, "").trim();
+}
+function isSelectorCoveredByReducedMotion(usageSelector, localReducedMotionSelectors) {
+	const branches = usageSelector.split(",").map((b) => b.trim()).filter(Boolean);
+	if (branches.length === 0) return false;
+	return branches.every((branch) => {
+		if (localReducedMotionSelectors.has(branch)) return true;
+		const withoutPseudoClass = stripSingleColonPseudoClasses(branch);
+		if (withoutPseudoClass && localReducedMotionSelectors.has(withoutPseudoClass)) return true;
+		const tokens = withoutPseudoClass.split(/\s+/);
+		const lastToken = tokens[tokens.length - 1]?.trim();
+		return Boolean(lastToken && localReducedMotionSelectors.has(lastToken));
+	});
+}
+function findCollidingGsapSelector(cssSelectorList, gsapSelectors) {
+	for (const rawBranch of cssSelectorList.split(",")) {
+		const branch = rawBranch.trim();
+		if (!branch) continue;
+		if (gsapSelectors.has(branch)) return branch;
+		const tokens = branch.split(/\s+/);
+		const lastToken = stripSingleColonPseudoClasses(tokens[tokens.length - 1] ?? "");
+		if (lastToken && gsapSelectors.has(lastToken)) return lastToken;
+	}
+	return null;
+}
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateScssArchitectureAuditor());
 export { SCSS_ARCHITECTURE_RULES, ValidateScssArchitectureAuditor };

@@ -9,9 +9,9 @@
  * powered by MagicString.
  */
 export declare const MODERN_SCSS_RULES: readonly ["scss-viewport-overflow-and-dvh", "scss-overflow-clip-margin-trap", "scss-prefer-user-invalid", "scss-focus-outline-removal", "typography-unclamped-viewport-font", "scss-flexbox-dead-properties", "scss-universal-expensive-selectors", "dark-mode-color-scheme-missing"];
-export declare const UNIVERSAL_SCSS_ANIMATION_RULES: readonly ["scss-transition-all", "scss-layout-property-animation", "scss-will-change-in-keyframes"];
-export declare const GSAP_SCSS_ANIMATION_RULES: readonly ["scss-gsap-transform-important", "scss-gsap-smooth-scroll", "scss-gsap-stagger-for-loop", "scss-gsap-auto-alpha-candidate", "scss-gsap-svg-stroke-animation"];
-export declare const SCSS_ANIMATION_RULES: readonly ["scss-transition-all", "scss-layout-property-animation", "scss-will-change-in-keyframes", "scss-gsap-transform-important", "scss-gsap-smooth-scroll", "scss-gsap-stagger-for-loop", "scss-gsap-auto-alpha-candidate", "scss-gsap-svg-stroke-animation"];
+export declare const UNIVERSAL_SCSS_ANIMATION_RULES: readonly ["scss-transition-all", "scss-layout-property-animation", "scss-will-change-in-keyframes", "scss-animation-reduced-motion-missing", "scss-dead-keyframes"];
+export declare const GSAP_SCSS_ANIMATION_RULES: readonly ["scss-gsap-transform-important", "scss-gsap-smooth-scroll", "scss-gsap-stagger-for-loop", "scss-gsap-auto-alpha-candidate", "scss-gsap-svg-stroke-animation", "scss-gsap-css-collision"];
+export declare const SCSS_ANIMATION_RULES: readonly ["scss-transition-all", "scss-layout-property-animation", "scss-will-change-in-keyframes", "scss-animation-reduced-motion-missing", "scss-dead-keyframes", "scss-gsap-transform-important", "scss-gsap-smooth-scroll", "scss-gsap-stagger-for-loop", "scss-gsap-auto-alpha-candidate", "scss-gsap-svg-stroke-animation", "scss-gsap-css-collision"];
 export type ScssAnimationRuleId = (typeof SCSS_ANIMATION_RULES)[number];
 export type ModernScssRuleId = (typeof MODERN_SCSS_RULES)[number] | ScssAnimationRuleId;
 export interface AnalyzeModernScssOptions {
@@ -23,9 +23,34 @@ export interface ModernScssFinding {
   readonly message: string;
   readonly fixable: boolean;
 }
+export interface KeyframeDeclarationInfo {
+  readonly name: string;
+  readonly line: number;
+}
+export interface AnimationUsageInfo {
+  readonly selector: string;
+  readonly keyframeNames: readonly string[];
+  readonly line: number;
+}
+declare const CSS_MOTION_TARGET_KINDS: readonly ["animation", "transition"];
+export type CssMotionTargetKind = (typeof CSS_MOTION_TARGET_KINDS)[number];
+export interface CssMotionTargetInfo {
+  readonly selector: string;
+  readonly kind: CssMotionTargetKind;
+  readonly properties: readonly string[];
+  readonly line: number;
+}
+export interface ScssMotionMetadata {
+  readonly declaredKeyframes: readonly KeyframeDeclarationInfo[];
+  readonly animationUsages: readonly AnimationUsageInfo[];
+  readonly reducedMotionSelectors: readonly string[];
+  readonly hasGlobalReducedMotionReset: boolean;
+  readonly cssMotionTargets: readonly CssMotionTargetInfo[];
+}
 export interface ModernScssAnalysisResult {
   readonly findings: readonly ModernScssFinding[];
   readonly fixedContent?: string;
+  readonly motionMetadata: ScssMotionMetadata;
 }
 export interface ScssAstDeclaration {
   readonly prop: string;
@@ -52,3 +77,4 @@ export declare function parseScssBlockNodes(content: string, start: number, end:
   children: ScssAstRuleNode[];
 };
 export declare function analyzeModernScss(styleContent: string, lineOffset: number, enableFix: boolean, options?: AnalyzeModernScssOptions): ModernScssAnalysisResult;
+export {};

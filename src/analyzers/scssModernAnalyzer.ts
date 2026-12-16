@@ -29,7 +29,9 @@ export const MODERN_SCSS_RULES = [
 export const UNIVERSAL_SCSS_ANIMATION_RULES = [
   'scss-transition-all',
   'scss-layout-property-animation',
-  'scss-will-change-in-keyframes'
+  'scss-will-change-in-keyframes',
+  'scss-animation-reduced-motion-missing',
+  'scss-dead-keyframes'
 ] as const;
 
 export const GSAP_SCSS_ANIMATION_RULES = [
@@ -37,7 +39,8 @@ export const GSAP_SCSS_ANIMATION_RULES = [
   'scss-gsap-smooth-scroll',
   'scss-gsap-stagger-for-loop',
   'scss-gsap-auto-alpha-candidate',
-  'scss-gsap-svg-stroke-animation'
+  'scss-gsap-svg-stroke-animation',
+  'scss-gsap-css-collision'
 ] as const;
 
 export const SCSS_ANIMATION_RULES = [
@@ -59,9 +62,39 @@ export interface ModernScssFinding {
   readonly fixable: boolean;
 }
 
+export interface KeyframeDeclarationInfo {
+  readonly name: string;
+  readonly line: number;
+}
+
+export interface AnimationUsageInfo {
+  readonly selector: string;
+  readonly keyframeNames: readonly string[];
+  readonly line: number;
+}
+
+const CSS_MOTION_TARGET_KINDS = ['animation', 'transition'] as const;
+export type CssMotionTargetKind = (typeof CSS_MOTION_TARGET_KINDS)[number];
+
+export interface CssMotionTargetInfo {
+  readonly selector: string;
+  readonly kind: CssMotionTargetKind;
+  readonly properties: readonly string[];
+  readonly line: number;
+}
+
+export interface ScssMotionMetadata {
+  readonly declaredKeyframes: readonly KeyframeDeclarationInfo[];
+  readonly animationUsages: readonly AnimationUsageInfo[];
+  readonly reducedMotionSelectors: readonly string[];
+  readonly hasGlobalReducedMotionReset: boolean;
+  readonly cssMotionTargets: readonly CssMotionTargetInfo[];
+}
+
 export interface ModernScssAnalysisResult {
   readonly findings: readonly ModernScssFinding[];
   readonly fixedContent?: string;
+  readonly motionMetadata: ScssMotionMetadata;
 }
 
 export interface ScssAstDeclaration {
@@ -649,14 +682,15 @@ function isInsideKeyframes(ancestors: readonly ScssAstRuleNode[]): boolean {
   });
 }
 
+function isReducedMotionMediaSelector(rawSelector: string): boolean {
+  const sel = rawSelector.toLowerCase();
+  return (
+    sel.startsWith('@media') && sel.includes('prefers-reduced-motion') && sel.includes('reduce')
+  );
+}
+
 function isInsideReducedMotionMedia(ancestors: readonly ScssAstRuleNode[]): boolean {
-  return ancestors.some((a) => {
-    if (!a.isAtRule) return false;
-    const sel = a.selector.toLowerCase();
-    return (
-      sel.startsWith('@media') && sel.includes('prefers-reduced-motion') && sel.includes('reduce')
-    );
-  });
+  return ancestors.some((a) => a.isAtRule && isReducedMotionMediaSelector(a.selector));
 }
 
 function isScssLoopNode(node: ScssAstRuleNode): boolean {
@@ -863,6 +897,273 @@ function checkAutoAlphaCandidate(
   });
 }
 
+const ANIMATION_KEYWORD_TOKENS: ReadonlySet<string> = new Set([
+  'none',
+  'initial',
+  'inherit',
+  'unset',
+  'revert',
+  'revert-layer',
+  'ease',
+  'linear',
+  'ease-in',
+  'ease-out',
+  'ease-in-out',
+  'step-start',
+  'step-end',
+  'infinite',
+  'normal',
+  'reverse',
+  'alternate',
+  'alternate-reverse',
+  'forwards',
+  'backwards',
+  'both',
+  'running',
+  'paused',
+  '!important'
+]);
+
+const GSAP_COLLISION_TRANSITION_PROPS: ReadonlySet<string> = new Set([
+  'transform',
+  'opacity',
+  'all'
+]);
+
+const REDUCED_MOTION_ANIMATION_PROPS: ReadonlySet<string> = new Set([
+  'animation',
+  'animation-name',
+  'animation-duration',
+  'animation-iteration-count',
+  'animation-play-state'
+]);
+
+interface MutableScssMotionMetadata {
+  declaredKeyframes: KeyframeDeclarationInfo[];
+  animationUsages: AnimationUsageInfo[];
+  reducedMotionSelectors: string[];
+  hasGlobalReducedMotionReset: boolean;
+  cssMotionTargets: CssMotionTargetInfo[];
+}
+
+function isGlobalReducedMotionResetSelector(selector: string): boolean {
+  return selector
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .some(
+      (part) =>
+        part === '*' ||
+        part === '*::before' ||
+        part === '*::after' ||
+        ROOT_SCROLLER_SELECTORS.has(part)
+    );
+}
+
+function extractKeyframeNamesFromAnimationDecl(rawValue: string): string[] {
+  const parsed = valueParser(rawValue.trim());
+  const names: string[] = [];
+
+  for (const node of parsed.nodes) {
+    if (node.type === 'string') {
+      const unquoted = node.value.trim();
+      if (unquoted) names.push(unquoted);
+      continue;
+    }
+    if (node.type !== 'word') continue;
+    const raw = node.value;
+    const lower = raw.toLowerCase();
+    if (ANIMATION_KEYWORD_TOKENS.has(lower)) continue;
+    if (raw.startsWith('$') || /^[+-]?(?:\d+\.?\d*|\.\d+)(?:s|ms)?$/i.test(raw)) continue;
+    names.push(raw.replace(/^['"]|['"]$/g, ''));
+  }
+
+  return names;
+}
+
+function isDisabledMotionValue(rawValue: string): boolean {
+  const withoutImportant = rawValue.replace(/!important\s*$/i, '');
+  const word = isSingleWordValue(withoutImportant);
+  return word === 'none' || ZERO_TIME_VALUES.has(word);
+}
+
+const TRANSITION_NON_PROP_KEYWORDS: ReadonlySet<string> = new Set([
+  'ease',
+  'linear',
+  'ease-in',
+  'ease-out',
+  'ease-in-out',
+  'step-start',
+  'step-end',
+  'allow-discrete',
+  'normal',
+  'none',
+  '!important'
+]);
+
+function hasImplicitTransitionAll(rawValue: string): boolean {
+  for (const segment of rawValue.split(',')) {
+    const parsed = valueParser(segment.trim());
+    let hasTime = false;
+    let hasExplicitProp = false;
+    for (const node of parsed.nodes) {
+      if (node.type !== 'word') continue;
+      const lower = node.value.toLowerCase();
+      if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:s|ms)$/i.test(lower)) {
+        hasTime = true;
+      } else if (!TRANSITION_NON_PROP_KEYWORDS.has(lower) && !lower.startsWith('$')) {
+        hasExplicitProp = true;
+      }
+    }
+    if (hasTime && !hasExplicitProp) return true;
+  }
+  return false;
+}
+
+function combineScssSelectors(parentSelector: string, childSelector: string): string {
+  if (!parentSelector) return childSelector;
+  const parentBranches = parentSelector
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const childBranches = childSelector
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean);
+  const combined: string[] = [];
+
+  for (const p of parentBranches) {
+    for (const c of childBranches) {
+      combined.push(c.includes('&') ? c.replace(/&/g, p) : `${p} ${c}`);
+    }
+  }
+  return combined.join(', ');
+}
+
+function resolveFullSelector(rule: ScssAstRuleNode, ancestors: readonly ScssAstRuleNode[]): string {
+  let current = '';
+  for (const anc of ancestors) {
+    if (!anc.isAtRule) {
+      current = combineScssSelectors(current, anc.selector.trim());
+    }
+  }
+  if (!rule.isAtRule) {
+    current = combineScssSelectors(current, rule.selector.trim());
+  }
+  return current;
+}
+
+function recordReducedMotionSelector(selector: string, meta: MutableScssMotionMetadata): void {
+  meta.reducedMotionSelectors.push(selector);
+  if (isGlobalReducedMotionResetSelector(selector)) {
+    meta.hasGlobalReducedMotionReset = true;
+  }
+}
+
+function collectAtRuleMotionMetadata(
+  rule: ScssAstRuleNode,
+  ancestors: readonly ScssAstRuleNode[],
+  lineOffset: number,
+  meta: MutableScssMotionMetadata
+): void {
+  const selTrimmed = rule.selector.trim();
+  const selLower = selTrimmed.toLowerCase();
+  if (selLower.startsWith('@keyframes ') || selLower.startsWith('@-webkit-keyframes ')) {
+    const name = selTrimmed
+      .replace(/^@(?:-\w+-)?keyframes\s+/i, '')
+      .trim()
+      .replace(/^['"]|['"]$/g, '');
+    if (name && !name.startsWith('#{')) {
+      meta.declaredKeyframes.push({
+        name,
+        line: lineOffset + rule.line - 1
+      });
+    }
+    return;
+  }
+
+  if (
+    isReducedMotionMediaSelector(selTrimmed) &&
+    rule.declarations.some((d) => REDUCED_MOTION_ANIMATION_PROPS.has(d.prop))
+  ) {
+    const parentSelector = resolveFullSelector(rule, ancestors);
+    if (parentSelector) {
+      recordReducedMotionSelector(parentSelector, meta);
+    }
+  }
+}
+
+function collectDeclarationMotionMetadata(
+  fullSelector: string,
+  decl: ScssAstDeclaration,
+  lineOffset: number,
+  meta: MutableScssMotionMetadata
+): void {
+  const line = lineOffset + decl.line - 1;
+  if (
+    (decl.prop === 'animation' || decl.prop === 'animation-name') &&
+    !isDisabledMotionValue(decl.value)
+  ) {
+    const keyframeNames = extractKeyframeNamesFromAnimationDecl(decl.value);
+    meta.animationUsages.push({ selector: fullSelector, keyframeNames, line });
+    meta.cssMotionTargets.push({
+      selector: fullSelector,
+      kind: 'animation',
+      properties: ['animation'],
+      line
+    });
+    return;
+  }
+
+  if (
+    (decl.prop === 'transition' || decl.prop === 'transition-property') &&
+    !isDisabledMotionValue(decl.value)
+  ) {
+    const targetProps = extractTransitionTargetProps(decl.value);
+    const matched = targetProps.filter((p) => GSAP_COLLISION_TRANSITION_PROPS.has(p));
+    if (
+      decl.prop === 'transition' &&
+      !matched.includes('all') &&
+      hasImplicitTransitionAll(decl.value)
+    ) {
+      matched.push('all');
+    }
+    if (matched.length > 0) {
+      meta.cssMotionTargets.push({
+        selector: fullSelector,
+        kind: 'transition',
+        properties: matched,
+        line
+      });
+    }
+  }
+}
+
+function collectScssMotionMetadataOnRule(
+  rule: ScssAstRuleNode,
+  ancestors: readonly ScssAstRuleNode[],
+  lineOffset: number,
+  meta: MutableScssMotionMetadata
+): void {
+  if (rule.isAtRule) {
+    collectAtRuleMotionMetadata(rule, ancestors, lineOffset, meta);
+    return;
+  }
+
+  if (isInsideKeyframes(ancestors)) return;
+
+  const fullSelector = resolveFullSelector(rule, ancestors);
+  if (isInsideReducedMotionMedia(ancestors)) {
+    if (rule.declarations.some((d) => REDUCED_MOTION_ANIMATION_PROPS.has(d.prop))) {
+      recordReducedMotionSelector(fullSelector, meta);
+    }
+    return;
+  }
+
+  for (const decl of rule.declarations) {
+    collectDeclarationMotionMetadata(fullSelector, decl, lineOffset, meta);
+  }
+}
+
 export function analyzeModernScss(
   styleContent: string,
   lineOffset: number,
@@ -873,6 +1174,13 @@ export function analyzeModernScss(
   const parsed = parseScssBlockNodes(styleContent, 0, styleContent.length, lineOffsets);
   const ms = enableFix ? new MagicString(styleContent) : null;
   const findings: ModernScssFinding[] = [];
+  const motionMetadata: MutableScssMotionMetadata = {
+    declaredKeyframes: [],
+    animationUsages: [],
+    reducedMotionSelectors: [],
+    hasGlobalReducedMotionReset: false,
+    cssMotionTargets: []
+  };
   const hasGsap = options?.hasGsap === true;
   let mutated = false;
 
@@ -889,6 +1197,7 @@ export function analyzeModernScss(
     if (hasGsap) {
       checkGsapScssAnimationRules(rule, ancestors, lineOffset, findings);
     }
+    collectScssMotionMetadataOnRule(rule, ancestors, lineOffset, motionMetadata);
   });
 
   if (checkDarkModeColorScheme(parsed.children, lineOffset, ms, findings)) {
@@ -897,6 +1206,7 @@ export function analyzeModernScss(
 
   return {
     findings,
-    fixedContent: mutated && ms ? ms.toString() : undefined
+    fixedContent: mutated && ms ? ms.toString() : undefined,
+    motionMetadata
   };
 }

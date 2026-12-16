@@ -96,13 +96,14 @@ describe('GSAP AST Migration & Setup Guard Canaries (Zero False Positives / Zero
       '.drawer { transform: translateX(0) !important; }',
       '@for $i from 1 through 3 { .item-#{$i} { transition-delay: #{$i * 40}ms; } }',
       '.modal { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }',
-      '.line { transition: stroke-dashoffset 0.5s linear; }'
+      '.line { transition: stroke-dashoffset 0.5s linear; }',
+      '.fade-box { animation: fade-missing 0.3s ease; }'
     ].join('\n');
 
     await fs.writeFile(path.join(sandboxDir, 'src', 'styles', 'broken.scss'), brokenScss, 'utf-8');
     await fs.writeFile(
       path.join(sandboxDir, 'src', 'components', 'Card.vue'),
-      '<template><div class="card" /></template>\n<style lang="scss" scoped>\n.box { transition: all 0.2s; }\n</style>\n',
+      '<script setup lang="ts">\nimport gsap from \'gsap\';\ngsap.to(\'.card\', { opacity: 1 });\n</script>\n<template><div class="card" /></template>\n<style lang="scss" scoped>\n.box { transition: all 0.2s; }\n</style>\n',
       'utf-8'
     );
 
@@ -132,7 +133,8 @@ describe('GSAP AST Migration & Setup Guard Canaries (Zero False Positives / Zero
       'html { scroll-behavior: smooth; }',
       '.card { transition: all 0.3s ease; }',
       '.panel { transition: width 0.2s ease; }',
-      '@keyframes flash { 0% { will-change: opacity; } }'
+      '@keyframes flash { 0% { will-change: opacity; } }',
+      '.fade-box { animation: fade-missing 0.3s ease; }'
     ].join('\n');
     await fs.writeFile(path.join(sandboxDir, 'src', 'styles', 'mixed.css'), mixedCss, 'utf-8');
 
