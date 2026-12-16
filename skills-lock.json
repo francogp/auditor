@@ -50,8 +50,8 @@
       "sourceType": "github"
     },
     "code-review": {
-      "commit": "72188b29f453b07d5759c56e303e1542cb1cea92",
-      "computedHash": "0754aabfc90c431bd4c6136283c4f950deaec881673747d2e4ea01c5d6081e39",
+      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
+      "computedHash": "1bcd7a01fbe7aac807def8ae9248b2c30ee8ccf0c4b66971de1b2f44eb8fcd9f",
       "skillPath": "skills/engineering/code-review/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"
@@ -169,8 +169,8 @@
       "sourceType": "github"
     },
     "fallow": {
-      "commit": "588b2043cf7d86ecb512e86b1fe51c196ea84d34",
-      "computedHash": "e7120a551ea346ed928aa2d7b48b84c9ff56c0e5cfe3b8abd10ab2a2516aefe9",
+      "commit": "e14e2dc0c5fb781dcdcaf789b61e1c55ce1e1b16",
+      "computedHash": "2eabb8eb399e5afe67884703383db769eb2de66968ef4ef32f63c347bf971e47",
       "skillPath": "fallow/skills/fallow/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -183,8 +183,8 @@
       "sourceType": "github"
     },
     "fallow-review": {
-      "commit": "e5231fc4a4240231de1a49678f9156154d582976",
-      "computedHash": "894b5bec0568daccbadb7b2eb6608941e29be34d4cc0d5f6c837d610ca2aed34",
+      "commit": "e14e2dc0c5fb781dcdcaf789b61e1c55ce1e1b16",
+      "computedHash": "10833a3aa6fa0c3be421230afb7f891bb8d07e6b93d184390a8f6808d766bb26",
       "skillPath": "fallow/skills/fallow-review/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -197,8 +197,8 @@
       "sourceType": "github"
     },
     "find-skills": {
-      "commit": "57217cf86ba38148a57af9e90d14a4c049558330",
-      "computedHash": "7bc223e2aafbdbf6e50ea243ba6ef67fe432bb069ab439fea0390795dac0bf7f",
+      "commit": "aa68c188ed117887708f51c7cc051a837e2f955f",
+      "computedHash": "eef1286b68248a1e06278bc21833a44f61d0bc9bea17a3191cc2a254b15313c7",
       "skillPath": "skills/find-skills/SKILL.md",
       "source": "vercel-labs/skills",
       "sourceType": "github"
