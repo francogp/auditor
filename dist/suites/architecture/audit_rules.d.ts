@@ -6,9 +6,9 @@
 import { AuditEngineConfig } from "../../core/auditConfigTypes.js";
 import "../../index.js";
 import { Z_LAYERS } from "../../core/auditZLayers.js";
-import { CANONICAL_Z_LAYERS } from "../../modals/modalZLayers.js";
 import { AUDIT_SEVERITIES, AuditRule, AuditSeverity, RuleDescriptor, Violation, getLineAtMatch, isCommentLine, isTestOrNodeModules, matchesRule, normalizeFilePath } from "../../analyzers/auditRuleTypes.js";
 import { ZLayerResolution, Z_INDEX_CONSISTENCY_DESCRIPTOR, Z_SORTED_ENTRIES, Z_VALUE_MAP, resolveZLayer, zIndexAudit, zIndexConstantDeclaration } from "../../analyzers/zIndexRules.js";
+import { CANONICAL_Z_LAYERS } from "../../modals/modalZLayers.js";
 import { DEFAULT_ALLOWED_NUMERIC_CONSTANT_PREFIXES, badConstantNames, isAuditableCodeFile, isConstantNameExemptFromNumericSuffixCheck, noAliasConstants, noLiteralSuffixInConstantName } from "../../analyzers/constantRules.js";
 export declare const FALLOW_SUITE_DESCRIPTORS: Record<'dupes' | 'triplets' | 'security' | 'dead-code' | 'health', RuleDescriptor>;
 export declare const SASS_MIGRATOR_DESCRIPTOR: RuleDescriptor;

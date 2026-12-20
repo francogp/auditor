@@ -1,10 +1,10 @@
 import { normalizePosixPath } from "../../core/reportUtils.js";
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import "stylelint-declaration-strict-value";
 import "../../core/auditConfig.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
 import { toPosixRelative } from "../../core/safePath.js";

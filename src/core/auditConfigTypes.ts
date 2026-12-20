@@ -341,7 +341,7 @@ export interface AuditFallowCoverageConfig extends BaseAuditSubsystemConfig {
 }
 
 export interface AuditFallowDuplicatesConfig extends BaseAuditSubsystemConfig {
-  readonly mode?: 'strict' | 'mild' | 'weak' | 'semantic';
+  readonly mode?: 'strict' | 'exact' | 'weak' | 'loose';
   readonly nearMiss?: boolean;
   readonly minTokens?: number;
   readonly minLines?: number;

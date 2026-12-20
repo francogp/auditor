@@ -6,8 +6,8 @@
  * are legitimately declared in the central SSoT audit configuration.
  */
 import { AuditConfig } from "./auditConfigTypes.js";
-import { stripGlobSuffix } from "./safePath.js";
 import { SatelliteGlobMatcherContext, isPatternContainedInGlobs } from "./globContainment.js";
+import { stripGlobSuffix } from "./safePath.js";
 /**
  * Resolves the canonical set of allowed path exemptions and ignore globs from SSoT config.
  * Encapsulates all canonical root categories, data directories, test roots, demo directories,

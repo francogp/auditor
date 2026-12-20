@@ -1,8 +1,8 @@
 import fsSync from "node:fs";
 import path from "node:path";
 import { discoverAuditors } from "../cli/auditScanner.js";
-import { getAuditConfig } from "./auditConfigLoader.js";
 import "./auditConfig.js";
+import { getAuditConfig } from "./auditConfigLoader.js";
 import { AUDIT_EXECUTION_PHASES, AUDIT_EXECUTION_SPEEDS, AUDIT_FIX_CAPABILITIES, collectAuditorThirdPartyToolErrors, getActiveFamilies } from "./auditContract.js";
 import { BaseAuditor } from "./auditorBase.js";
 import { toPosixRelative } from "./safePath.js";

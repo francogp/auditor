@@ -1,11 +1,11 @@
-import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { execFileSync } from "node:child_process";
 import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES } from "../../cli/cliUtils.js";
 import "../../core/auditConfig.js";
+import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { isAuditableCodebaseFile, isDeclaredByCoverage, readCoverageLedgers, resolveActiveCoverageRunId } from "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases, isPathIgnored } from "../../core/auditorBase.js";
 import { getMatchingExemptionPolicies } from "../../core/exemptionPolicies.js";

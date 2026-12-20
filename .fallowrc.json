@@ -19,8 +19,8 @@
     "maxCognitive": 20,
     "cyclomaticPolicy": "standard"
   },
-  "duplicates": {
-    "mode": "mild",
-    "near": false
+  "duplication": {
+    "near": false,
+    "mode": "exact"
   }
 }

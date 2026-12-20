@@ -1,7 +1,7 @@
 import { enableCompileCache } from "node:module";
 import { DEFAULT_AGENTS_SIZE_BUDGET, analyzeRootAgentsBudget } from "../../analyzers/agentsSizeBudgetAnalyzer.js";
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 // src/suites/documentation/validate_agents_size_budget.ts
 /**

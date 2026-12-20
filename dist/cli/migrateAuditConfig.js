@@ -1,8 +1,8 @@
-import { AUDITOR_DIR, LEGACY_ROOT_CONFIG_FILES } from "../core/auditConfigTypes.js";
 import fsSync from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import "../core/auditConfig.js";
+import { AUDITOR_DIR, LEGACY_ROOT_CONFIG_FILES } from "../core/auditConfigTypes.js";
 import { toPosixRelative } from "../core/safePath.js";
 // src/cli/migrateAuditConfig.ts
 /**

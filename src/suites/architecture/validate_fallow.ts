@@ -21,6 +21,7 @@ import { ensureMandatoryDirectoriesExist } from '../../core/auditBootstrap.ts';
 import { getAuditConfig, isCliPath } from '../../core/auditConfig.ts';
 import { DEFAULT_FALLOW_DUPLICATES_SETTINGS } from '../../core/auditConfigDefaults.ts';
 import type {
+  AuditFallowDuplicatesConfig,
   FallowTargetPriority,
   FallowTargetPriorityNamed
 } from '../../core/auditConfigTypes.ts';
@@ -762,6 +763,25 @@ function tryParseFallowJson(raw: string | Buffer | undefined): FallowAuditData |
   }
 }
 
+export type FallowDuplicationMode = NonNullable<AuditFallowDuplicatesConfig['mode']>;
+
+const FALLOW_CLI_DUPLICATION_MODE_MAP = {
+  exact: 'mild',
+  loose: 'semantic'
+} as const;
+
+/**
+ * Translates Fallow v4 config mode names to the CLI `--mode` flags accepted by fallow 3.59.1
+ * (`strict | mild | weak | semantic`; passing `exact`/`loose` exits with FALLOW_INVALID_CLI_ARGUMENTS).
+ */
+export function toFallowCliDuplicationMode(
+  mode: FallowDuplicationMode
+): 'strict' | 'mild' | 'weak' | 'semantic' {
+  if (mode === 'exact') return FALLOW_CLI_DUPLICATION_MODE_MAP.exact;
+  if (mode === 'loose') return FALLOW_CLI_DUPLICATION_MODE_MAP.loose;
+  return mode;
+}
+
 /**
  * Builds deterministic CLI arguments for Fallow 3.55+ subcommands using `--format json`
  * and `--no-baseline` (on baseline-capable subcommands).
@@ -853,7 +873,7 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
     const fallowBin = resolveFallowBinary(this.projectRoot);
     if (!fallowBin) return [];
     const args = buildFallowCliArgs(command, extraArgs);
-    const cliSubCommand = command === 'triplets' ? 'dupes' : command;
+    const cliSubCommand = command === 'triplets' || command === 'dupes' ? 'duplication' : command;
     const cmd = `node "${fallowBin}" ${cliSubCommand} ${args.join(' ')}`;
     const primaryRule = associatedRules[0] ?? 'fallow-workspace-diagnostic';
     return this.runSubAuditorSync(primaryRule, () => {
@@ -976,7 +996,7 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
         dupesArgs.push('--near');
       }
       if (config.fallow?.duplicates?.mode) {
-        dupesArgs.push('--mode', config.fallow.duplicates.mode);
+        dupesArgs.push('--mode', toFallowCliDuplicationMode(config.fallow.duplicates.mode));
       }
       allFindings.push(...this.runFallowSubCommand('dupes', dupesArgs, ['fallow-duplicate-code']));
     }

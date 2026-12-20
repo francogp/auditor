@@ -17,7 +17,12 @@ import path from 'node:path';
 
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
-import { loadAuditConfig, resetAuditConfig } from '../src/core/auditConfig.ts';
+import {
+  defineAuditConfig,
+  loadAuditConfig,
+  resetAuditConfig,
+  setAuditConfig
+} from '../src/core/auditConfig.ts';
 import {
   ValidateFallowConfigAuditor,
   FALLOW_CONFIG_RULES,
@@ -274,8 +279,9 @@ describe('ValidateFallowConfigAuditor', () => {
       expect(createdContent.entry).toContain('src/index.ts');
       expect(createdContent.ignorePatterns).toContain('dist/**');
       expect(createdContent.typeAware).toBeUndefined();
-      expect(createdContent.duplicates?.near).toBe(false);
-      expect(createdContent.duplicates?.mode).toBe('mild');
+      expect(createdContent.duplication?.near).toBe(false);
+      expect(createdContent.duplication?.mode).toBe('exact');
+      expect(createdContent.duplicates).toBeUndefined();
     });
 
     it('auto-prunes redundant entry, ignoreDependencies, and ignorePatterns diagnostics when fix: true is active', async () => {
@@ -332,13 +338,13 @@ describe('ValidateFallowConfigAuditor', () => {
       expect(violations[1]?.message).toContain('unauthorized-dep');
     });
 
-    it('flags fallow-undeclared-config-entry when .fallowrc.json contains unapproved subconfigurations in duplicates or health', async () => {
+    it('flags fallow-undeclared-config-entry when .fallowrc.json contains unapproved subconfigurations in duplication or health', async () => {
       const auditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
       const config = {
         entry: ['.auditor/audit.config.ts'],
-        duplicates: {
+        duplication: {
           near: false,
-          mode: 'mild',
+          mode: 'exact',
           minLines: 20,
           minTokens: 120
         },
@@ -355,17 +361,104 @@ describe('ValidateFallowConfigAuditor', () => {
 
       // Expecting violations for minLines, minTokens and maxCrap
       expect(violations.length).toBeGreaterThanOrEqual(3);
-      expect(violations.some((v) => v.message.includes('duplicates.minLines'))).toBe(true);
-      expect(violations.some((v) => v.message.includes('duplicates.minTokens'))).toBe(true);
+      expect(violations.some((v) => v.message.includes('duplication.minLines'))).toBe(true);
+      expect(violations.some((v) => v.message.includes('duplication.minTokens'))).toBe(true);
       expect(violations.some((v) => v.message.includes('health.maxCrap'))).toBe(true);
     });
 
-    it('auto-synchronizes duplicates and health subconfigurations when fix: true is active', async () => {
+    it('flags legacy Fallow v3 duplicates key and mild/semantic modes in phase=setup', async () => {
+      const auditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      const config = {
+        entry: ['.auditor/audit.config.ts'],
+        duplicates: {
+          near: false,
+          mode: 'mild'
+        },
+        duplication: {
+          near: false,
+          mode: 'mild'
+        },
+        health: {
+          maxCrap: 0
+        }
+      };
+
+      validateUndeclaredFallowEntries(config, auditor);
+      const semanticConfig = {
+        entry: ['.auditor/audit.config.ts'],
+        duplication: {
+          near: false,
+          mode: 'semantic'
+        },
+        health: {
+          maxCrap: 0
+        }
+      };
+      validateUndeclaredFallowEntries(semanticConfig, auditor);
+      const result = await auditor.finishAudit();
+      const violations = result.findings.filter(
+        (f) => f.ruleId === 'fallow-undeclared-config-entry'
+      );
+      expect(violations.some((v) => v.message.includes("Legacy Fallow v3 key 'duplicates'"))).toBe(
+        true
+      );
+      expect(
+        violations.some((v) => v.message.includes("Legacy Fallow v3 duplication.mode 'mild'"))
+      ).toBe(true);
+      expect(
+        violations.some((v) => v.message.includes("Legacy Fallow v3 duplication.mode 'semantic'"))
+      ).toBe(true);
+    });
+
+    it('flags legacy fallow.duplicates.mode in .auditor/audit.config.ts as fixable: false even during fix()', async () => {
+      for (const legacyMode of ['mild', 'semantic'] as const) {
+        const expectedMode = legacyMode === 'mild' ? 'exact' : 'loose';
+        const baseConfig = defineAuditConfig({
+          name: `fallow-v3-${legacyMode}`,
+          fallow: {
+            enabled: true,
+            duplicates: {
+              enabled: true,
+              nearMiss: false,
+              mode: 'exact'
+            }
+          }
+        });
+        Reflect.set(
+          (baseConfig as Record<string, Record<string, Record<string, unknown>>>).fallow!
+            .duplicates!,
+          'mode',
+          legacyMode
+        );
+        setAuditConfig(baseConfig, scratchDir);
+        const auditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+        Reflect.set(auditor, 'currentFixActive', true);
+        const fallowCfg: Record<string, unknown> = { duplicates: { mode: legacyMode } };
+        validateUndeclaredFallowEntries(fallowCfg, auditor);
+        expect(fallowCfg.duplication).toBeUndefined();
+        expect(fallowCfg.duplicates).toBeDefined();
+        const result = await auditor.finishAudit();
+        const match = result.findings.find(
+          (f) =>
+            f.file === '.auditor/audit.config.ts' &&
+            f.context === 'fallow.duplicates.mode' &&
+            f.message.includes(`'${legacyMode}'`) &&
+            f.message.includes(`'${expectedMode}'`)
+        );
+        expect(match).toBeDefined();
+        expect(match?.fixable).toBe(false);
+        expect(match?.severity).toBe('error');
+      }
+      resetAuditConfig();
+    });
+
+    it('auto-synchronizes duplication and health subconfigurations and removes legacy duplicates when fix: true is active', async () => {
       const auditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
       Reflect.set(auditor, 'currentFixActive', true);
 
       const config: Record<string, unknown> & {
-        duplicates: { near?: boolean; mode?: string; minLines?: number };
+        duplicates?: { near?: boolean; mode?: string; minLines?: number };
+        duplication?: { near?: boolean; mode?: string; minLines?: number };
         health: { maxCrap?: number };
       } = {
         $schema: 'https://fallow.tools/schema/config.json',
@@ -381,9 +474,10 @@ describe('ValidateFallowConfigAuditor', () => {
 
       const modified = validateUndeclaredFallowEntries(config, auditor);
       expect(modified).toBe(true);
-      // Canonical defaults in auditor: near: false, mode: 'mild', maxCrap: 0, minLines removed
-      expect(config.duplicates.mode).toBe('mild');
-      expect(config.duplicates.minLines).toBeUndefined();
+      // Migrated to v4: duplicates deleted, duplication set to exact defaults
+      expect(config.duplicates).toBeUndefined();
+      expect(config.duplication?.mode).toBe('exact');
+      expect(config.duplication?.minLines).toBeUndefined();
       expect(config.health.maxCrap).toBe(0);
     });
 
@@ -462,7 +556,7 @@ describe('ValidateFallowConfigAuditor', () => {
       const mockAuditConfig = {
         fallow: {
           enabled: true,
-          duplicates: { nearMiss: false, mode: 'mild' },
+          duplicates: { nearMiss: false, mode: 'exact' },
           health: { maxCrap: 0 },
           architecture: {
             enabled: true,

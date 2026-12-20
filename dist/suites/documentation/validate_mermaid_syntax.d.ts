@@ -10,16 +10,19 @@ export type MermaidSyntaxRuleId = (typeof MERMAID_SYNTAX_RULES)[number];
 export declare const MERMAID_KNOWN_DIAGRAM_TYPES: readonly ["flowchart", "flowchart-v2", "graph", "sequence", "classDiagram", "class", "stateDiagram", "state", "er", "gantt", "pie", "gitGraph", "mindmap", "timeline", "quadrantChart", "xychart", "sankey", "block", "packet", "kanban", "architecture", "unknown"];
 export type MermaidKnownDiagramType = (typeof MERMAID_KNOWN_DIAGRAM_TYPES)[number];
 export type MermaidDiagramType = MermaidKnownDiagramType | Brand<string, 'MermaidDiagramType'>;
+export interface MermaidValidationError {
+  line: number;
+  column?: number;
+  code?: string;
+  message: string;
+}
 export interface MermaidValidationResult {
   valid: boolean;
   diagramType?: MermaidDiagramType;
-  error?: {
-    line: number;
-    message: string;
-  };
+  error?: MermaidValidationError;
 }
 /**
- * Validates syntax of a Mermaid diagram block using the official Mermaid parser.
+ * Validates syntax of a Mermaid diagram block using the official DOM-free Mermaid v13 parser.
  */
 export declare function validateMermaid(diagramCode: string): Promise<MermaidValidationResult>;
 export declare class ValidateMermaidSyntaxAuditor extends FileScanAuditor<MermaidSyntaxRuleId> {

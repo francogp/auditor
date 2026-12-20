@@ -13,7 +13,7 @@ export declare const DEFAULT_TYPE_COVERAGE_AT_LEAST = 95;
 export declare const DEFAULT_PRECOMPRESS_THRESHOLD_BYTES = 512;
 export declare const DEFAULT_FALLOW_DUPLICATES_SETTINGS: {
   readonly nearMiss: false;
-  readonly mode: "mild";
+  readonly mode: "exact";
 };
 export declare const CANONICAL_GSAP_DOM_RULES: Readonly<Record<GsapDomMigrationRuleId, "error">>;
 export declare const CANONICAL_DYNAMIC_GSAP_DOM_OFF_RULES: Readonly<Record<GsapDomMigrationRuleId, "off">>;

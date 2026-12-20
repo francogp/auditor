@@ -43,8 +43,8 @@
       "sourceType": "github"
     },
     "ci-cd-and-automation": {
-      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
-      "computedHash": "307f1eeee27c29693dd6b229b1706f6a867eef5a7f381d4d6f06736a4c230576",
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "8d7a53d810223af93c5e5d6b7fe30e49abc760e11134849a6cd4ad7b727ba2e1",
       "skillPath": "skills/ci-cd-and-automation/SKILL.md",
       "source": "addyosmani/agent-skills",
       "sourceType": "github"
@@ -169,8 +169,8 @@
       "sourceType": "github"
     },
     "fallow": {
-      "commit": "e14e2dc0c5fb781dcdcaf789b61e1c55ce1e1b16",
-      "computedHash": "2eabb8eb399e5afe67884703383db769eb2de66968ef4ef32f63c347bf971e47",
+      "commit": "ccd781cb508fbe11697351b9a893e442de46a298",
+      "computedHash": "ae3a2bc974956c89d4fe8936a63f37f5a35d3454684b7d80209e8e590b8b9601",
       "skillPath": "fallow/skills/fallow/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -190,8 +190,8 @@
       "sourceType": "github"
     },
     "fallow-setup": {
-      "commit": "588b2043cf7d86ecb512e86b1fe51c196ea84d34",
-      "computedHash": "9984bc60fc95876077b310912a4f21f83af4a75c020ca66595a76c253724d230",
+      "commit": "ccd781cb508fbe11697351b9a893e442de46a298",
+      "computedHash": "85b249f8e9699b97512211d710cee442911a964660fbf7185847d31030596f9a",
       "skillPath": "fallow/skills/fallow-setup/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -344,8 +344,8 @@
       "sourceType": "github"
     },
     "security-and-hardening": {
-      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
-      "computedHash": "208e6266166f4a97792a391487f8df528c6a02ad70a0a86ada699836b2a70730",
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "30f4b2984e65686deceaad03db83eb928a2b1ba254609d3a89832bdddf8f4b7c",
       "skillPath": "skills/security-and-hardening/SKILL.md",
       "source": "addyosmani/agent-skills",
       "sourceType": "github"

@@ -17,6 +17,7 @@ import {
   FALLOW_RULES,
   FALLOW_RULE_DESCRIPTIONS,
   buildFallowCliArgs,
+  toFallowCliDuplicationMode,
   mapFallowJson,
   type FallowAuditData
 } from '../src/suites/architecture/validate_fallow.ts';
@@ -487,7 +488,7 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
           fallow: {
             duplicates: {
               nearMiss: true,
-              mode: 'semantic'
+              mode: 'loose'
             }
           }
         })
@@ -798,6 +799,13 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
           delete process.env.AUDITOR_PRESET;
         }
       }
+    });
+
+    it('maps Fallow v4 duplication modes to fallow 3.59.1 CLI --mode flags', () => {
+      expect(toFallowCliDuplicationMode('exact')).toBe('mild');
+      expect(toFallowCliDuplicationMode('loose')).toBe('semantic');
+      expect(toFallowCliDuplicationMode('strict')).toBe('strict');
+      expect(toFallowCliDuplicationMode('weak')).toBe('weak');
     });
   });
 });

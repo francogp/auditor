@@ -8,8 +8,6 @@ import fs from 'node:fs';
 import { enableCompileCache } from 'node:module';
 import path from 'node:path';
 
-import { JSDOM } from 'jsdom';
-
 import type { Brand } from '../../core/auditContract.ts';
 import {
   FileScanAuditor,
@@ -23,18 +21,11 @@ import { getEffectiveIgnoreGlobs } from '../../core/canonicalIgnoreRegistry.ts';
 
 enableCompileCache();
 
-if (typeof (globalThis as Record<string, unknown>).window === 'undefined') {
-  const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>');
-  Reflect.set(globalThis, 'window', dom.window);
-  Reflect.set(globalThis, 'document', dom.window.document);
-}
-
 const mermaidModule = await import('mermaid');
 const mermaid = mermaidModule.default;
 
 mermaid.initialize({
-  startOnLoad: false,
-  suppressErrorRendering: true
+  startOnLoad: false
 });
 
 export const MERMAID_SYNTAX_RULES = [
@@ -80,17 +71,61 @@ function toMermaidDiagramType(raw: unknown): MermaidDiagramType {
   return branded;
 }
 
+export interface MermaidValidationError {
+  line: number;
+  column?: number;
+  code?: string;
+  message: string;
+}
+
 export interface MermaidValidationResult {
   valid: boolean;
   diagramType?: MermaidDiagramType;
-  error?: {
-    line: number;
-    message: string;
+  error?: MermaidValidationError;
+}
+
+function extractMermaidErrorDetails(err: unknown): MermaidValidationError {
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  let line: number | undefined;
+  let column: number | undefined;
+  let code: string | undefined;
+
+  if (typeof err === 'object' && err !== null) {
+    const rawLine = Reflect.get(err, 'line');
+    if (typeof rawLine === 'number' && Number.isFinite(rawLine) && rawLine > 0) {
+      line = rawLine;
+    }
+    const rawCol = Reflect.get(err, 'column');
+    if (typeof rawCol === 'number' && Number.isFinite(rawCol) && rawCol > 0) {
+      column = rawCol;
+    }
+    const rawCode = Reflect.get(err, 'code');
+    if (typeof rawCode === 'string' && rawCode.length > 0) {
+      code = rawCode;
+    }
+  }
+
+  if (line === undefined) {
+    const lineMatch = rawMessage.match(/line\s+(\d+)/i);
+    line = lineMatch ? Number.parseInt(lineMatch[1] ?? '1', 10) : 1;
+  }
+  if (column === undefined) {
+    const colMatch = rawMessage.match(/column\s+(\d+)/i);
+    if (colMatch) {
+      column = Number.parseInt(colMatch[1] ?? '1', 10);
+    }
+  }
+
+  return {
+    line,
+    ...(column !== undefined ? { column } : {}),
+    ...(code !== undefined ? { code } : {}),
+    message: rawMessage
   };
 }
 
 /**
- * Validates syntax of a Mermaid diagram block using the official Mermaid parser.
+ * Validates syntax of a Mermaid diagram block using the official DOM-free Mermaid v13 parser.
  */
 export async function validateMermaid(diagramCode: string): Promise<MermaidValidationResult> {
   if (!diagramCode || typeof diagramCode !== 'string' || diagramCode.trim().length === 0) {
@@ -108,12 +143,9 @@ export async function validateMermaid(diagramCode: string): Promise<MermaidValid
         : undefined;
     return { valid: true, diagramType: toMermaidDiagramType(rawDiagramType) };
   } catch (err) {
-    const rawMessage = err instanceof Error ? err.message : String(err);
-    const lineMatch = rawMessage.match(/line\s+(\d+)/i);
-    const line = lineMatch ? Number.parseInt(lineMatch[1] ?? '1', 10) : 1;
     return {
       valid: false,
-      error: { line, message: rawMessage }
+      error: extractMermaidErrorDetails(err)
     };
   }
 }

@@ -44,13 +44,14 @@ export interface FallowConfigSchema {
   markupExtensions?: string[];
   rules?: Record<string, string>;
   typeAware?: boolean | FallowTypeAwareConfig;
-  duplicates?: {
+  duplication?: {
     mode?: string;
     near?: boolean;
     minTokens?: number;
     minLines?: number;
     minOccurrences?: number;
   };
+  duplicates?: Record<string, unknown>;
   viz?: {
     enabled?: boolean;
     outputPath?: string;

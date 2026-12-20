@@ -1,11 +1,11 @@
 import { safeReadFileSync } from "../../core/safeUtils.js";
 import { normalizePosixPath } from "../../core/reportUtils.js";
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
-import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 // src/suites/persistence/validate_sql_anti_patterns.ts
 /**
 * scripts/auditors/persistence/validate_sql_anti_patterns.ts

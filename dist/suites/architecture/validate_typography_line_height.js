@@ -1,6 +1,6 @@
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { enableCompileCache } from "node:module";
 import "../../core/auditConfig.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, FileScanAuditor, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
 // src/suites/architecture/validate_typography_line_height.ts
 /**

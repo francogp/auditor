@@ -77,6 +77,7 @@ export interface OxlintAstNode {
   readonly id?: OxlintAstNode;
   readonly object?: OxlintAstNode;
   readonly property?: OxlintAstNode;
+  readonly computed?: boolean;
   readonly argument?: OxlintAstNode;
   readonly async?: boolean;
   readonly range?: readonly [number, number];
@@ -824,6 +825,15 @@ export declare const domainTypeOxlintPlugin: {
       create(context: OxlintRuleContext): OxlintRuleListener;
     };
     'prefer-native-http-mime-validation': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-legacy-sass-api': {
       meta: {
         type: string;
         docs: {

@@ -1,8 +1,8 @@
-import { loadAuditConfig } from "../auditConfigLoader.js";
 import fsSync from "node:fs";
 import path from "node:path";
 import { styleText } from "node:util";
 import "../auditConfig.js";
+import { loadAuditConfig } from "../auditConfigLoader.js";
 import { COMMON_CLI_ARGS, defineCommand, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../cli/cittyHarness.js";
 import { renderBanner, renderBoxTable } from "../unifiedTheme.js";
 import { scanProjectSourceFiles } from "./refactorFileScanner.js";

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import "../core/auditConfigTypes.js";
-import { getAuditConfig } from "../core/auditConfigLoader.js";
 import fsSync from "node:fs";
 import path from "node:path";
 import { styleText } from "node:util";
 import "../core/auditConfig.js";
+import "../core/auditConfigTypes.js";
+import { getAuditConfig } from "../core/auditConfigLoader.js";
 import { ONE_MINUTE_MS, groupFindingsByFileMap, sortFindingsByFileAndLine } from "../core/auditContract.js";
 import { COMMON_CLI_ARGS, CONSOLE_FORMAT_VALUES, defineCommand, getProcessCliArgs, getProcessExecutedScript, parseCittyArgs, resolveHumanModeFromArgs, runMain } from "../core/cli/cittyHarness.js";
 import { dropUnusedPermissions } from "../core/permissionGuard.js";

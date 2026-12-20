@@ -558,7 +558,7 @@ export function buildFallowConfig(
     duplicates: {
       enabled: f.duplicates?.enabled ?? def?.duplicates?.enabled ?? true,
       nearMiss: f.duplicates?.nearMiss ?? def?.duplicates?.nearMiss ?? true,
-      mode: f.duplicates?.mode ?? def?.duplicates?.mode ?? 'strict',
+      mode: f.duplicates?.mode ?? def?.duplicates?.mode ?? 'exact',
       ...(f.duplicates?.minTokens !== undefined ? { minTokens: f.duplicates.minTokens } : {}),
       ...(f.duplicates?.minLines !== undefined ? { minLines: f.duplicates.minLines } : {}),
       ...(f.duplicates?.minOccurrences !== undefined

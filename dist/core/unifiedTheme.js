@@ -1,9 +1,9 @@
-import { getRemediationPhaseMetadata } from "./remediationPhases.js";
 import path from "node:path";
 import { styleText } from "node:util";
 import boxen from "boxen";
 import Table from "cli-table3";
 import { FAMILY_METADATA, normalizeSpeeds } from "./auditContract.js";
+import { getRemediationPhaseMetadata } from "./remediationPhases.js";
 import { TEXT_ALIGNMENTS, padVisual, stringWidth, truncateVisual } from "./terminalVisuals.js";
 import { DURATION_PAD_LENGTH, formatDuration, formatDurationMs, formatNumber } from "./durationFormatter.js";
 import { formatFindingEntry, formatSampleErrorLine, groupFindingsByFile, renderFindingsByFileTree, renderFindingsDetail, renderSampleErrors } from "./fileTreeRenderer.js";

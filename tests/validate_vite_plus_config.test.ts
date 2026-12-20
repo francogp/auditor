@@ -2005,7 +2005,7 @@ export default defineConfig({
       await auditor.fix();
 
       const updatedConfig = fs.readFileSync(path.join(tempDir, 'vite.config.ts'), 'utf-8');
-      expect(updatedConfig).toContain("import { plugins } from './vite.plugins.ts';");
+      expect(updatedConfig).toMatch(/import \{ plugins \} from ['"]\.\/vite\.plugins\.ts['"];/);
       expect(updatedConfig).toContain('plugins,');
 
       const secondAuditor = new ValidateVitePlusConfigAuditor({ projectRoot: tempDir });
@@ -2058,11 +2058,11 @@ export default defineConfig({
       const pluginsPath = path.join(tempDir, 'vite.plugins.ts');
       expect(fs.existsSync(pluginsPath)).toBe(true);
       const pluginsContent = fs.readFileSync(pluginsPath, 'utf-8');
-      expect(pluginsContent).toContain("import vue from '@vitejs/plugin-vue'");
+      expect(pluginsContent).toMatch(/import vue from ['"]@vitejs\/plugin-vue['"]/);
       expect(pluginsContent).toContain('vue()');
 
       const updatedConfig = fs.readFileSync(path.join(tempDir, 'vite.config.ts'), 'utf-8');
-      expect(updatedConfig).toContain("import { plugins } from './vite.plugins.ts';");
+      expect(updatedConfig).toMatch(/import \{ plugins \} from ['"]\.\/vite\.plugins\.ts['"];/);
       expect(updatedConfig).toContain('plugins,');
 
       const secondAuditor = new ValidateVitePlusConfigAuditor({ projectRoot: tempDir });

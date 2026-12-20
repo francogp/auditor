@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { loadAuditConfig } from "../core/auditConfigLoader.js";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import { styleText } from "node:util";
 import "../core/auditConfig.js";
+import { loadAuditConfig } from "../core/auditConfigLoader.js";
 import { evaluateProjectDependencies } from "../core/auditorMinimums.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { dropUnusedPermissions } from "../core/permissionGuard.js";

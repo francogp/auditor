@@ -281,7 +281,7 @@ export default defineAuditConfig({
     duplicates: {
       enabled: true,
       nearMiss: false,
-      mode: 'mild'
+      mode: 'exact'
     },
     viz: {
       enabled: true,

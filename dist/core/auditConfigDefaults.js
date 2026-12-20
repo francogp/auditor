@@ -30,7 +30,7 @@ const DEFAULT_TYPE_COVERAGE_AT_LEAST = 95;
 const DEFAULT_PRECOMPRESS_THRESHOLD_BYTES = 512;
 const DEFAULT_FALLOW_DUPLICATES_SETTINGS = {
 	nearMiss: false,
-	mode: "mild"
+	mode: "exact"
 };
 const CANONICAL_CORE_DOMAIN_RULES = {
 	"@francogp/domain-type/no-double-cast-unknown": "error",
@@ -128,7 +128,8 @@ const CANONICAL_NODE_MODERNIZATION_RULES = {
 	"@francogp/domain-type/no-deprecated-sqlite-sync-names": "error",
 	"@francogp/domain-type/no-deprecated-node-apis": "error",
 	"@francogp/domain-type/prefer-temporal-fs-stats": "error",
-	"@francogp/domain-type/prefer-native-http-mime-validation": "error"
+	"@francogp/domain-type/prefer-native-http-mime-validation": "error",
+	"@francogp/domain-type/no-legacy-sass-api": "error"
 };
 const DEFAULT_CANONICAL_LINT_RULES = {
 	"typescript/no-explicit-any": "error",

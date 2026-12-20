@@ -1,8 +1,8 @@
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import "../../core/auditConfig.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { isTestPath } from "../../core/auditTestPredicates.js";

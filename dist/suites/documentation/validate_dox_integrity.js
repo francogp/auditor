@@ -1,8 +1,8 @@
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import { checkDoxIntegrity } from "../../analyzers/doxAnalyzer.js";
-import { loadAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditConfig.js";
+import { loadAuditConfig } from "../../core/auditConfigLoader.js";
 import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreDirs } from "../../core/canonicalIgnoreRegistry.js";

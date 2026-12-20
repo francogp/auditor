@@ -384,7 +384,8 @@ export default defineConfig({
       ],
       '@francogp/domain-type/no-json-clone': 'error',
       '@francogp/domain-type/no-redundant-spread-return': 'error',
-      '@francogp/domain-type/no-async-in-computed': 'error'
+      '@francogp/domain-type/no-async-in-computed': 'error',
+      '@francogp/domain-type/no-legacy-sass-api': 'error'
     },
     plugins: ['vitest', 'node', 'promise', 'unicorn', 'typescript', 'vue', 'import', 'jsx-a11y'],
     overrides: [

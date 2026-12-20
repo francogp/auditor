@@ -1,8 +1,8 @@
 import fsSync from "node:fs";
 import path from "node:path";
 import { collectAllGitIgnoreRequirements, discoverAuditors } from "../cli/auditScanner.js";
-import { AUDIT_CONFIG_FILE, AUDIT_CONFIG_JSON_FILE, LEGACY_ROOT_CONFIG_FILES } from "./auditConfigTypes.js";
 import { initAgentSkill } from "../cli/init_agent.js";
+import { AUDIT_CONFIG_FILE, AUDIT_CONFIG_JSON_FILE, LEGACY_ROOT_CONFIG_FILES } from "./auditConfigTypes.js";
 import { loadAuditConfig, resetAuditConfig } from "./auditConfigLoader.js";
 import { isSelfProviderProject } from "./auditProjectIdentity.js";
 import { migrateLegacyAuditConfig } from "../cli/migrateAuditConfig.js";
@@ -199,7 +199,7 @@ async function ensureProjectBootstrapped(options = {}) {
 		sectionsInjected = await ensureMissingSectionsInjected(projectRoot, configPath, jsonConfigPath, tasks);
 		await enforceCriticalConfigurations(projectRoot, tasks);
 		if (versionDiverged) {
-			if (syncAuditorVersionInConfigFile(targetConfigPath, "10.24.1-build.20261216-081617")) {
+			if (syncAuditorVersionInConfigFile(targetConfigPath, "10.24.2-build.20261220-164717")) {
 				versionUpdated = true;
 				resetAuditConfig();
 			}

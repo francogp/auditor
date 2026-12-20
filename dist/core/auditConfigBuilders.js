@@ -285,7 +285,7 @@ function buildFallowConfig(raw, rootSecurity) {
 		duplicates: {
 			enabled: f.duplicates?.enabled ?? def?.duplicates?.enabled ?? true,
 			nearMiss: f.duplicates?.nearMiss ?? def?.duplicates?.nearMiss ?? true,
-			mode: f.duplicates?.mode ?? def?.duplicates?.mode ?? "strict",
+			mode: f.duplicates?.mode ?? def?.duplicates?.mode ?? "exact",
 			...f.duplicates?.minTokens !== void 0 ? { minTokens: f.duplicates.minTokens } : {},
 			...f.duplicates?.minLines !== void 0 ? { minLines: f.duplicates.minLines } : {},
 			...f.duplicates?.minOccurrences !== void 0 ? { minOccurrences: f.duplicates.minOccurrences } : {}

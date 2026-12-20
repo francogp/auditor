@@ -1,9 +1,9 @@
-import { loadAuditConfig } from "../../core/auditConfigLoader.js";
 import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import semver from "semver";
 import "../../core/auditConfig.js";
+import { loadAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, createRuleCapabilities } from "../../core/auditorBase.js";
 import { defaultLockfileInstaller, evaluateConflictingOverrides, evaluateLockfileSync, evaluateSupersededDependencies, extractExactPinnedVersion, findDeclaredDependency, getAuditorMaximumVersions, getAuditorMinimumVersions, repairPackageJsonMinimumRanges } from "../../core/auditorMinimums.js";
 import { getPackageJson } from "../../core/packageJson.js";

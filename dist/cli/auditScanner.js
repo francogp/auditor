@@ -6,11 +6,11 @@ import { loadAuditConfig } from "../core/auditConfigLoader.js";
 import { getActiveFamilies } from "../core/auditContract.js";
 import { GitIgnoreRegistry } from "../core/gitIgnoreRegistry.js";
 import { CORE_PACKAGE_SCRIPT_REQUIREMENTS, PackageScriptRegistry } from "../core/packageScriptRegistry.js";
-import { DEFAULT_PERMISSIONS } from "../core/permissionGuard.js";
 import { toPosixRelative } from "../core/safePath.js";
 import { tryOrNullAsync } from "../core/safeUtils.js";
 import { isSimilarCodeSkipped } from "../suites/architecture/validate_similar_code.js";
 import { buildTaskCliArguments, createAuditTaskDefinition, formatTaskTitle, getPermissionsForTask, getTimeoutForTask, shouldSkipTaskByCapabilities, shouldSkipTaskByFilters } from "./auditTaskFactory.js";
+import { DEFAULT_PERMISSIONS } from "../core/permissionGuard.js";
 import { extractAuditorMetadataFromFile, extractStaticMetadataFromFile } from "./auditorMetadata.js";
 // src/cli/auditScanner.ts
 /**

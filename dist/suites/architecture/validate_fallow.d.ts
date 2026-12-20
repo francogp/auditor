@@ -10,7 +10,7 @@
  *   4. Structural complexity and refactoring targets enforcement.
  */
 import { AuditFindingAttribution } from "fallow/types";
-import { FallowTargetPriority, FallowTargetPriorityNamed } from "../../core/auditConfigTypes.js";
+import { AuditFallowDuplicatesConfig, FallowTargetPriority, FallowTargetPriorityNamed } from "../../core/auditConfigTypes.js";
 import { RemediationPhaseId } from "../../core/remediationPhases.js";
 import { AuditorRuleCapabilities, FindingSeverity } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
@@ -148,6 +148,12 @@ export interface FallowFindingItem {
 }
 export declare const FALLOW_RUNTIME_COMPANIONS: ReadonlySet<string>;
 export declare function mapFallowJson(command: string, data: FallowAuditData, projectRoot?: string): FallowFindingItem[];
+export type FallowDuplicationMode = NonNullable<AuditFallowDuplicatesConfig['mode']>;
+/**
+ * Translates Fallow v4 config mode names to the CLI `--mode` flags accepted by fallow 3.59.1
+ * (`strict | mild | weak | semantic`; passing `exact`/`loose` exits with FALLOW_INVALID_CLI_ARGUMENTS).
+ */
+export declare function toFallowCliDuplicationMode(mode: FallowDuplicationMode): 'strict' | 'mild' | 'weak' | 'semantic';
 /**
  * Builds deterministic CLI arguments for Fallow 3.55+ subcommands using `--format json`
  * and `--no-baseline` (on baseline-capable subcommands).

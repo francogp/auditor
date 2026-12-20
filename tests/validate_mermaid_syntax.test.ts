@@ -174,37 +174,52 @@ describe('ValidateMermaidSyntaxAuditor', () => {
     it('rejects unclosed subgraphs in flowcharts', async () => {
       const res = await validateMermaid('flowchart TD\n    subgraph Unfinished\n        A --> B');
       expect(res.valid).toBe(false);
-      expect(res.error?.message).toMatch(/Parse error|Expecting/i);
+      expect(res.error?.line).toBe(2);
+      expect(res.error?.column).toBe(5);
+      expect(res.error?.code).toBe('SYNTAX');
+      expect(res.error?.message).toMatch(/Unclosed subgraph/i);
     });
 
     it('rejects orphan end instructions', async () => {
       const res = await validateMermaid('flowchart TD\n    A --> B\n    end');
       expect(res.valid).toBe(false);
-      expect(res.error?.message).toMatch(/Parse error/i);
+      expect(res.error?.line).toBe(3);
+      expect(res.error?.message).toMatch(/Unexpected `end`/i);
     });
 
     it('rejects unbalanced brackets in node definitions', async () => {
       const res = await validateMermaid('flowchart TD\n    A[Unclosed bracket --> B');
       expect(res.valid).toBe(false);
-      expect(res.error?.message).toMatch(/Parse error/i);
+      expect(res.error?.line).toBe(2);
+      expect(res.error?.message).toMatch(/Unclosed node label/i);
     });
 
     it('rejects unclosed blocks in sequence diagrams', async () => {
       const res = await validateMermaid('sequenceDiagram\n    loop Every 5s\n        A->>B: Ping');
       expect(res.valid).toBe(false);
-      expect(res.error?.message).toMatch(/Parse error/i);
+      expect(res.error?.line).toBe(2);
+      expect(res.error?.message).toMatch(/Unclosed `loop`/i);
     });
 
     it('rejects orphan else outside alt/critical in sequence diagrams', async () => {
       const res = await validateMermaid('sequenceDiagram\n    A->>B: Ping\n    else Stray');
       expect(res.valid).toBe(false);
-      expect(res.error?.message).toMatch(/Parse error/i);
+      expect(res.error?.line).toBe(3);
+      expect(res.error?.message).toMatch(/Unexpected `else`/i);
     });
 
     it('rejects invalid pie slices', async () => {
       const res = await validateMermaid('pie title Test\n    "InvalidSlice" : not_a_number');
       expect(res.valid).toBe(false);
-      expect(res.error?.message).toMatch(/Parse error/i);
+      expect(res.error?.line).toBe(2);
+      expect(res.error?.message).toMatch(/Unexpected character/i);
+    });
+
+    it('runs DOM-free without mutating globalThis.window or document', async () => {
+      expect(globalThis.window).toBeUndefined();
+      expect(globalThis.document).toBeUndefined();
+      const res = await validateMermaid('flowchart TD\n    A --> B');
+      expect(res.valid).toBe(true);
     });
   });
 

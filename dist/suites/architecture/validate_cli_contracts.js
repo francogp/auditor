@@ -1,14 +1,14 @@
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
-import { toPosixRelative } from "../../core/safePath.js";
 import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import { scanCliContractAst } from "../../analyzers/cliContracts/cliContractScanner.js";
 import { CLI_CONTRACT_RULES } from "../../analyzers/cliContracts/cliContractTypes.js";
 import "../../core/auditConfig.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import "../../core/auditCoverage.js";
-import { AuditedDocument } from "../../core/auditedDocument.js";
+import { toPosixRelative } from "../../core/safePath.js";
 import { BaseAuditor, FileScanAuditor, SCANNABLE_EXTENSIONS, assertSafePathComponent, collectRepositoryFiles, createRuleCapabilities, resolveFileScanRoots } from "../../core/auditorBase.js";
+import { AuditedDocument } from "../../core/auditedDocument.js";
 import { getPackageJson, writePackageJson } from "../../core/packageJson.js";
 // src/suites/architecture/validate_cli_contracts.ts
 /**

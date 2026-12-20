@@ -1,9 +1,9 @@
-import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import fsSync from "node:fs";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
+import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { isSelfProviderProject } from "../../core/auditProjectIdentity.js";
 import { checkCleanVerification, checkConstructionVerification, checkViolationVerification, findDedicatedTestFile, scanAllAuditorTasks } from "../../core/auditorContractConformance.js";
 // src/suites/architecture/validate_auditor_tests.ts

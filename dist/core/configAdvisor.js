@@ -192,7 +192,7 @@ function handleNumericProperty(subsystem, currentPath, expectedVal, localVal, re
 }
 /**
 * Ordered strictness scales (higher numeric rank = stricter).
-* Note: Fallow clone sensitivity ranks `semantic` (4) broadest/strictest because it detects
+* Note: Fallow clone sensitivity ranks `loose` (4) broadest/strictest because it detects
 * renamed-variable clones, whereas `strict` (1) only matches exact tokens.
 */
 const ORDERED_ENUM_SCALES = [
@@ -216,9 +216,9 @@ const ORDERED_ENUM_SCALES = [
 		critical: 1
 	},
 	{
-		semantic: 4,
+		loose: 4,
 		weak: 3,
-		mild: 2,
+		exact: 2,
 		strict: 1
 	}
 ];

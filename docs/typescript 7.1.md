@@ -686,9 +686,9 @@ December 17th, 2026
 
 0 reactions
 
-# Announcing TypeScript 7.1
+## Announcing TypeScript 7.1
 
-![](https://devblogs.microsoft.com/typescript/wp-content/uploads/sites/11/2021/08/Daniel-Rosenwasser-635x817-1-96x96.png)
+![Daniel Rosenwasser](https://devblogs.microsoft.com/typescript/wp-content/uploads/sites/11/2021/08/Daniel-Rosenwasser-635x817-1-96x96.png)
 
 [Daniel Rosenwasser](https://devblogs.microsoft.com/typescript/author/danielrosenwasser)
 
@@ -725,7 +725,7 @@ Typically, they’re meant to instruct runtimes and bundlers on how to interpret
 For example,
 
 ```typescript
-import myData from "./data/someData.json" with { type: "json" };
+import myData from './data/someData.json' with { type: 'json' };
 ```
 
 Everything in the object following the `with` keyword is an import attribute.
@@ -736,7 +736,7 @@ The `type` attribute has become the de facto way for runtimes to customize this 
 [ECMAScript (JavaScript) has a proposal](https://github.com/tc39/proposal-import-text) that allows code to specify `type: "text"`, which returns the import’s contents as a string.
 
 ```typescript
-import readme from "../README.md" with { type: "text" };
+import readme from '../README.md' with { type: 'text' };
 
 console.log(readme);
 ```
@@ -744,16 +744,15 @@ console.log(readme);
 There is [also a proposal](https://github.com/tc39/proposal-import-bytes) for `type: "bytes"` to return a `Uint8Array` of raw bytes.
 
 ```typescript
-import { pngToPixels, boxBlur } from "./photoUtils.js";
-
-import photo from "./myPhoto.png" with { type: "bytes" };
+import photo from './myPhoto.png' with { type: 'bytes' };
+import { pngToPixels, boxBlur } from './photoUtils.js';
 const blurryPhoto = boxBlur(pngToPixels(photo));
 ```
 
 Browsers have also allowed importing CSS files as `CSSStyleSheet`s with `type: "css"` for a few years now.
 
 ```typescript
-import someTheme from "./themes/someCoolTheme.css" with { type: "css" };
+import someTheme from './themes/someCoolTheme.css' with { type: 'css' };
 
 document.adoptedStyleSheets.push(someTheme);
 ```
@@ -763,24 +762,24 @@ To support importing these files, people might use _ambient module declarations_
 ```typescript
 // You can write this in a global `.d.ts` file with no import statements.
 
-declare module "*.css" {
-    const content: CSSStyleSheet;
-    export default content;
+declare module '*.css' {
+  const content: CSSStyleSheet;
+  export default content;
 }
 
-declare module "*.txt" {
-    const content: string;
-    export default content;
+declare module '*.txt' {
+  const content: string;
+  export default content;
 }
 
-declare module "*.md" {
-    const content: string;
-    export default content;
+declare module '*.md' {
+  const content: string;
+  export default content;
 }
 
-declare module "*.bin" {
-    const content: Uint8Array;
-    export default content;
+declare module '*.bin' {
+  const content: Uint8Array;
+  export default content;
 }
 ```
 
@@ -790,10 +789,9 @@ You might ask why this is an issue – at first glance, it seems like the only p
 
 ```typescript
 // ❌ oops, forgot an import attribute
-import readme from "../README.md";
-
+import readme from '../README.md';
 // ✅ what we were supposed to write
-import readme from "../README.md" with { type: "text" };
+import readme from '../README.md' with { type: 'text' };
 ```
 
 But that is still a problem worth fixing.
@@ -808,19 +806,19 @@ That’s why TypeScript 7.1 introduces support for import attributes in ambient 
 You can now declare the following in your TypeScript projects, get an error if you try to import a file without the required import attributes, and get the correct type based on the import attributes.
 
 ```typescript
-declare module "*" with { type: "css" } {
-    const content: CSSStyleSheet;
-    export default content;
+declare module '*' with { type: 'css' } {
+  const content: CSSStyleSheet;
+  export default content;
 }
 
-declare module "*" with { type: "text" } {
-    const content: string;
-    export default content;
+declare module '*' with { type: 'text' } {
+  const content: string;
+  export default content;
 }
 
-declare module "*" with { type: "bytes" } {
-    const content: Uint8Array;
-    export default content;
+declare module '*' with { type: 'bytes' } {
+  const content: Uint8Array;
+  export default content;
 }
 ```
 
@@ -840,7 +838,7 @@ The feature introduces a new `source` modifier/keyword that follows the `import`
 Only default imports can be written with `import source`.
 
 ```typescript
-import source SomeModule from "some-module";
+import source SomeModule from 'some-module';
 ```
 
 The idea with this feature is that when we use `import source`, we’ll get back an object that represents the module after it’s been parsed and analyzed by the runtime, but _before_ its imports have been loaded (and therefore, before they have been validated or linked against other modules, and before any code contained in the module can run).
@@ -850,12 +848,13 @@ For WebAssembly (wasm) imports, that object will be an instance of a `WebAssembl
 What’s useful with these objects is that they can be passed directly into `WebAssembly.instantiate`.
 
 ```typescript
-import source SuperFastThing from "./super-fast-thing.wasm";
-import { WASI } from "node:wasi";
+import { WASI } from 'node:wasi';
 
-const wasi = new WASI({ /*...*/ });
+import source SuperFastThing from './super-fast-thing.wasm';
+
+const wasi = new WASI({/*...*/});
 const fastThingInstance = await WebAssembly.instantiate(SuperFastThing, {
-    wasi_snapshot_preview1: wasi.wasiImport
+  wasi_snapshot_preview1: wasi.wasiImport
 });
 
 wasi.start(fastThingInstance);
@@ -867,7 +866,7 @@ At the moment, you can’t do much with a source import of a JavaScript file.
 The spirit of the proposal implies at some point we might be able to pass a JavaScript module source directly into an `import()` call.
 
 ```typescript
-import source SomeModule from "./someModule.js";
+import source SomeModule from './someModule.js';
 const moduleInstance = await import(SomeModule);
 ```
 
@@ -878,9 +877,9 @@ Source imports aren’t limited to import statements though.
 You can also perform a _dynamic_ source import as well via the `import.source` meta-property function.
 
 ```typescript
-const SuperFastThing = await import.source("./super-fast-thing.wasm");
+const SuperFastThing = await import.source('./super-fast-thing.wasm');
 const fastThingInstance = await WebAssembly.instantiate(SuperFastThing, {
-    // ...
+  // ...
 });
 ```
 
@@ -889,9 +888,9 @@ That means you can use them in `Map`s and `Set`s, or compare against them reliab
 
 ```typescript
 // Note that `WebAssembly.instantiate` always returns a distinct object.
-import source source1 from "./plugin.wasm";
-import source source2 from "./plugin.wasm";
-const source3 = await import.source("./plugin.wasm");
+import source source1 from './plugin.wasm';
+import source source2 from './plugin.wasm';
+const source3 = await import.source('./plugin.wasm');
 
 console.log(source1 === source2); // true
 console.log(source2 === source3); // true
@@ -949,15 +948,15 @@ TypeScript 7.1 ships a new API that allows building powerful tools and utilities
 
 Rather than exposing a monolithic API, TypeScript 7.1 is organized into several entry points, each serving a specific purpose.
 
-| Entry point | Purpose |
-| --- | --- |
-| `typescript/sync` | A synchronous compiler client, which supports compiler options, type-checker and program APIs |
-| `typescript/async` | A `Promise`-based equivalent of the sync client |
-| `typescript/fs` | Request-scoped full and layered filesystems |
-| `typescript/ast` | Syntax tree node (AST) types and enums such as `SyntaxKind` and `ScriptTarget` |
-| `typescript/ast/is` | Node type guards |
-| `typescript/ast/factory` | `create*` and immutable `update*` functions |
-| `typescript/wasm` | _(Experimental)_ WebAssembly (`wasip1`) entry-point for when `@typescript/typescript-wasip1-wasm` is installed |
+| Entry point              | Purpose                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `typescript/sync`        | A synchronous compiler client, which supports compiler options, type-checker and program APIs                  |
+| `typescript/async`       | A `Promise`-based equivalent of the sync client                                                                |
+| `typescript/fs`          | Request-scoped full and layered filesystems                                                                    |
+| `typescript/ast`         | Syntax tree node (AST) types and enums such as `SyntaxKind` and `ScriptTarget`                                 |
+| `typescript/ast/is`      | Node type guards                                                                                               |
+| `typescript/ast/factory` | `create*` and immutable `update*` functions                                                                    |
+| `typescript/wasm`        | _(Experimental)_ WebAssembly (`wasip1`) entry-point for when `@typescript/typescript-wasip1-wasm` is installed |
 
 Here’s an example of how to conduct a simple compilation using the TypeScript 7.1 API, with filenames and compiler options passed explicitly on the command line.
 Unlike `tsc`, this example does not discover or load a `tsconfig.json` file and does not support `--project`.
@@ -965,19 +964,19 @@ Unlike `tsc`, this example does not discover or load a `tsconfig.json` file and 
 ```typescript
 // Compile explicit filenames using command-line compiler options.
 
-import { API, formatDiagnosticsWithColorAndContext, type Diagnostic } from "typescript/sync";
+import { API, formatDiagnosticsWithColorAndContext, type Diagnostic } from 'typescript/sync';
 
 using api = new API();
 const reportErrors = (diagnostics: readonly Diagnostic[]) => {
-    console.log(formatDiagnosticsWithColorAndContext(diagnostics, api));
+  console.log(formatDiagnosticsWithColorAndContext(diagnostics, api));
 };
 
 // Parse command-line filenames and compiler options, report any errors.
 const commandLineArgs = process.argv.slice(2);
 const parsedCommandLine = api.parseCommandLine(commandLineArgs);
 if (parsedCommandLine.errors.length > 0) {
-    reportErrors(parsedCommandLine.errors);
-    process.exit(1);
+  reportErrors(parsedCommandLine.errors);
+  process.exit(1);
 }
 
 // Create the program by resolving and parsing all files in the entry point.
@@ -986,20 +985,20 @@ using program = api.createProgram(parsedCommandLine.fileNames, parsedCommandLine
 // Collect and report any diagnostics from the program before emitting.
 // You can customize whether any of these block reporting errors in subsequent passes if desired.
 const diagnostics = [
-    ...program.getGlobalDiagnostics(),
-    ...program.getProgramDiagnostics(),
-    ...program.getSyntacticDiagnostics(),
-    ...program.getSemanticDiagnostics(),
+  ...program.getGlobalDiagnostics(),
+  ...program.getProgramDiagnostics(),
+  ...program.getSyntacticDiagnostics(),
+  ...program.getSemanticDiagnostics()
 ];
 if (diagnostics.length > 0) {
-    reportErrors(diagnostics);
+  reportErrors(diagnostics);
 }
 
 // Emit files - this respects the `noEmitOnError` option,
 // so nothing will be emitted if an earlier step reported errors.
 const emitResult = program.emit();
 if (emitResult.diagnostics.length > 0) {
-    reportErrors(emitResult.diagnostics);
+  reportErrors(emitResult.diagnostics);
 }
 ```
 
@@ -1028,47 +1027,44 @@ We can always create a fresh snapshot with all the information we need with `api
 This can often save a lot of work, both in sending over all the original information and having the compiler rebuild the world.
 
 ```typescript
-import { ScriptTarget } from "typescript/ast";
-import { createFileSystemLayer, createFileSystemWithLib } from "typescript/fs";
-import { API } from "typescript/sync";
-import { resolve } from "node:path";
+import { resolve } from 'node:path';
 
-const fileName = resolve("snapshot-example.ts");
+import { ScriptTarget } from 'typescript/ast';
+import { createFileSystemLayer, createFileSystemWithLib } from 'typescript/fs';
+import { API } from 'typescript/sync';
+
+const fileName = resolve('snapshot-example.ts');
 
 using api = new API();
 using before = api.createSnapshot({
-    fileSystem: createFileSystemWithLib([
-        [fileName, 'export const answer: number = "forty-two";'],
-    ]),
-    createPrograms: [
-        {
-            rootFiles: [fileName],
-            compilerOptions: {
-                strict: true,
-                noEmit: true,
-                target: ScriptTarget.ES2022,
-            },
-        },
-    ],
+  fileSystem: createFileSystemWithLib([[fileName, 'export const answer: number = "forty-two";']]),
+  createPrograms: [
+    {
+      rootFiles: [fileName],
+      compilerOptions: {
+        strict: true,
+        noEmit: true,
+        target: ScriptTarget.ES2022
+      }
+    }
+  ]
 });
 
 using beforeProgram = before.operation.createdPrograms[0];
-console.log("before:", beforeProgram.getSemanticDiagnostics().length);
+console.log('before:', beforeProgram.getSemanticDiagnostics().length);
 
 using after = before.update({
-    fileSystem: createFileSystemLayer([
-        [fileName, "export const answer: number = 42;"],
-    ]),
-    ensurePrograms: [beforeProgram.id],
+  fileSystem: createFileSystemLayer([[fileName, 'export const answer: number = 42;']]),
+  ensurePrograms: [beforeProgram.id]
 });
 
 using afterProgram = after.getProgram(beforeProgram.id);
 if (!afterProgram) {
-    throw new Error("The updated program was not found.");
+  throw new Error('The updated program was not found.');
 }
 
-console.log("after:", afterProgram.getSemanticDiagnostics().length);
-console.log("before again:", beforeProgram.getSemanticDiagnostics().length);
+console.log('after:', afterProgram.getSemanticDiagnostics().length);
+console.log('before again:', beforeProgram.getSemanticDiagnostics().length);
 
 // Outputs:
 //  before: 1
@@ -1094,11 +1090,11 @@ After a `Snapshot` is disposed, we can’t use it again.
 By default, TypeScript’s APIs will operate over the host file system.
 That means that it will hit files “on disk” unless we say otherwise.
 
-| Function | Behavior |
-| --- | --- |
-| `createFileSystem(files)` | Defines a complete file system. Unlisted files are absent, unless explicitly mounted. |
-| `createFileSystemWithLib(files)` | Defines a complete file system and mounts a read-only directory with the compiler’s default libraries. |
-| `createFileSystemLayer(files)` | Overrides selected files while falling back to the base snapshot’s file system, or the host file system. |
+| Function                                                   | Behavior                                                                                                                                     |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createFileSystem(files)`                                  | Defines a complete file system. Unlisted files are absent, unless explicitly mounted.                                                        |
+| `createFileSystemWithLib(files)`                           | Defines a complete file system and mounts a read-only directory with the compiler’s default libraries.                                       |
+| `createFileSystemLayer(files)`                             | Overrides selected files while falling back to the base snapshot’s file system, or the host file system.                                     |
 | `createFileSystemFromSnapshot(oldSnapshot, extraFSLayer?)` | Reapplies the synthetic file system overrides from an earlier snapshot onto a newer snapshot, optionally layering additional changes on top. |
 
 In our earlier example, we created a (partial) virtual file system with `createFileSystemWithLib` and specified only the file in our program that we cared about.
@@ -1108,27 +1104,27 @@ When we wanted to make an update, we were able to just use `createFileSystemLaye
 // ...
 
 using snapshot = api.createSnapshot({
-    fileSystem: createFileSystemWithLib([
-        [
-            mainFile,
-            [
-                'import { greeting } from "./generated.js";',
-                "export const message: string = greeting;",
-            ].join("\n"),
-        ],
-        [generatedFile, 'export const greeting = "Hello from memory!";'],
-    ]),
-    createPrograms: [
-        {
-            rootFiles: [mainFile],
-            compilerOptions: {
-                strict: true,
-                module: ModuleKind.ESNext,
-                moduleResolution: ModuleResolutionKind.Bundler,
-                target: ScriptTarget.ES2022,
-            },
-        },
+  fileSystem: createFileSystemWithLib([
+    [
+      mainFile,
+      [
+        'import { greeting } from "./generated.js";',
+        'export const message: string = greeting;'
+      ].join('\n')
     ],
+    [generatedFile, 'export const greeting = "Hello from memory!";']
+  ]),
+  createPrograms: [
+    {
+      rootFiles: [mainFile],
+      compilerOptions: {
+        strict: true,
+        module: ModuleKind.ESNext,
+        moduleResolution: ModuleResolutionKind.Bundler,
+        target: ScriptTarget.ES2022
+      }
+    }
+  ]
 });
 
 using program = snapshot.operation.createdPrograms[0];
@@ -1180,10 +1176,10 @@ For example, if we installed a package called `@vue/content-mapper`, we could in
     {
       "package": "@vue/content-mapper",
       "options": {
-        "target": 3.5,
-      },
-    },
-  ],
+        "target": 3.5
+      }
+    }
+  ]
 }
 ```
 
@@ -1199,9 +1195,9 @@ If the content mapper _didn’t_ specify a default extension, or we wanted to co
   "contentMappers": [
     {
       "package": "css-modules-content-mapper",
-      "extensions": [".module.css"],
-    },
-  ],
+      "extensions": [".module.css"]
+    }
+  ]
 }
 ```
 
@@ -1372,21 +1368,21 @@ Here’s how these improvements translate into real-world performance gains usin
 
 ![Performance of TypeScript 7.1, as described by table below](https://devblogs.microsoft.com/typescript/wp-content/uploads/sites/11/2026/12/ts71-stable-wall-compare-dark-1.png)![Memory Usage of TypeScript 7.1, as described by table below](https://devblogs.microsoft.com/typescript/wp-content/uploads/sites/11/2026/12/ts71-stable-mem-compare-dark-1.png)
 
-| Codebase | TypeScript 7.0 | TypeScript 7.1 | Speedup | Time Reduction |
-| --- | --- | --- | --- | --- |
-| bluesky | 3.97s | 3.3s | 1.2x | 16.9% |
-| mui-docs | 19.1s | 8.77s | 2.2x | 54.2% |
-| sentry | 17.5s | 12.8s | 1.4x | 26.6% |
-| t3code-server | 23s | 16.9s | 1.4x | 26.5% |
-| vscode | 19.4s | 14.9s | 1.3x | 23.0% |
+| Codebase      | TypeScript 7.0 | TypeScript 7.1 | Speedup | Time Reduction |
+| ------------- | -------------- | -------------- | ------- | -------------- |
+| bluesky       | 3.97s          | 3.3s           | 1.2x    | 16.9%          |
+| mui-docs      | 19.1s          | 8.77s          | 2.2x    | 54.2%          |
+| sentry        | 17.5s          | 12.8s          | 1.4x    | 26.6%          |
+| t3code-server | 23s            | 16.9s          | 1.4x    | 26.5%          |
+| vscode        | 19.4s          | 14.9s          | 1.3x    | 23.0%          |
 
-| Codebase | TypeScript 7.0 | TypeScript 7.1 | Memory Reduction |
-| --- | --- | --- | --- |
-| bluesky | 2,036 MiB | 1,466 MiB | 28.0% |
-| mui-docs | 7,043 MiB | 3,580 MiB | 49.2% |
-| sentry | 6,459 MiB | 4,668 MiB | 27.7% |
-| t3code-server | 6,716 MiB | 4,768 MiB | 29.0% |
-| vscode | 8,401 MiB | 6,162 MiB | 26.6% |
+| Codebase      | TypeScript 7.0 | TypeScript 7.1 | Memory Reduction |
+| ------------- | -------------- | -------------- | ---------------- |
+| bluesky       | 2,036 MiB      | 1,466 MiB      | 28.0%            |
+| mui-docs      | 7,043 MiB      | 3,580 MiB      | 49.2%            |
+| sentry        | 6,459 MiB      | 4,668 MiB      | 27.7%            |
+| t3code-server | 6,716 MiB      | 4,768 MiB      | 29.0%            |
+| vscode        | 8,401 MiB      | 6,162 MiB      | 26.6%            |
 
 ## Notable Behavioral Changes
 
@@ -1405,10 +1401,10 @@ In TypeScript, a conditional type which evaluates against a type variable (e.g.,
 For example:
 
 ```typescript
-type Foo<T> = T extends "a" | "b" | "c" ? { known: T } : { unknown: T };
+type Foo<T> = T extends 'a' | 'b' | 'c' ? { known: T } : { unknown: T };
 
 // { known: "a" } | { known: "b" } | { unknown: "x" } | { unknown: "y" }
-type Bar = Foo<"a" | "b" | "x" | "y">;
+type Bar = Foo<'a' | 'b' | 'x' | 'y'>;
 ```
 
 Here, `T` is a type parameter, and the string literal types `"a"`, `"b"`, `"x"`, and `"y"` are each individually evaluated against the type on the right side of the `extends`.
@@ -1421,10 +1417,7 @@ However, previous versions of TypeScript did not distinguish the two.
 ```typescript
 type Show<A extends number, B extends A> = `${B} extends ${A}`;
 
-type Issue<A extends number, B extends A> =
-    A extends B ?
-        never :
-        Show<A, B>; // We shouldn't be allowed to write this branch!
+type Issue<A extends number, B extends A> = A extends B ? never : Show<A, B>; // We shouldn't be allowed to write this branch!
 ```
 
 In the type `Issue`, we wrote out `Show<A, B>` in the false branch, and we’ll show why that shouldn’t be allowed.
@@ -1447,10 +1440,7 @@ In each branch, you can effectively think of `T` being a new type parameter that
 ```typescript
 type Show<A extends number, B extends A> = `${B} extends ${A}`;
 
-type Issue<A extends number, B extends A> =
-    A extends B ?
-        never :
-        Show<A, B>;
+type Issue<A extends number, B extends A> = A extends B ? never : Show<A, B>;
 //              ~
 // error!
 // Type 'B' does not satisfy the constraint 'A'.
@@ -1500,8 +1490,8 @@ Get notified when new posts are published.
 
 Follow this blog
 
-- [twitter](https://twitter.com/typescript "twitter")
-- [GitHub](https://github.com/microsoft/TypeScript "GitHub")
-- [![Stackoverflow](https://devblogs.microsoft.com/typescript/wp-content/themes/devblogs-evo/images/social-icons/stackoverflow.svg)](https://stackoverflow.com/questions/tagged/typescript "Stackoverflow")
-- [RSS Feed](https://devblogs.microsoft.com/typescript/feed/ "RSS Feed")
-Success
+- [twitter](https://twitter.com/typescript 'twitter')
+- [GitHub](https://github.com/microsoft/TypeScript 'GitHub')
+- [![Stackoverflow](https://devblogs.microsoft.com/typescript/wp-content/themes/devblogs-evo/images/social-icons/stackoverflow.svg)](https://stackoverflow.com/questions/tagged/typescript 'Stackoverflow')
+- [RSS Feed](https://devblogs.microsoft.com/typescript/feed/ 'RSS Feed')
+  Success

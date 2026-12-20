@@ -72,6 +72,7 @@ export interface OxlintAstNode {
   readonly id?: OxlintAstNode;
   readonly object?: OxlintAstNode;
   readonly property?: OxlintAstNode;
+  readonly computed?: boolean;
   readonly argument?: OxlintAstNode;
   readonly async?: boolean;
   readonly range?: readonly [number, number];
@@ -3319,6 +3320,83 @@ export const domainTypeOxlintPlugin = {
           }
         };
       }
+    },
+
+    'no-legacy-sass-api': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Forbids legacy Dart Sass JS API (render/renderSync) removed in Dart Sass 2.0'
+        }
+      },
+      create(context: OxlintRuleContext): OxlintRuleListener {
+        const sassModules = new Set<string>();
+        return {
+          ImportDeclaration(node: OxlintAstNode): void {
+            const source = node.source?.value;
+            if (typeof source !== 'string' || !SASS_MODULE_NAMES.has(source)) return;
+            for (const spec of node.specifiers ?? []) {
+              if (
+                spec.type === 'ImportDefaultSpecifier' ||
+                spec.type === 'ImportNamespaceSpecifier'
+              ) {
+                if (spec.local?.name) sassModules.add(spec.local.name);
+              } else if (spec.type === 'ImportSpecifier') {
+                const imported =
+                  spec.imported?.name ??
+                  (spec.imported?.type === 'Literal' && typeof spec.imported.value === 'string'
+                    ? spec.imported.value
+                    : undefined);
+                if (imported && LEGACY_SASS_METHODS.has(imported)) {
+                  context.report({
+                    node: spec,
+                    message: formatLegacySassApiMessage(imported)
+                  });
+                }
+              }
+            }
+          },
+          VariableDeclarator(node: OxlintAstNode): void {
+            if (!isSassRequireCall(node.init)) return;
+            if (node.id?.type === 'Identifier' && node.id.name) {
+              sassModules.add(node.id.name);
+            } else if (node.id?.type === 'ObjectPattern') {
+              for (const prop of node.id.properties ?? []) {
+                if (prop.computed && prop.key?.type !== 'Literal') continue;
+                const keyName = getNodePropKeyName(prop);
+                if (keyName && LEGACY_SASS_METHODS.has(keyName)) {
+                  context.report({
+                    node: prop,
+                    message: formatLegacySassApiMessage(keyName)
+                  });
+                }
+              }
+            }
+          },
+          CallExpression(node: OxlintAstNode): void {
+            const callee = node.callee;
+            if (callee?.type !== 'MemberExpression') return;
+            const objName = callee.object?.type === 'Identifier' ? callee.object.name : undefined;
+            const propName =
+              (!callee.computed ? callee.property?.name : undefined) ??
+              (callee.property?.type === 'Literal' && typeof callee.property.value === 'string'
+                ? callee.property.value
+                : undefined);
+            if (
+              objName &&
+              sassModules.has(objName) &&
+              propName &&
+              LEGACY_SASS_METHODS.has(propName)
+            ) {
+              context.report({
+                node,
+                message: formatLegacySassApiMessage(`${objName}.${propName}`)
+              });
+            }
+          }
+        };
+      }
     }
   }
 };
@@ -3591,6 +3669,24 @@ function isFsStatCallExpr(node: OxlintAstNode | undefined): boolean {
   if (!unwrapped || unwrapped.type !== 'CallExpression') return false;
   const fnName = getCalleeFnName(unwrapped.callee);
   return Boolean(fnName && FS_STAT_CALL_NAMES.has(fnName));
+}
+
+const SASS_MODULE_NAMES = new Set(['sass', 'sass-embedded']);
+const LEGACY_SASS_METHODS = new Set(['render', 'renderSync']);
+
+function formatLegacySassApiMessage(symbol: string): string {
+  return `Legacy Dart Sass JS API '${symbol}' was removed in Dart Sass 2.0. Migrate to compile(), compileAsync(), compileString(), or compileStringAsync(), and set css.preprocessorOptions.scss.api: 'modern-compiler' in Vite.`;
+}
+
+function isSassRequireCall(node: OxlintAstNode | undefined): boolean {
+  if (!node || node.type !== 'CallExpression') return false;
+  if (node.callee?.type !== 'Identifier' || node.callee.name !== 'require') return false;
+  const firstArg = node.arguments?.[0];
+  return (
+    firstArg?.type === 'Literal' &&
+    typeof firstArg.value === 'string' &&
+    SASS_MODULE_NAMES.has(firstArg.value)
+  );
 }
 
 export default domainTypeOxlintPlugin;

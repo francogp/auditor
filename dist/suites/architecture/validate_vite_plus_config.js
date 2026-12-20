@@ -9,10 +9,10 @@ import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } f
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
 import { hasPackageDependency } from "../../core/packageJson.js";
 import { isPathContained, stripGlobSuffix, toPosixRelative } from "../../core/safePath.js";
-import { isPatternContainedInGlobs } from "../../core/globContainment.js";
-import { resolveEffectiveLintOverrides, toCanonicalLintRuleName } from "../../core/lintOverridesResolver.js";
 import "../../core/satelliteGlobMatcher.js";
+import { isPatternContainedInGlobs } from "../../core/globContainment.js";
 import { areStringArraysEqual, buildAllowedCoverageExcludes, buildExpectedCoverageIncludeGlobs, detectDeprecatedCssDevSourcemap, detectInlineVitePlugins, extractParsedConfigSummary, findConfigRootObject, getPropertyKeyName, hasVitePluginsImportDeclaration, isRuleValueCompliant, parseTsSourceFile, resolveCanonicalLintRules, resolveVitestRoots } from "../../core/viteConfigAst.js";
+import { resolveEffectiveLintOverrides, toCanonicalLintRuleName } from "../../core/lintOverridesResolver.js";
 import { LEGACY_CONFIG_FILES, buildCanonicalVitePlusConfig, cleanHomebrewCompressionFiles, cleanLegacyConfigFiles, detectHomebrewCompressionImports, findHomebrewCompressionFiles, isVueProject, migrateHomebrewCompressionInViteConfig, repairVitePlusProject, resolveAuditConfigIgnoreGlobs, syncViteConfigWithAuditConfig } from "../../core/vitePlusConfigSync.js";
 // src/suites/architecture/validate_vite_plus_config.ts
 enableCompileCache();

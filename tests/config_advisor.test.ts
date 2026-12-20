@@ -337,7 +337,7 @@ describe('configAdvisor - Unidirectional Configuration Hardening Engine', () => 
     const modeRec = report.recommendations.find((r) => r.path === 'fallow.duplicates.mode');
     expect(modeRec?.kind).toBe('relaxed_severity');
     expect(modeRec?.currentValue).toBe('strict');
-    expect(modeRec?.recommendedValue).toBe('mild');
+    expect(modeRec?.recommendedValue).toBe('exact');
 
     const nearRec = report.recommendations.find((r) => r.path === 'fallow.duplicates.nearMiss');
     expect(nearRec).toBeUndefined();
@@ -408,7 +408,7 @@ describe('configAdvisor - Unidirectional Configuration Hardening Engine', () => 
           sharedState: true
         },
         duplicates: {
-          mode: 'semantic',
+          mode: 'loose',
           nearMiss: true
         }
       },
@@ -467,7 +467,7 @@ describe('configAdvisor - Unidirectional Configuration Hardening Engine', () => 
     ).toBe(true);
     expect(
       report.hardenedSettings.find((h) => h.path === 'fallow.duplicates.mode')?.currentValue
-    ).toBe('semantic');
+    ).toBe('loose');
     expect(
       report.hardenedSettings.find((h) => h.path === 'fallow.duplicates.nearMiss')?.currentValue
     ).toBe(true);

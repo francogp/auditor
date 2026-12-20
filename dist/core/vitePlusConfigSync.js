@@ -4,15 +4,15 @@ import path from "node:path";
 import semver from "semver";
 import { Project, QuoteKind, SyntaxKind } from "ts-morph";
 import { executeNodeCli, resolvePackageBin } from "../cli/cliUtils.js";
-import { DEFAULT_CANONICAL_LINT_RULES } from "./auditConfigDefaults.js";
-import { getAuditConfig } from "./auditConfigLoader.js";
 import "./auditConfig.js";
+import { getAuditConfig } from "./auditConfigLoader.js";
 import { getAuditorMinimumVersions, normalizeToCaretRange } from "./auditorMinimums.js";
 import { CANONICAL_SYSTEM_IGNORE_GLOBS, getLockedSkillsIgnoreGlobs } from "./canonicalIgnoreRegistry.js";
 import { getPackageJson, writePackageJson } from "./packageJson.js";
 import { toPosixRelative } from "./safePath.js";
 import { safeReadFileSync, safeRmSync, tryOrNull } from "./safeUtils.js";
 import { buildCanonicalVitePlusAstSource, extractAstPropertyBlock, extractEslintIgnoresFromAst, extractParsedConfigSummary, extractVitePluginsToModule, migrateDeprecatedCssDevSourcemapInViteConfig, parseLegacyTestPropertyNode, rewriteModuleSpecifiersToVitePlusAst, sanitizeEmptyCatchClausesInViteConfig, synchronizeViteConfigAst } from "./viteConfigAst.js";
+import { DEFAULT_CANONICAL_LINT_RULES } from "./auditConfigDefaults.js";
 // src/core/vitePlusConfigSync.ts
 /**
 * packages/auditor/src/core/vitePlusConfigSync.ts

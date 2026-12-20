@@ -156,13 +156,14 @@ export interface FallowConfigSchema {
   markupExtensions?: string[];
   rules?: Record<string, string>;
   typeAware?: boolean | FallowTypeAwareConfig;
-  duplicates?: {
+  duplication?: {
     mode?: string;
     near?: boolean;
     minTokens?: number;
     minLines?: number;
     minOccurrences?: number;
   };
+  duplicates?: Record<string, unknown>; // legacy v3 key detected and rejected in phase=setup
   viz?: {
     enabled?: boolean;
     outputPath?: string;
@@ -199,7 +200,7 @@ export function createDefaultFallowConfigContent(): string {
         $schema: 'https://fallow.tools/schema/config.json',
         entry: ['src/index.ts'],
         ignorePatterns: ['dist/**', 'scratch/**', 'tests/**'],
-        duplicates: {
+        duplication: {
           near: DEFAULT_FALLOW_DUPLICATES_SETTINGS.nearMiss,
           mode: DEFAULT_FALLOW_DUPLICATES_SETTINGS.mode
         },
@@ -1042,7 +1043,7 @@ export function projectFallowConfigFromAuditConfig(
 ): Partial<FallowConfigSchema> {
   const fallow = auditConfig.fallow;
   const projected: Partial<FallowConfigSchema> = {
-    duplicates: projectDuplicatesConfig(fallow),
+    duplication: projectDuplicatesConfig(fallow),
     health: projectHealthConfig(fallow)
   };
 
@@ -1114,7 +1115,9 @@ function applyFallowConfigFixes(
   auditConfig: ReturnType<typeof getAuditConfig>
 ): boolean {
   const patch: Record<string, unknown> = {};
-  if (projected.duplicates) patch['duplicates'] = projected.duplicates;
+  if (projected.duplication && !isFallowV3Mode(auditConfig.fallow?.duplicates?.mode)) {
+    patch['duplication'] = projected.duplication;
+  }
   if (projected.health) patch['health'] = projected.health;
   if (projected.entry) patch['entry'] = projected.entry;
   if (projected.mutation) patch['mutation'] = projected.mutation;
@@ -1165,6 +1168,10 @@ function applyFallowConfigFixes(
     delete (config as Record<string, unknown>)['minimumVersion'];
     pruned = true;
   }
+  if ('duplicates' in config && !isFallowV3Mode(auditConfig.fallow?.duplicates?.mode)) {
+    delete (config as Record<string, unknown>)['duplicates'];
+    pruned = true;
+  }
 
   const merged = mergeSatelliteConfigProjection(config as Record<string, unknown>, patch);
   return merged || pruned;
@@ -1188,19 +1195,85 @@ function validateUndeclaredTypeAware(
   }
 }
 
-function validateUndeclaredDuplicates(
-  config: FallowConfigSchema,
-  projected: Partial<FallowConfigSchema>,
+const FALLOW_V3_MODE_RENAMES = {
+  mild: 'exact',
+  semantic: 'loose'
+} as const;
+
+type FallowV3Mode = keyof typeof FALLOW_V3_MODE_RENAMES;
+
+function isFallowV3Mode(mode: unknown): mode is FallowV3Mode {
+  return typeof mode === 'string' && Object.hasOwn(FALLOW_V3_MODE_RENAMES, mode);
+}
+
+function validateLegacyAuditConfigMode(
+  auditConfig: ReturnType<typeof getAuditConfig>,
   auditor: ValidateFallowConfigAuditor
 ): void {
-  if (!config.duplicates) return;
+  const configuredMode: unknown = auditConfig.fallow?.duplicates?.mode;
+  if (isFallowV3Mode(configuredMode)) {
+    auditor.addViolation({
+      ruleId: 'fallow-undeclared-config-entry',
+      severity: 'error',
+      file: '.auditor/audit.config.ts',
+      line: 1,
+      message: `Legacy Fallow v3 fallow.duplicates.mode '${configuredMode}' detected in .auditor/audit.config.ts. Update it to Fallow v4 mode '${FALLOW_V3_MODE_RENAMES[configuredMode]}'.`,
+      context: 'fallow.duplicates.mode',
+      fixable: false
+    });
+  }
+}
 
+function validateLegacyFallowV3Duplication(
+  config: FallowConfigSchema,
+  auditConfig: ReturnType<typeof getAuditConfig>,
+  auditor: ValidateFallowConfigAuditor
+): void {
+  const canAutoFix = !isFallowV3Mode(auditConfig.fallow?.duplicates?.mode);
+  if ('duplicates' in config && config.duplicates !== undefined) {
+    auditor.addViolation({
+      ruleId: 'fallow-undeclared-config-entry',
+      severity: 'error',
+      file: '.fallowrc.json',
+      line: 1,
+      message:
+        "Legacy Fallow v3 key 'duplicates' detected in .fallowrc.json. Migrate to Fallow v4 ('duplication' with mode 'exact'/'loose') via 'npm run auditor:fix' or 'node node_modules/fallow/bin/fallow migrate v4 --write'.",
+      context: 'duplicates',
+      fixable: canAutoFix
+    });
+  }
+  const mode = config.duplication?.mode;
+  if (isFallowV3Mode(mode)) {
+    auditor.addViolation({
+      ruleId: 'fallow-undeclared-config-entry',
+      severity: 'error',
+      file: '.fallowrc.json',
+      line: 1,
+      message: `Legacy Fallow v3 duplication.mode '${mode}' detected in .fallowrc.json. Migrate to Fallow v4 mode '${FALLOW_V3_MODE_RENAMES[mode]}' via 'npm run auditor:fix' or 'node node_modules/fallow/bin/fallow migrate v4 --write'.`,
+      context: 'duplication.mode',
+      fixable: canAutoFix
+    });
+  }
+}
+
+function validateUndeclaredDuplication(
+  config: FallowConfigSchema,
+  projected: Partial<FallowConfigSchema>,
+  auditConfig: ReturnType<typeof getAuditConfig>,
+  auditor: ValidateFallowConfigAuditor
+): void {
+  if (!config.duplication) return;
+
+  const canAutoFix = !isFallowV3Mode(auditConfig.fallow?.duplicates?.mode);
   const dupDiffs = deepCompareSatelliteConfig({
-    ssotProjection: projected.duplicates,
-    actualConfig: config.duplicates,
-    pathPrefix: 'duplicates'
+    ssotProjection: projected.duplication,
+    actualConfig: config.duplication,
+    pathPrefix: 'duplication'
   });
   for (const diff of dupDiffs) {
+    if (diff.path === 'duplication.mode' && isFallowV3Mode(config.duplication.mode)) {
+      continue;
+    }
     auditor.addViolation({
       ruleId: 'fallow-undeclared-config-entry',
       severity: 'error',
@@ -1208,7 +1281,7 @@ function validateUndeclaredDuplicates(
       line: 1,
       message: diff.message,
       context: diff.path,
-      fixable: true
+      fixable: canAutoFix
     });
   }
 }
@@ -1433,11 +1506,14 @@ export function validateUndeclaredFallowEntries(
   const projected = projectFallowConfigFromAuditConfig(auditConfig);
   let modified = false;
 
+  validateLegacyAuditConfigMode(auditConfig, auditor);
+
   if (auditor.isFixActive()) {
     modified = applyFallowConfigFixes(config, projected, auditConfig);
   } else {
     validateUndeclaredTypeAware(config, auditor);
-    validateUndeclaredDuplicates(config, projected, auditor);
+    validateLegacyFallowV3Duplication(config, auditConfig, auditor);
+    validateUndeclaredDuplication(config, projected, auditConfig, auditor);
     validateUndeclaredHealth(config, projected, auditConfig, auditor);
     for (const section of FALLOW_UNDECLARED_SECTION_KEYS) {
       validateUndeclaredConfigSection({

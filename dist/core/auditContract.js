@@ -1,7 +1,7 @@
-import "./auditConfigTypes.js";
-import { getAuditConfig } from "./auditConfigLoader.js";
 import path from "node:path";
 import "./auditConfig.js";
+import "./auditConfigTypes.js";
+import { getAuditConfig } from "./auditConfigLoader.js";
 import { REMEDIATION_PHASES, REMEDIATION_PHASE_IDS, getRemediationPhaseMetadata, isRemediationPhaseId } from "./remediationPhases.js";
 // src/core/auditContract.ts
 /**

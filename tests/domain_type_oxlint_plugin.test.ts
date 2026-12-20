@@ -1458,5 +1458,162 @@ describe('domainTypeOxlintPlugin (3-Tier Canary Test Matrix)', () => {
       });
       expect(clean.reports).toHaveLength(0);
     });
+
+    it('no-legacy-sass-api flags sass.render / renderSync / named imports and allows compile()', () => {
+      const rule = domainTypeOxlintPlugin.rules['no-legacy-sass-api'];
+      const bad = createMockContext();
+      const badVisitor = rule.create(bad.context);
+      badVisitor.ImportDeclaration?.({
+        type: 'ImportDeclaration',
+        source: { type: 'Literal', value: 'sass' },
+        specifiers: [
+          { type: 'ImportDefaultSpecifier', local: { type: 'Identifier', name: 'sass' } },
+          {
+            type: 'ImportSpecifier',
+            imported: { type: 'Identifier', name: 'renderSync' },
+            local: { type: 'Identifier', name: 'renderSync' }
+          }
+        ]
+      });
+      badVisitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'sass' },
+          property: { type: 'Identifier', name: 'render' }
+        }
+      });
+      badVisitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          computed: true,
+          object: { type: 'Identifier', name: 'sass' },
+          property: { type: 'Literal', value: 'render' }
+        }
+      });
+      badVisitor.VariableDeclarator?.({
+        type: 'VariableDeclarator',
+        id: {
+          type: 'ObjectPattern',
+          properties: [{ type: 'Property', key: { type: 'Identifier', name: 'render' } }]
+        },
+        init: {
+          type: 'CallExpression',
+          callee: { type: 'Identifier', name: 'require' },
+          arguments: [{ type: 'Literal', value: 'sass-embedded' }]
+        }
+      });
+      expect(bad.reports).toHaveLength(4);
+      expect(bad.reports[0]!.message).toContain('Dart Sass 2.0');
+
+      const clean = createMockContext();
+      const cleanVisitor = rule.create(clean.context);
+      cleanVisitor.ImportDeclaration?.({
+        type: 'ImportDeclaration',
+        source: { type: 'Literal', value: 'sass' },
+        specifiers: [
+          { type: 'ImportDefaultSpecifier', local: { type: 'Identifier', name: 'sass' } },
+          {
+            type: 'ImportSpecifier',
+            imported: { type: 'Identifier', name: 'compileString' },
+            local: { type: 'Identifier', name: 'compileString' }
+          }
+        ]
+      });
+      cleanVisitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'sass' },
+          property: { type: 'Identifier', name: 'compile' }
+        }
+      });
+      // Computed dynamic identifier access (e.g. sass[render]()) must not false-positive
+      cleanVisitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          computed: true,
+          object: { type: 'Identifier', name: 'sass' },
+          property: { type: 'Identifier', name: 'render' }
+        }
+      });
+      // Computed dynamic identifier destructuring (e.g. const { [render]: fn } = require('sass')) must not false-positive
+      cleanVisitor.VariableDeclarator?.({
+        type: 'VariableDeclarator',
+        id: {
+          type: 'ObjectPattern',
+          properties: [
+            { type: 'Property', computed: true, key: { type: 'Identifier', name: 'render' } }
+          ]
+        },
+        init: {
+          type: 'CallExpression',
+          callee: { type: 'Identifier', name: 'require' },
+          arguments: [{ type: 'Literal', value: 'sass' }]
+        }
+      });
+      // Unrelated module render() call must not trigger
+      cleanVisitor.CallExpression?.({
+        type: 'CallExpression',
+        callee: {
+          type: 'MemberExpression',
+          object: { type: 'Identifier', name: 'app' },
+          property: { type: 'Identifier', name: 'render' }
+        }
+      });
+      expect(clean.reports).toHaveLength(0);
+    });
+
+    it('CANARY: vp lint enforces @francogp/domain-type/no-legacy-sass-api on real files', async () => {
+      const { spawnSync } = await import('node:child_process');
+      const fs = await import('node:fs');
+      const os = await import('node:os');
+      const path = await import('node:path');
+      const pluginPath = path.resolve(import.meta.dirname, '../src/core/domainTypeOxlintPlugin.ts');
+      const vpBin = path.resolve(import.meta.dirname, '../node_modules/vite-plus/bin/vp');
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sass-api-canary-'));
+      try {
+        const configPath = path.join(tempDir, '.oxlintrc.json');
+        fs.writeFileSync(
+          path.join(tempDir, 'package.json'),
+          JSON.stringify({ name: 'sass-api-canary', type: 'module' }),
+          'utf-8'
+        );
+        fs.writeFileSync(
+          configPath,
+          JSON.stringify({
+            jsPlugins: [pluginPath],
+            rules: { '@francogp/domain-type/no-legacy-sass-api': 'error' }
+          }),
+          'utf-8'
+        );
+        fs.writeFileSync(
+          path.join(tempDir, 'bad.ts'),
+          `import sass from 'sass';\nsass.renderSync({ file: 'a.scss' });\n`,
+          'utf-8'
+        );
+        fs.writeFileSync(
+          path.join(tempDir, 'clean.ts'),
+          `import sass from 'sass';\nsass.compile('a.scss');\n`,
+          'utf-8'
+        );
+        const badRun = spawnSync('node', [vpBin, 'lint', '-c', configPath, 'bad.ts'], {
+          cwd: tempDir,
+          encoding: 'utf-8'
+        });
+        expect(badRun.status).not.toBe(0);
+        expect(`${badRun.stdout}\n${badRun.stderr}`).toContain('no-legacy-sass-api');
+
+        const cleanRun = spawnSync('node', [vpBin, 'lint', '-c', configPath, 'clean.ts'], {
+          cwd: tempDir,
+          encoding: 'utf-8'
+        });
+        expect(cleanRun.status).toBe(0);
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
   });
 });

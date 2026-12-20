@@ -371,14 +371,14 @@ function handleNumericProperty(
 
 /**
  * Ordered strictness scales (higher numeric rank = stricter).
- * Note: Fallow clone sensitivity ranks `semantic` (4) broadest/strictest because it detects
+ * Note: Fallow clone sensitivity ranks `loose` (4) broadest/strictest because it detects
  * renamed-variable clones, whereas `strict` (1) only matches exact tokens.
  */
 const ORDERED_ENUM_SCALES: readonly Readonly<Record<string, number>>[] = [
   { error: 3, warning: 2, suggestion: 1 },
   { error: 3, warn: 2, off: 1 },
   { all: 6, info: 5, low: 4, medium: 3, moderate: 3, high: 2, critical: 1 },
-  { semantic: 4, weak: 3, mild: 2, strict: 1 }
+  { loose: 4, weak: 3, exact: 2, strict: 1 }
 ];
 
 type OrderedEnumComparison = 'stricter' | 'relaxed' | 'equal' | 'unknown';

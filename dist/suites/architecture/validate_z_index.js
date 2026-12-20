@@ -1,16 +1,16 @@
 import { normalizePosixPath } from "../../core/reportUtils.js";
-import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
-import { isTestPath } from "../../core/auditTestPredicates.js";
-import { Z_LAYERS, getEffectiveZLayers, resolveZLayersScssPath } from "../../core/auditZLayers.js";
-import { isExemptFile } from "../../core/auditPathPredicates.js";
-import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import { enableCompileCache } from "node:module";
 import path from "node:path";
 import { fixZIndexLiteral, resolveZLayer } from "../../analyzers/zIndexRules.js";
 import { FileScanAuditor, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
+import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import { isTestPath } from "../../core/auditTestPredicates.js";
+import { Z_LAYERS, getEffectiveZLayers, resolveZLayersScssPath } from "../../core/auditZLayers.js";
+import { isExemptFile } from "../../core/auditPathPredicates.js";
+import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 // src/suites/architecture/validate_z_index.ts
 /**
 * scripts/auditors/architecture/validate_z_index.ts

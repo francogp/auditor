@@ -1,9 +1,4 @@
 import { normalizePosixPath } from "../../core/reportUtils.js";
-import { AUDITOR_DIR } from "../../core/auditConfigTypes.js";
-import { getAuditConfig, loadAuditConfig } from "../../core/auditConfigLoader.js";
-import { matchesRule } from "../../analyzers/auditRuleTypes.js";
-import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../../core/cli/cittyHarness.js";
-import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { spawnSync } from "node:child_process";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
@@ -11,7 +6,12 @@ import { enableCompileCache } from "node:module";
 import path from "node:path";
 import { styleText } from "node:util";
 import { BaseAuditor, createRuleCapabilities, isPathIgnored } from "../../core/auditorBase.js";
+import { AUDITOR_DIR } from "../../core/auditConfigTypes.js";
+import { getAuditConfig, loadAuditConfig } from "../../core/auditConfigLoader.js";
+import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../../core/cli/cittyHarness.js";
+import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { auditRulesConfig } from "./audit_rules.js";
+import { matchesRule } from "../../analyzers/auditRuleTypes.js";
 // src/suites/architecture/audit_project.ts
 /**
 * scripts/audit_project.ts

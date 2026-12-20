@@ -2,10 +2,10 @@ import { execSync } from "node:child_process";
 import fsSync from "node:fs";
 import path from "node:path";
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES } from "../../cli/cliUtils.js";
-import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { ensureMandatoryDirectoriesExist } from "../../core/auditBootstrap.js";
-import { isCliPath } from "../../core/auditCodeRoots.js";
 import "../../core/auditConfig.js";
+import { getAuditConfig } from "../../core/auditConfigLoader.js";
+import { isCliPath } from "../../core/auditCodeRoots.js";
 import { DEFAULT_FALLOW_DUPLICATES_SETTINGS } from "../../core/auditConfigDefaults.js";
 import { SATELLITE_CONFIG_EXPLANATIONS } from "../../core/auditContract.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
@@ -400,6 +400,19 @@ function tryParseFallowJson(raw) {
 		return null;
 	}
 }
+const FALLOW_CLI_DUPLICATION_MODE_MAP = {
+	exact: "mild",
+	loose: "semantic"
+};
+/**
+* Translates Fallow v4 config mode names to the CLI `--mode` flags accepted by fallow 3.59.1
+* (`strict | mild | weak | semantic`; passing `exact`/`loose` exits with FALLOW_INVALID_CLI_ARGUMENTS).
+*/
+function toFallowCliDuplicationMode(mode) {
+	if (mode === "exact") return FALLOW_CLI_DUPLICATION_MODE_MAP.exact;
+	if (mode === "loose") return FALLOW_CLI_DUPLICATION_MODE_MAP.loose;
+	return mode;
+}
 /**
 * Builds deterministic CLI arguments for Fallow 3.55+ subcommands using `--format json`
 * and `--no-baseline` (on baseline-capable subcommands).
@@ -472,7 +485,7 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 		const fallowBin = resolveFallowBinary(this.projectRoot);
 		if (!fallowBin) return [];
 		const args = buildFallowCliArgs(command, extraArgs);
-		const cmd = `node "${fallowBin}" ${command === "triplets" ? "dupes" : command} ${args.join(" ")}`;
+		const cmd = `node "${fallowBin}" ${command === "triplets" || command === "dupes" ? "duplication" : command} ${args.join(" ")}`;
 		const primaryRule = associatedRules[0] ?? "fallow-workspace-diagnostic";
 		return this.runSubAuditorSync(primaryRule, () => {
 			try {
@@ -549,7 +562,7 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 		if (this.isRuleActiveForCurrentRun("fallow-duplicate-code")) {
 			const dupesArgs = [...FALLOW_DUPES_CONFIG];
 			if (config.fallow?.duplicates?.nearMiss === true) dupesArgs.push("--near");
-			if (config.fallow?.duplicates?.mode) dupesArgs.push("--mode", config.fallow.duplicates.mode);
+			if (config.fallow?.duplicates?.mode) dupesArgs.push("--mode", toFallowCliDuplicationMode(config.fallow.duplicates.mode));
 			allFindings.push(...this.runFallowSubCommand("dupes", dupesArgs, ["fallow-duplicate-code"]));
 		}
 		if (this.isRuleActiveForCurrentRun("fallow-triplicate-code")) allFindings.push(...this.runFallowSubCommand("triplets", FALLOW_TRIPLETS_CONFIG, ["fallow-triplicate-code"]));
@@ -588,4 +601,4 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new FallowArchitectureAuditor());
-export { DEFAULT_FALLOW_HEALTH_MAX_COGNITIVE, DEFAULT_FALLOW_HEALTH_MAX_CYCLOMATIC, FALLOW_ALL_PRIORITY_THRESHOLD, FALLOW_CRITICAL_PRIORITY_THRESHOLD, FALLOW_HIGH_PRIORITY_THRESHOLD, FALLOW_LOW_PRIORITY_THRESHOLD, FALLOW_MEDIUM_PRIORITY_THRESHOLD, FALLOW_MODERATE_PRIORITY_THRESHOLD, FALLOW_PRIORITY_MIN_THRESHOLDS, FALLOW_RULES, FALLOW_RULE_CAPABILITIES, FALLOW_RULE_DESCRIPTIONS, FALLOW_RULE_REMEDIATIONS, FALLOW_RULE_REMEDIATION_PHASES, FALLOW_RUNTIME_COMPANIONS, FallowArchitectureAuditor, buildFallowCliArgs, mapFallowJson, resolveFallowTargetMinThreshold };
+export { DEFAULT_FALLOW_HEALTH_MAX_COGNITIVE, DEFAULT_FALLOW_HEALTH_MAX_CYCLOMATIC, FALLOW_ALL_PRIORITY_THRESHOLD, FALLOW_CRITICAL_PRIORITY_THRESHOLD, FALLOW_HIGH_PRIORITY_THRESHOLD, FALLOW_LOW_PRIORITY_THRESHOLD, FALLOW_MEDIUM_PRIORITY_THRESHOLD, FALLOW_MODERATE_PRIORITY_THRESHOLD, FALLOW_PRIORITY_MIN_THRESHOLDS, FALLOW_RULES, FALLOW_RULE_CAPABILITIES, FALLOW_RULE_DESCRIPTIONS, FALLOW_RULE_REMEDIATIONS, FALLOW_RULE_REMEDIATION_PHASES, FALLOW_RUNTIME_COMPANIONS, FallowArchitectureAuditor, buildFallowCliArgs, mapFallowJson, resolveFallowTargetMinThreshold, toFallowCliDuplicationMode };

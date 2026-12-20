@@ -459,6 +459,8 @@ describe('Real vp lint Canaries (@francogp/domain-type)', () => {
     fs.writeFileSync(
       badMockTs,
       [
+        'import sass from "sass";',
+        'sass.renderSync({ file: "a.scss" });',
         'declare const vi: { mock(m: string): void };',
         'vi.mock("../src/database/client");',
         ''

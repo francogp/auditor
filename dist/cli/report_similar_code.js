@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import { getAuditConfig } from "../core/auditConfigLoader.js";
-import { isTestPath } from "../core/auditTestPredicates.js";
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { styleText } from "node:util";
 import "../core/auditConfig.js";
+import { getAuditConfig } from "../core/auditConfigLoader.js";
+import { isTestPath } from "../core/auditTestPredicates.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { toPosixRelative } from "../core/safePath.js";
 import { renderBanner, renderBoxTable, renderSimilarCodeWarningBanner } from "../core/unifiedTheme.js";
