@@ -311,15 +311,18 @@ function extractCreatedTagName(cmdTokens: readonly string[]): string | null {
   return null;
 }
 
+function isReleaseTagPushArg(refToken: string): boolean {
+  if (refToken === '--tags' || refToken === '--follow-tags') return true;
+  if (refToken.startsWith('-')) return false;
+  const colonIdx = refToken.indexOf(':');
+  const refPart = colonIdx >= 0 ? refToken.slice(colonIdx + 1) : refToken;
+  const cleaned = refPart.startsWith('+') ? refPart.slice(1) : refPart;
+  const tagName = cleaned.startsWith('refs/tags/') ? cleaned.slice('refs/tags/'.length) : cleaned;
+  return RELEASE_TAG_NAME_REGEX.test(tagName);
+}
+
 function isReleaseTagPushArgs(args: readonly string[]): boolean {
-  return args.some((arg) => {
-    if (arg === '--tags' || arg === '--follow-tags') return true;
-    const refPart = arg.includes(':') ? arg.slice(arg.indexOf(':') + 1) : arg;
-    return (
-      refPart.startsWith('refs/tags/') &&
-      RELEASE_TAG_NAME_REGEX.test(refPart.slice('refs/tags/'.length))
-    );
-  });
+  return args.some(isReleaseTagPushArg);
 }
 
 function isReleaseTagUpdateRefArgs(args: readonly string[]): boolean {
@@ -457,6 +460,16 @@ function resolvePrimaryBranch(repoRoot) {
   return null;
 }
 
+function isReleaseTagPushArg(arg) {
+  if (arg === '--tags' || arg === '--follow-tags') return true;
+  if (arg.startsWith('-')) return false;
+  const colonIdx = arg.indexOf(':');
+  const refPart = colonIdx >= 0 ? arg.slice(colonIdx + 1) : arg;
+  const cleaned = refPart.startsWith('+') ? refPart.slice(1) : refPart;
+  const tagName = cleaned.startsWith('refs/tags/') ? cleaned.slice('refs/tags/'.length) : cleaned;
+  return RELEASE_TAG_NAME_REGEX.test(tagName);
+}
+
 function checkReleaseTagBranchGuard(cmd) {
   const segments = splitUnquotedCommandSegments(cmd);
   let matchedOp = null;
@@ -466,11 +479,7 @@ function checkReleaseTagBranchGuard(cmd) {
     if (parsed.subcommand === 'tag') {
       const tagName = extractCreatedTagName(parsed.args);
       if (tagName && RELEASE_TAG_NAME_REGEX.test(tagName)) { matchedOp = 'git tag ' + tagName; break; }
-    } else if (parsed.subcommand === 'push' && parsed.args.some((arg) => {
-      if (arg === '--tags' || arg === '--follow-tags') return true;
-      const refPart = arg.includes(':') ? arg.slice(arg.indexOf(':') + 1) : arg;
-      return refPart.startsWith('refs/tags/') && RELEASE_TAG_NAME_REGEX.test(refPart.slice('refs/tags/'.length));
-    })) {
+    } else if (parsed.subcommand === 'push' && parsed.args.some(isReleaseTagPushArg)) {
       matchedOp = 'git push (release tags)';
       break;
     } else if (parsed.subcommand === 'update-ref' && parsed.args.some((arg) =>
@@ -773,6 +782,7 @@ export function inspectGitSafetyHook(
       scriptContent.includes('INSTRUCTION FOR AI AGENT') &&
       scriptContent.includes('SATELLITE CONFIG SOVEREIGNTY GATE') &&
       scriptContent.includes('[RELEASE TAG BRANCH GATE]') &&
+      scriptContent.includes('isReleaseTagPushArg') &&
       (expectedBranchLine === null || scriptContent.includes(expectedBranchLine))
     ) {
       isScriptValid = true;

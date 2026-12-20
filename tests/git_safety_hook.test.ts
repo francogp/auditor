@@ -426,6 +426,25 @@ describe('gitSafetyHook', () => {
         }).blocked
       ).toBe(true);
 
+      // Short-form tag pushes (without refs/tags/ prefix) must also be blocked off primary branch
+      expect(evaluateReleaseTagBranchGuard('git push origin v0.8.0', offBranch).blocked).toBe(true);
+      expect(evaluateReleaseTagBranchGuard('git push origin +v0.8.0', offBranch).blocked).toBe(
+        true
+      );
+      expect(evaluateReleaseTagBranchGuard('git push origin v0.8.0-rc.1', offBranch).blocked).toBe(
+        true
+      );
+      expect(evaluateReleaseTagBranchGuard('git push origin HEAD:v0.8.0', offBranch).blocked).toBe(
+        true
+      );
+      expect(
+        evaluateReleaseTagBranchGuard('git push origin +refs/tags/v0.8.0', offBranch).blocked
+      ).toBe(true);
+      // Normal branch pushes must remain allowed
+      expect(evaluateReleaseTagBranchGuard('git push origin rodrigo', offBranch).blocked).toBe(
+        false
+      );
+
       // Allowed on primary branch
       const onMain = { currentBranch: 'main', primaryBranch: 'origin/main' };
       expect(evaluateReleaseTagBranchGuard('git tag -a v0.7.0 -m "release"', onMain).blocked).toBe(
@@ -434,6 +453,7 @@ describe('gitSafetyHook', () => {
       expect(
         evaluateReleaseTagBranchGuard('git push origin main --follow-tags', onMain).blocked
       ).toBe(false);
+      expect(evaluateReleaseTagBranchGuard('git push origin v0.8.0', onMain).blocked).toBe(false);
 
       // Read-only, delete, non-SemVer tag, and quoted text inside commit message must NOT be blocked
       expect(evaluateReleaseTagBranchGuard('git tag -l v0.7.0', offBranch).blocked).toBe(false);
@@ -475,13 +495,19 @@ describe('gitSafetyHook', () => {
         expect(deniedPush.decision).toBe('deny');
         expect(deniedPush.reason).toContain('[RELEASE TAG BRANCH GATE]');
 
+        const deniedShortPush = runHook('git push origin v0.8.0');
+        expect(deniedShortPush.decision).toBe('deny');
+        expect(deniedShortPush.reason).toContain('[RELEASE TAG BRANCH GATE]');
+
+        expect(runHook('git push origin rodrigo').decision).toBe('allow');
         expect(runHook('git tag -l').decision).toBe('allow');
         expect(runHook('git commit -m "feat: safe commit"').decision).toBe('allow');
 
-        // Switching to primary branch allows release tag & --follow-tags
+        // Switching to primary branch allows release tag, --follow-tags & short-form tag push
         execSync('git checkout -b main', { cwd: repoDir, stdio: 'ignore' });
         expect(runHook('git tag -a v0.7.0 -m "release"').decision).toBe('allow');
         expect(runHook('git push origin main --follow-tags').decision).toBe('allow');
+        expect(runHook('git push origin v0.8.0').decision).toBe('allow');
       } finally {
         fs.rmSync(repoDir, { recursive: true, force: true });
       }
