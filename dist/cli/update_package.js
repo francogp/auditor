@@ -4,7 +4,7 @@ import fsSync from "node:fs";
 import path from "node:path";
 import { styleText } from "node:util";
 import "../core/auditConfig.js";
-import { evaluateProjectDependencies, findDeclaredDependency, getAuditorMaximumVersions, getAuditorMinimumVersions, normalizeToCaretRange, pruneStaleVitestClusterFromLockfile, readHostInstalledAuditorMinimums, repairPackageJsonMinimumRanges } from "../core/auditorMinimums.js";
+import { ensureRequiredPeerOverrides, evaluateProjectDependencies, findDeclaredDependency, getAuditorMaximumVersions, getAuditorMinimumVersions, normalizeToCaretRange, pruneStaleVitestClusterFromLockfile, readHostInstalledAuditorMinimums, repairPackageJsonMinimumRanges } from "../core/auditorMinimums.js";
 import { isSelfProviderProject } from "../core/auditProjectIdentity.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
 import { runNpmCommandSync } from "../core/npmCommandUtils.js";
@@ -416,6 +416,13 @@ function updateAuditorPackage(options = {}) {
 		else if (fsSync.existsSync(hostNpmrcPath)) fsSync.rmSync(hostNpmrcPath, { force: true });
 	};
 	ensureNpmrcAllowGit(projectRoot);
+	const overrideRes = ensureRequiredPeerOverrides(projectRoot);
+	if (overrideRes.modified && !options.silent) {
+		const parts = [];
+		if (overrideRes.injected.length > 0) parts.push(`overrides: ${overrideRes.injected.join(", ")}`);
+		if (overrideRes.upgradedRanges.length > 0) parts.push(`ranges bumped: ${overrideRes.upgradedRanges.join(", ")}`);
+		console.log(styleText("cyan", `[Update] Synchronized peer resolution in package.json (${parts.join("; ")})\n`));
+	}
 	if (!options.silent) {
 		console.log(renderBanner("@FRANCOGP/AUDITOR - NATIVE PACKAGE UPDATER", `Directory: ${projectRoot}  |  Current Version: ${previousVersion}  |  Target: ${targetTag}`));
 		console.log(styleText("cyan", `[Update] Running native update via npm install -D github:francogp/auditor#${targetTag}...\n`));

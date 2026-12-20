@@ -36,6 +36,77 @@ export const AUDITOR_MAXIMUM_VERSIONS: AuditorMaximumVersions = Object.freeze({
   }
 });
 
+/**
+ * Temporary scoped npm overrides required to resolve strict upstream peer ranges
+ * without allowing legacy majors (e.g. vite@8.4.4 peerOptional sass@"^1.70.0" vs Dart Sass 2).
+ */
+export const AUDITOR_REQUIRED_OVERRIDES: Readonly<Record<string, string>> = Object.freeze({
+  sass: '$sass'
+});
+
+export interface RequiredOverridesResult {
+  readonly modified: boolean;
+  readonly pkg: PackageJsonDTO | null;
+  readonly injected: readonly string[];
+  readonly upgradedRanges: readonly string[];
+}
+
+/**
+ * Ensures required scoped npm overrides (e.g. `"sass": "$sass"`) are present in `package.json`
+ * ONLY when the host already declares the package, and bumps its declared floor if below `minimums`.
+ * Never touches projects that do not declare the package.
+ */
+export function ensureRequiredPeerOverrides(
+  projectRoot: string,
+  minimums: AuditorMinimumVersions = getAuditorMinimumVersions()
+): RequiredOverridesResult {
+  const pkg = getPackageJson(projectRoot, true);
+  if (!pkg) {
+    return { modified: false, pkg: null, injected: [], upgradedRanges: [] };
+  }
+
+  const currentOverrides = pkg.overrides ?? {};
+  const nextOverrides: Record<string, string> = { ...currentOverrides };
+  const injected: string[] = [];
+  const upgradedRanges: string[] = [];
+  let nextPkg: PackageJsonDTO = pkg;
+
+  for (const [pkgName, overrideValue] of Object.entries(AUDITOR_REQUIRED_OVERRIDES)) {
+    const declared = findDeclaredDependency(nextPkg, pkgName);
+    if (!declared) continue;
+
+    if (currentOverrides[pkgName] !== overrideValue) {
+      nextOverrides[pkgName] = overrideValue;
+      injected.push(pkgName);
+    }
+
+    const requiredFloor = minimums[pkgName];
+    if (requiredFloor) {
+      const declaredMin = parseRangeMinVersion(declared.range);
+      const requiredMin = parseRangeMinVersion(requiredFloor);
+      if (declaredMin && requiredMin && semver.lt(declaredMin, requiredMin)) {
+        const nextSection = {
+          ...nextPkg[declared.section],
+          [pkgName]: normalizeToCaretRange(requiredFloor)
+        };
+        nextPkg = { ...nextPkg, [declared.section]: nextSection };
+        upgradedRanges.push(pkgName);
+      }
+    }
+  }
+
+  if (injected.length === 0 && upgradedRanges.length === 0) {
+    return { modified: false, pkg, injected: [], upgradedRanges: [] };
+  }
+
+  if (injected.length > 0) {
+    nextPkg = { ...nextPkg, overrides: nextOverrides };
+  }
+
+  writePackageJson(projectRoot, nextPkg);
+  return { modified: true, pkg: nextPkg, injected, upgradedRanges };
+}
+
 export function getAuditorMaximumVersions(): AuditorMaximumVersions {
   return AUDITOR_MAXIMUM_VERSIONS;
 }

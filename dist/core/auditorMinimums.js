@@ -18,6 +18,71 @@ const AUDITOR_MAXIMUM_VERSIONS = Object.freeze({ typescript: {
 	prohibitedRange: ">=7.0.0",
 	reason: "TypeScript 7+ is not permitted due to incompatibilities with the Vue component compiler."
 } });
+/**
+* Temporary scoped npm overrides required to resolve strict upstream peer ranges
+* without allowing legacy majors (e.g. vite@8.4.4 peerOptional sass@"^1.70.0" vs Dart Sass 2).
+*/
+const AUDITOR_REQUIRED_OVERRIDES = Object.freeze({ sass: "$sass" });
+/**
+* Ensures required scoped npm overrides (e.g. `"sass": "$sass"`) are present in `package.json`
+* ONLY when the host already declares the package, and bumps its declared floor if below `minimums`.
+* Never touches projects that do not declare the package.
+*/
+function ensureRequiredPeerOverrides(projectRoot, minimums = getAuditorMinimumVersions()) {
+	const pkg = getPackageJson(projectRoot, true);
+	if (!pkg) return {
+		modified: false,
+		pkg: null,
+		injected: [],
+		upgradedRanges: []
+	};
+	const currentOverrides = pkg.overrides ?? {};
+	const nextOverrides = { ...currentOverrides };
+	const injected = [];
+	const upgradedRanges = [];
+	let nextPkg = pkg;
+	for (const [pkgName, overrideValue] of Object.entries(AUDITOR_REQUIRED_OVERRIDES)) {
+		const declared = findDeclaredDependency(nextPkg, pkgName);
+		if (!declared) continue;
+		if (currentOverrides[pkgName] !== overrideValue) {
+			nextOverrides[pkgName] = overrideValue;
+			injected.push(pkgName);
+		}
+		const requiredFloor = minimums[pkgName];
+		if (requiredFloor) {
+			const declaredMin = parseRangeMinVersion(declared.range);
+			const requiredMin = parseRangeMinVersion(requiredFloor);
+			if (declaredMin && requiredMin && semver.lt(declaredMin, requiredMin)) {
+				const nextSection = {
+					...nextPkg[declared.section],
+					[pkgName]: normalizeToCaretRange(requiredFloor)
+				};
+				nextPkg = {
+					...nextPkg,
+					[declared.section]: nextSection
+				};
+				upgradedRanges.push(pkgName);
+			}
+		}
+	}
+	if (injected.length === 0 && upgradedRanges.length === 0) return {
+		modified: false,
+		pkg,
+		injected: [],
+		upgradedRanges: []
+	};
+	if (injected.length > 0) nextPkg = {
+		...nextPkg,
+		overrides: nextOverrides
+	};
+	writePackageJson(projectRoot, nextPkg);
+	return {
+		modified: true,
+		pkg: nextPkg,
+		injected,
+		upgradedRanges
+	};
+}
 function getAuditorMaximumVersions() {
 	return AUDITOR_MAXIMUM_VERSIONS;
 }
@@ -497,4 +562,4 @@ function evaluateProjectDependencies(projectRoot = process.cwd(), minimumsOverri
 		devInstallCommand: devUpdates.length > 0 ? `npm install -D ${devUpdates.join(" ")}` : void 0
 	};
 }
-export { AUDITOR_MAXIMUM_VERSIONS, NODE_BUILTIN_SUPERSEDED_PACKAGES, defaultLockfileInstaller, evaluateConflictingOverrides, evaluateLockfileSync, evaluateProjectDependencies, evaluateSupersededDependencies, extractExactPinnedVersion, findDeclaredDependency, getAuditorManagedDependencyFloors, getAuditorMaximumVersions, getAuditorMinimumVersions, normalizeToCaretRange, pruneStaleVitestClusterFromLockfile, readHostInstalledAuditorMinimums, repairPackageJsonMinimumRanges };
+export { AUDITOR_MAXIMUM_VERSIONS, AUDITOR_REQUIRED_OVERRIDES, NODE_BUILTIN_SUPERSEDED_PACKAGES, defaultLockfileInstaller, ensureRequiredPeerOverrides, evaluateConflictingOverrides, evaluateLockfileSync, evaluateProjectDependencies, evaluateSupersededDependencies, extractExactPinnedVersion, findDeclaredDependency, getAuditorManagedDependencyFloors, getAuditorMaximumVersions, getAuditorMinimumVersions, normalizeToCaretRange, pruneStaleVitestClusterFromLockfile, readHostInstalledAuditorMinimums, repairPackageJsonMinimumRanges };

@@ -13,6 +13,7 @@ import { styleText } from 'node:util';
 
 import { isSelfProviderProject } from '../core/auditConfig.ts';
 import {
+  ensureRequiredPeerOverrides,
   evaluateProjectDependencies,
   findDeclaredDependency,
   getAuditorMaximumVersions,
@@ -632,6 +633,22 @@ export function updateAuditorPackage(options: UpdateAuditorOptions = {}): Update
   };
 
   ensureNpmrcAllowGit(projectRoot);
+  const overrideRes = ensureRequiredPeerOverrides(projectRoot);
+  if (overrideRes.modified && !options.silent) {
+    const parts: string[] = [];
+    if (overrideRes.injected.length > 0) {
+      parts.push(`overrides: ${overrideRes.injected.join(', ')}`);
+    }
+    if (overrideRes.upgradedRanges.length > 0) {
+      parts.push(`ranges bumped: ${overrideRes.upgradedRanges.join(', ')}`);
+    }
+    console.log(
+      styleText(
+        'cyan',
+        `[Update] Synchronized peer resolution in package.json (${parts.join('; ')})\n`
+      )
+    );
+  }
 
   if (!options.silent) {
     console.log(

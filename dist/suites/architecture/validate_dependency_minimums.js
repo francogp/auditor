@@ -5,7 +5,7 @@ import semver from "semver";
 import "../../core/auditConfig.js";
 import { loadAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, createRuleCapabilities } from "../../core/auditorBase.js";
-import { defaultLockfileInstaller, evaluateConflictingOverrides, evaluateLockfileSync, evaluateSupersededDependencies, extractExactPinnedVersion, findDeclaredDependency, getAuditorMaximumVersions, getAuditorMinimumVersions, repairPackageJsonMinimumRanges } from "../../core/auditorMinimums.js";
+import { defaultLockfileInstaller, ensureRequiredPeerOverrides, evaluateConflictingOverrides, evaluateLockfileSync, evaluateSupersededDependencies, extractExactPinnedVersion, findDeclaredDependency, getAuditorMaximumVersions, getAuditorMinimumVersions, repairPackageJsonMinimumRanges } from "../../core/auditorMinimums.js";
 import { getPackageJson } from "../../core/packageJson.js";
 // src/suites/architecture/validate_dependency_minimums.ts
 /**
@@ -209,8 +209,10 @@ var ValidateDependencyMinimumsAuditor = class extends BaseAuditor {
 		if (this.isFixActive()) {
 			const repaired = repairPackageJsonMinimumRanges(this.projectRoot, pkg, minimums, maximums);
 			pkg = repaired.pkg;
+			const overrideRes = ensureRequiredPeerOverrides(this.projectRoot, minimums);
+			if (overrideRes.pkg) pkg = overrideRes.pkg;
 			const preLock = this.readInstalledVersions();
-			if (preLock && this.needsLockfileResync(pkg, minimums, maximums, preLock, repaired.modified)) this.lockfileInstaller(this.projectRoot);
+			if (preLock && this.needsLockfileResync(pkg, minimums, maximums, preLock, repaired.modified || overrideRes.modified)) this.lockfileInstaller(this.projectRoot);
 		}
 		const currentPkg = pkg;
 		const declaredEntries = Object.entries(minimums).flatMap(([name, floor]) => {

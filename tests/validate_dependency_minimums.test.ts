@@ -13,6 +13,7 @@ import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
 import {
+  ensureRequiredPeerOverrides,
   evaluateProjectDependencies,
   findDeclaredDependency,
   getAuditorManagedDependencyFloors,
@@ -408,5 +409,85 @@ describe('validate_dependency_minimums', () => {
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  describe('ensureRequiredPeerOverrides', () => {
+    it('injects overrides.sass = "$sass" and bumps sass floor when host declares sass below minimum', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({
+          name: 'with-sass',
+          version: '1.0.0',
+          devDependencies: { sass: '^1.108.2' }
+        })
+      );
+
+      const first = ensureRequiredPeerOverrides(tempDir, { sass: '^2.2.0' });
+      expect(first.modified).toBe(true);
+      expect(first.injected).toEqual(['sass']);
+      expect(first.upgradedRanges).toEqual(['sass']);
+
+      const updated = JSON.parse(
+        await fs.readFile(path.join(tempDir, 'package.json'), 'utf-8')
+      ) as {
+        devDependencies: Record<string, string>;
+        overrides: Record<string, string>;
+      };
+      expect(updated.devDependencies.sass).toBe('^2.2.0');
+      expect(updated.overrides.sass).toBe('$sass');
+
+      // Idempotent on second call
+      const second = ensureRequiredPeerOverrides(tempDir, { sass: '^2.2.0' });
+      expect(second.modified).toBe(false);
+      expect(second.injected).toEqual([]);
+      expect(second.upgradedRanges).toEqual([]);
+    });
+
+    it('preserves unrelated existing overrides when adding sass override', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({
+          name: 'with-existing-overrides',
+          version: '1.0.0',
+          devDependencies: { sass: '^2.2.0' },
+          overrides: { foo: '^1.0.0' }
+        })
+      );
+
+      const res = ensureRequiredPeerOverrides(tempDir, { sass: '^2.2.0' });
+      expect(res.modified).toBe(true);
+      expect(res.injected).toEqual(['sass']);
+      expect(res.upgradedRanges).toEqual([]);
+
+      const updated = JSON.parse(
+        await fs.readFile(path.join(tempDir, 'package.json'), 'utf-8')
+      ) as {
+        overrides: Record<string, string>;
+      };
+      expect(updated.overrides).toEqual({ foo: '^1.0.0', sass: '$sass' });
+    });
+
+    it('does not create or modify overrides when host does not declare sass', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({
+          name: 'without-sass',
+          version: '1.0.0',
+          devDependencies: { typescript: '^6.0.3' }
+        })
+      );
+
+      const res = ensureRequiredPeerOverrides(tempDir, { sass: '^2.2.0' });
+      expect(res.modified).toBe(false);
+      expect(res.injected).toEqual([]);
+      expect(res.upgradedRanges).toEqual([]);
+
+      const updated = JSON.parse(
+        await fs.readFile(path.join(tempDir, 'package.json'), 'utf-8')
+      ) as {
+        overrides?: Record<string, string>;
+      };
+      expect(updated.overrides).toBeUndefined();
+    });
   });
 });

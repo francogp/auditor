@@ -15,6 +15,23 @@ export interface DependencyMaximumSpec {
 }
 export type AuditorMaximumVersions = Readonly<Record<string, DependencyMaximumSpec>>;
 export declare const AUDITOR_MAXIMUM_VERSIONS: AuditorMaximumVersions;
+/**
+ * Temporary scoped npm overrides required to resolve strict upstream peer ranges
+ * without allowing legacy majors (e.g. vite@8.4.4 peerOptional sass@"^1.70.0" vs Dart Sass 2).
+ */
+export declare const AUDITOR_REQUIRED_OVERRIDES: Readonly<Record<string, string>>;
+export interface RequiredOverridesResult {
+  readonly modified: boolean;
+  readonly pkg: PackageJsonDTO | null;
+  readonly injected: readonly string[];
+  readonly upgradedRanges: readonly string[];
+}
+/**
+ * Ensures required scoped npm overrides (e.g. `"sass": "$sass"`) are present in `package.json`
+ * ONLY when the host already declares the package, and bumps its declared floor if below `minimums`.
+ * Never touches projects that do not declare the package.
+ */
+export declare function ensureRequiredPeerOverrides(projectRoot: string, minimums?: AuditorMinimumVersions): RequiredOverridesResult;
 export declare function getAuditorMaximumVersions(): AuditorMaximumVersions;
 export declare function normalizeToCaretRange(range: string): string;
 export declare function getAuditorMinimumVersions(): AuditorMinimumVersions;

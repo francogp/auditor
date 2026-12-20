@@ -28,6 +28,7 @@ import {
   findDeclaredDependency,
   type DeclaredDependency,
   extractExactPinnedVersion,
+  ensureRequiredPeerOverrides,
   repairPackageJsonMinimumRanges,
   evaluateConflictingOverrides,
   evaluateLockfileSync,
@@ -392,10 +393,20 @@ export class ValidateDependencyMinimumsAuditor extends BaseAuditor<DependencyMin
     if (this.isFixActive()) {
       const repaired = repairPackageJsonMinimumRanges(this.projectRoot, pkg, minimums, maximums);
       pkg = repaired.pkg;
+      const overrideRes = ensureRequiredPeerOverrides(this.projectRoot, minimums);
+      if (overrideRes.pkg) {
+        pkg = overrideRes.pkg;
+      }
       const preLock = this.readInstalledVersions();
       if (
         preLock &&
-        this.needsLockfileResync(pkg, minimums, maximums, preLock, repaired.modified)
+        this.needsLockfileResync(
+          pkg,
+          minimums,
+          maximums,
+          preLock,
+          repaired.modified || overrideRes.modified
+        )
       ) {
         this.lockfileInstaller(this.projectRoot);
       }
