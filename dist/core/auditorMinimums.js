@@ -115,7 +115,17 @@ function getAuditorManagedDependencyFloors() {
 }
 function parseRangeMinVersion(range) {
 	const alias = splitNpmAliasRange(range);
-	return semver.minVersion(alias ? alias.versionPart : range);
+	const target = alias ? alias.versionPart : range;
+	if (!semver.validRange(target)) return null;
+	return semver.minVersion(target);
+}
+function resolveOverrideRangeReference(projectRoot, rawRange) {
+	const trimmed = rawRange.trim();
+	if (!trimmed.startsWith("$") || trimmed.length <= 1) return trimmed;
+	const hostPkg = getPackageJson(projectRoot);
+	if (!hostPkg) return trimmed;
+	const declared = findDeclaredDependency(hostPkg, trimmed.slice(1));
+	return declared ? declared.range : trimmed;
 }
 function checkDirectOverrideFloorConflict(overrideName, overrideRange, managedFloors) {
 	const requiredFloor = managedFloors[overrideName];
@@ -153,7 +163,7 @@ function evaluateConflictingOverrides(projectRoot, pkgOverrides) {
 	const findings = [];
 	for (const [overrideName, overrideRange] of Object.entries(pkgOverrides)) {
 		if (typeof overrideRange !== "string") continue;
-		const direct = checkDirectOverrideFloorConflict(overrideName, overrideRange, managedFloors);
+		const direct = checkDirectOverrideFloorConflict(overrideName, resolveOverrideRangeReference(projectRoot, overrideRange), managedFloors);
 		if (direct) {
 			findings.push(direct);
 			continue;

@@ -14,6 +14,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
 import {
   ensureRequiredPeerOverrides,
+  evaluateConflictingOverrides,
   evaluateProjectDependencies,
   findDeclaredDependency,
   getAuditorManagedDependencyFloors,
@@ -488,6 +489,20 @@ describe('validate_dependency_minimums', () => {
         overrides?: Record<string, string>;
       };
       expect(updated.overrides).toBeUndefined();
+    });
+
+    it('resolves npm $pkg override references cleanly in evaluateConflictingOverrides without throwing', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({
+          name: 'with-dollar-override',
+          version: '1.0.0',
+          devDependencies: { sass: '^2.2.0' },
+          overrides: { sass: '$sass' }
+        })
+      );
+
+      expect(evaluateConflictingOverrides(tempDir, { sass: '$sass' })).toEqual([]);
     });
   });
 });

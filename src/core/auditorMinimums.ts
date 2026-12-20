@@ -164,7 +164,20 @@ export interface ConflictingOverrideFinding {
 
 function parseRangeMinVersion(range: string): semver.SemVer | null {
   const alias = splitNpmAliasRange(range);
-  return semver.minVersion(alias ? alias.versionPart : range);
+  const target = alias ? alias.versionPart : range;
+  if (!semver.validRange(target)) return null;
+  return semver.minVersion(target);
+}
+
+function resolveOverrideRangeReference(projectRoot: string, rawRange: string): string {
+  const trimmed = rawRange.trim();
+  if (!trimmed.startsWith('$') || trimmed.length <= 1) {
+    return trimmed;
+  }
+  const hostPkg = getPackageJson(projectRoot);
+  if (!hostPkg) return trimmed;
+  const declared = findDeclaredDependency(hostPkg, trimmed.slice(1));
+  return declared ? declared.range : trimmed;
 }
 
 function checkDirectOverrideFloorConflict(
@@ -234,7 +247,8 @@ export function evaluateConflictingOverrides(
 
   for (const [overrideName, overrideRange] of Object.entries(pkgOverrides)) {
     if (typeof overrideRange !== 'string') continue;
-    const direct = checkDirectOverrideFloorConflict(overrideName, overrideRange, managedFloors);
+    const resolvedRange = resolveOverrideRangeReference(projectRoot, overrideRange);
+    const direct = checkDirectOverrideFloorConflict(overrideName, resolvedRange, managedFloors);
     if (direct) {
       findings.push(direct);
       continue;
