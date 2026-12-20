@@ -445,8 +445,46 @@ describe('gitSafetyHook', () => {
         false
       );
 
+      // PowerShell guarded blocks (if ($LASTEXITCODE -eq 0) { ... }), call operator &, and || / newline
+      expect(
+        evaluateReleaseTagBranchGuard(
+          'git add . ; if ($LASTEXITCODE -eq 0) { git commit -F scratch/release_notes.txt } ; if ($LASTEXITCODE -eq 0) { git tag -a v0.7.1 -F scratch/release_notes.txt }',
+          offBranch
+        ).blocked
+      ).toBe(true);
+      expect(
+        evaluateReleaseTagBranchGuard(
+          'if ($LASTEXITCODE -eq 0) { git push origin v0.7.1 }',
+          offBranch
+        ).blocked
+      ).toBe(true);
+      expect(evaluateReleaseTagBranchGuard('& git tag -a v0.7.1 -m "x"', offBranch).blocked).toBe(
+        true
+      );
+      expect(
+        evaluateReleaseTagBranchGuard('git status || git tag -a v0.7.1 -m "x"', offBranch).blocked
+      ).toBe(true);
+      expect(
+        evaluateReleaseTagBranchGuard(
+          'if ($LASTEXITCODE -eq 0) { git commit -m "safe" }',
+          offBranch
+        ).blocked
+      ).toBe(false);
+      expect(
+        evaluateReleaseTagBranchGuard(
+          'git commit -m "if ($LASTEXITCODE -eq 0) { git tag -a v1.0.0 }"',
+          offBranch
+        ).blocked
+      ).toBe(false);
+
       // Allowed on primary branch
       const onMain = { currentBranch: 'main', primaryBranch: 'origin/main' };
+      expect(
+        evaluateReleaseTagBranchGuard(
+          'git add . ; if ($LASTEXITCODE -eq 0) { git commit -F scratch/release_notes.txt } ; if ($LASTEXITCODE -eq 0) { git tag -a v0.7.1 -F scratch/release_notes.txt }',
+          onMain
+        ).blocked
+      ).toBe(false);
       expect(evaluateReleaseTagBranchGuard('git tag -a v0.7.0 -m "release"', onMain).blocked).toBe(
         false
       );
@@ -499,6 +537,12 @@ describe('gitSafetyHook', () => {
         expect(deniedShortPush.decision).toBe('deny');
         expect(deniedShortPush.reason).toContain('[RELEASE TAG BRANCH GATE]');
 
+        const deniedGuardedTag = runHook(
+          'git add . ; if ($LASTEXITCODE -eq 0) { git commit -F scratch/release_notes.txt } ; if ($LASTEXITCODE -eq 0) { git tag -a v0.7.1 -F scratch/release_notes.txt }'
+        );
+        expect(deniedGuardedTag.decision).toBe('deny');
+        expect(deniedGuardedTag.reason).toContain('[RELEASE TAG BRANCH GATE]');
+
         expect(runHook('git push origin rodrigo').decision).toBe('allow');
         expect(runHook('git tag -l').decision).toBe('allow');
         expect(runHook('git commit -m "feat: safe commit"').decision).toBe('allow');
@@ -508,6 +552,11 @@ describe('gitSafetyHook', () => {
         expect(runHook('git tag -a v0.7.0 -m "release"').decision).toBe('allow');
         expect(runHook('git push origin main --follow-tags').decision).toBe('allow');
         expect(runHook('git push origin v0.8.0').decision).toBe('allow');
+        expect(
+          runHook(
+            'git add . ; if ($LASTEXITCODE -eq 0) { git commit -F scratch/release_notes.txt } ; if ($LASTEXITCODE -eq 0) { git tag -a v0.7.1 -F scratch/release_notes.txt }'
+          ).decision
+        ).toBe('allow');
       } finally {
         fs.rmSync(repoDir, { recursive: true, force: true });
       }

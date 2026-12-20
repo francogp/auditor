@@ -111,24 +111,34 @@ function isReleaseTagPushArg(arg) {
   return RELEASE_TAG_NAME_REGEX.test(tagName);
 }
 
+function splitReleaseTagCommandUnits(unquotedText) {
+  return unquotedText
+    .split(/[{}|()\r\n]+/)
+    .map((unit) => unit.trim().replace(/^&\s*/, ''))
+    .filter(Boolean);
+}
+
 function checkReleaseTagBranchGuard(cmd) {
   const segments = splitUnquotedCommandSegments(cmd);
   let matchedOp = null;
   for (const seg of segments) {
-    const parsed = parseGitSubcommandTokens(seg.unquotedText);
-    if (!parsed) continue;
-    if (parsed.subcommand === 'tag') {
-      const tagName = extractCreatedTagName(parsed.args);
-      if (tagName && RELEASE_TAG_NAME_REGEX.test(tagName)) { matchedOp = 'git tag ' + tagName; break; }
-    } else if (parsed.subcommand === 'push' && parsed.args.some(isReleaseTagPushArg)) {
-      matchedOp = 'git push (release tags)';
-      break;
-    } else if (parsed.subcommand === 'update-ref' && parsed.args.some((arg) =>
-      arg.startsWith('refs/tags/') && RELEASE_TAG_NAME_REGEX.test(arg.slice('refs/tags/'.length))
-    )) {
-      matchedOp = 'git update-ref (release tag)';
-      break;
+    for (const unit of splitReleaseTagCommandUnits(seg.unquotedText)) {
+      const parsed = parseGitSubcommandTokens(unit);
+      if (!parsed) continue;
+      if (parsed.subcommand === 'tag') {
+        const tagName = extractCreatedTagName(parsed.args);
+        if (tagName && RELEASE_TAG_NAME_REGEX.test(tagName)) { matchedOp = 'git tag ' + tagName; break; }
+      } else if (parsed.subcommand === 'push' && parsed.args.some(isReleaseTagPushArg)) {
+        matchedOp = 'git push (release tags)';
+        break;
+      } else if (parsed.subcommand === 'update-ref' && parsed.args.some((arg) =>
+        arg.startsWith('refs/tags/') && RELEASE_TAG_NAME_REGEX.test(arg.slice('refs/tags/'.length))
+      )) {
+        matchedOp = 'git update-ref (release tag)';
+        break;
+      }
     }
+    if (matchedOp) break;
   }
   if (!matchedOp) return null;
   const repoRoot = runGitQuery(['rev-parse', '--show-toplevel'], process.cwd()) || process.cwd();
