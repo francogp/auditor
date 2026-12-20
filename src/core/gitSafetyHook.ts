@@ -224,12 +224,167 @@ export function evaluateCommandExecutionHygiene(
   return { blocked: false };
 }
 
+export const RELEASE_TAG_NAME_REGEX = /^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+
+const TAG_READ_OR_DELETE_FLAGS = new Set([
+  '-l',
+  '--list',
+  '-v',
+  '--verify',
+  '-d',
+  '--delete',
+  '--contains',
+  '--points-at',
+  '--merged',
+  '--no-merged',
+  '--sort',
+  '--format',
+  '--column'
+]);
+
+const TAG_VALUE_FLAGS = new Set(['-m', '--message', '-F', '--file', '-u', '--local-user']);
+
+const GIT_GLOBAL_VALUE_FLAGS = new Set([
+  '-C',
+  '-c',
+  '--git-dir',
+  '--work-tree',
+  '--namespace',
+  '--exec-path',
+  '--super-prefix',
+  '--config-env'
+]);
+
+/**
+ * Strips remote / ref prefixes from a configured git ref (e.g. `origin/main` -> `main`).
+ */
+export function normalizePrimaryBranchName(productionRef?: string | null): string | null {
+  if (!productionRef) return null;
+  const trimmed = productionRef.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('refs/heads/')) return trimmed.slice('refs/heads/'.length);
+  if (trimmed.startsWith('refs/remotes/')) {
+    const rest = trimmed.slice('refs/remotes/'.length);
+    const slashIdx = rest.indexOf('/');
+    return slashIdx >= 0 ? rest.slice(slashIdx + 1) : rest;
+  }
+  const slashIdx = trimmed.indexOf('/');
+  return slashIdx >= 0 ? trimmed.slice(slashIdx + 1) : trimmed;
+}
+
+function parseGitSubcommandTokens(
+  unquotedText: string
+): { subcommand: string; args: string[] } | null {
+  const tokens = unquotedText.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2 || tokens[0]?.toLowerCase() !== 'git') return null;
+  let i = 1;
+  while (i < tokens.length) {
+    const tok = tokens[i]!;
+    if (!tok.startsWith('-')) {
+      return { subcommand: tok.toLowerCase(), args: tokens.slice(i + 1) };
+    }
+    i += GIT_GLOBAL_VALUE_FLAGS.has(tok) ? 2 : 1;
+  }
+  return null;
+}
+
+function extractCreatedTagName(cmdTokens: readonly string[]): string | null {
+  for (const token of cmdTokens) {
+    const eqIdx = token.indexOf('=');
+    const optionName = eqIdx >= 0 ? token.slice(0, eqIdx) : token;
+    if (TAG_READ_OR_DELETE_FLAGS.has(optionName)) return null;
+  }
+  let i = 0;
+  while (i < cmdTokens.length) {
+    const tok = cmdTokens[i]!;
+    if (tok === '--') return cmdTokens[i + 1] ?? null;
+    if (TAG_VALUE_FLAGS.has(tok)) {
+      i += 2;
+      continue;
+    }
+    if (tok.startsWith('-')) {
+      i += 1;
+      continue;
+    }
+    return tok;
+  }
+  return null;
+}
+
+function isReleaseTagPushArgs(args: readonly string[]): boolean {
+  return args.some((arg) => {
+    if (arg === '--tags' || arg === '--follow-tags') return true;
+    const refPart = arg.includes(':') ? arg.slice(arg.indexOf(':') + 1) : arg;
+    return (
+      refPart.startsWith('refs/tags/') &&
+      RELEASE_TAG_NAME_REGEX.test(refPart.slice('refs/tags/'.length))
+    );
+  });
+}
+
+function isReleaseTagUpdateRefArgs(args: readonly string[]): boolean {
+  return args.some(
+    (arg) =>
+      arg.startsWith('refs/tags/') && RELEASE_TAG_NAME_REGEX.test(arg.slice('refs/tags/'.length))
+  );
+}
+
+/**
+ * Evaluates whether a command attempts to create or push a release tag (`vX.Y.Z`)
+ * while outside the repository's primary branch (or in detached HEAD).
+ */
+export function evaluateReleaseTagBranchGuard(
+  commandLine: string,
+  context: {
+    readonly currentBranch: string | null;
+    readonly primaryBranch: string | null;
+  }
+): { readonly blocked: boolean; readonly reason?: string } {
+  const segments = splitUnquotedCommandSegments(commandLine);
+  let matchedOp: string | null = null;
+
+  for (const seg of segments) {
+    const parsed = parseGitSubcommandTokens(seg.unquotedText);
+    if (!parsed) continue;
+    if (parsed.subcommand === 'tag') {
+      const tagName = extractCreatedTagName(parsed.args);
+      if (tagName && RELEASE_TAG_NAME_REGEX.test(tagName)) {
+        matchedOp = `git tag ${tagName}`;
+        break;
+      }
+    } else if (parsed.subcommand === 'push' && isReleaseTagPushArgs(parsed.args)) {
+      matchedOp = 'git push (release tags)';
+      break;
+    } else if (parsed.subcommand === 'update-ref' && isReleaseTagUpdateRefArgs(parsed.args)) {
+      matchedOp = 'git update-ref (release tag)';
+      break;
+    }
+  }
+
+  if (!matchedOp) return { blocked: false };
+
+  const current = context.currentBranch?.trim() || null;
+  const primary = normalizePrimaryBranchName(context.primaryBranch);
+  if (current && primary && current === primary) {
+    return { blocked: false };
+  }
+
+  const branchLabel = current ?? '(detached HEAD)';
+  const primaryLabel = primary ?? '(unresolved primary branch)';
+  return {
+    blocked: true,
+    reason: `[RELEASE TAG BRANCH GATE] Blocked "${matchedOp}" on branch "${branchLabel}". Release tags (vX.Y.Z) are global across Git and may ONLY be created or pushed from the primary branch "${primaryLabel}". On feature/personal branches, use build-only versioning and commit without creating or pushing release tags.`
+  };
+}
+
 /**
  * Canonical source code for `.agents/scripts/prevent_destructive_git.js`.
  * Zero-dependency, ultra-fast Node.js 26+ native script for Antigravity PreToolUse.
- * Hard-blocks destructive Git commands AND unauthorized direct writes to satellite configs.
+ * Hard-blocks destructive Git commands, satellite config writes, and off-branch release tags.
  */
-export const CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT = `/**
+export function buildPreventDestructiveGitScript(primaryBranch: string | null = null): string {
+  const normalizedPrimary = normalizePrimaryBranchName(primaryBranch);
+  return `/**
  * .agents/scripts/prevent_destructive_git.js
  *
  * HARD PRE-TOOL USE GIT & SATELLITE CONFIG SAFETY GATE FOR ANTIGRAVITY (@francogp/auditor)
@@ -239,15 +394,99 @@ export const CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT = `/**
  *      modifications or rewrite commit history without explicit prior human approval.
  *   2. Blocks any direct write/edit to governed satellite configuration files (.fallowrc.json,
  *      vite.config.ts, .stylelintrc.json, tsconfig.json, .htmlvalidate.json, etc.).
+ *   3. Blocks creating or pushing release tags (vX.Y.Z) outside the primary branch.
  *
  * Instructs the AI agent to declare configuration changes in .auditor/audit.config.ts
  * and run 'npm run auditor:fix' for deterministic synchronization.
  */
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
 const GOVERNED_SATELLITE_FILES = ${JSON.stringify(GOVERNED_SATELLITE_FILES, null, 2)};
 const GOVERNED_SATELLITE_FILES_SET = new Set(GOVERNED_SATELLITE_FILES);
+const CONFIGURED_PRIMARY_BRANCH = ${JSON.stringify(normalizedPrimary)};
+const RELEASE_TAG_NAME_REGEX = /^v\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+const TAG_READ_OR_DELETE_FLAGS = new Set(['-l', '--list', '-v', '--verify', '-d', '--delete', '--contains', '--points-at', '--merged', '--no-merged', '--sort', '--format', '--column']);
+const TAG_VALUE_FLAGS = new Set(['-m', '--message', '-F', '--file', '-u', '--local-user']);
+const GIT_GLOBAL_VALUE_FLAGS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--super-prefix', '--config-env']);
+
+function parseGitSubcommandTokens(unquotedText) {
+  const tokens = unquotedText.trim().split(/\\s+/).filter(Boolean);
+  if (tokens.length < 2 || tokens[0].toLowerCase() !== 'git') return null;
+  let i = 1;
+  while (i < tokens.length) {
+    const tok = tokens[i];
+    if (!tok.startsWith('-')) return { subcommand: tok.toLowerCase(), args: tokens.slice(i + 1) };
+    i += GIT_GLOBAL_VALUE_FLAGS.has(tok) ? 2 : 1;
+  }
+  return null;
+}
+
+function extractCreatedTagName(args) {
+  for (const arg of args) {
+    const flag = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg;
+    if (TAG_READ_OR_DELETE_FLAGS.has(flag)) return null;
+  }
+  let i = 0;
+  while (i < args.length) {
+    const tok = args[i];
+    if (tok === '--') return args[i + 1] ?? null;
+    if (TAG_VALUE_FLAGS.has(tok)) { i += 2; continue; }
+    if (tok.startsWith('-')) { i += 1; continue; }
+    return tok;
+  }
+  return null;
+}
+
+function runGitQuery(args, cwd) {
+  try {
+    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function resolvePrimaryBranch(repoRoot) {
+  if (CONFIGURED_PRIMARY_BRANCH) return CONFIGURED_PRIMARY_BRANCH;
+  const originHead = runGitQuery(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], repoRoot);
+  if (originHead) {
+    const slashIdx = originHead.indexOf('/');
+    return slashIdx >= 0 ? originHead.slice(slashIdx + 1) : originHead;
+  }
+  return null;
+}
+
+function checkReleaseTagBranchGuard(cmd) {
+  const segments = splitUnquotedCommandSegments(cmd);
+  let matchedOp = null;
+  for (const seg of segments) {
+    const parsed = parseGitSubcommandTokens(seg.unquotedText);
+    if (!parsed) continue;
+    if (parsed.subcommand === 'tag') {
+      const tagName = extractCreatedTagName(parsed.args);
+      if (tagName && RELEASE_TAG_NAME_REGEX.test(tagName)) { matchedOp = 'git tag ' + tagName; break; }
+    } else if (parsed.subcommand === 'push' && parsed.args.some((arg) => {
+      if (arg === '--tags' || arg === '--follow-tags') return true;
+      const refPart = arg.includes(':') ? arg.slice(arg.indexOf(':') + 1) : arg;
+      return refPart.startsWith('refs/tags/') && RELEASE_TAG_NAME_REGEX.test(refPart.slice('refs/tags/'.length));
+    })) {
+      matchedOp = 'git push (release tags)';
+      break;
+    } else if (parsed.subcommand === 'update-ref' && parsed.args.some((arg) =>
+      arg.startsWith('refs/tags/') && RELEASE_TAG_NAME_REGEX.test(arg.slice('refs/tags/'.length))
+    )) {
+      matchedOp = 'git update-ref (release tag)';
+      break;
+    }
+  }
+  if (!matchedOp) return null;
+  const repoRoot = runGitQuery(['rev-parse', '--show-toplevel'], process.cwd()) || process.cwd();
+  const currentBranch = runGitQuery(['branch', '--show-current'], repoRoot);
+  const primaryBranch = resolvePrimaryBranch(repoRoot);
+  if (currentBranch && primaryBranch && currentBranch === primaryBranch) return null;
+  return \`[RELEASE TAG BRANCH GATE] Blocked "\${matchedOp}" on branch "\${currentBranch || '(detached HEAD)'}". Release tags (vX.Y.Z) are global across Git and may ONLY be created or pushed from the primary branch "\${primaryBranch || '(unresolved primary branch)'}". On feature/personal branches, use build-only versioning and commit without creating or pushing release tags.\`;
+}
 
 function checkSatelliteRedirect(cmd) {
   if (!/>+|>>|\\|\\s*tee\\b/i.test(cmd)) return false;
@@ -430,6 +669,12 @@ function main() {
         return;
       }
 
+      const releaseTagReason = checkReleaseTagBranchGuard(cmd);
+      if (releaseTagReason) {
+        process.stdout.write(JSON.stringify({ decision: 'deny', reason: releaseTagReason }));
+        return;
+      }
+
       const hygieneReason = checkExecutionHygiene(cmd);
       if (hygieneReason) {
         process.stdout.write(JSON.stringify({ decision: 'deny', reason: hygieneReason }));
@@ -446,6 +691,9 @@ function main() {
 
 main();
 `;
+}
+
+export const CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT = buildPreventDestructiveGitScript();
 
 /**
  * Evaluates whether git safety hook enforcement is active in configuration.
@@ -499,7 +747,8 @@ function hasPreToolUseHook(gate: unknown): boolean {
  */
 export function inspectGitSafetyHook(
   projectRoot: string,
-  primaryAgentDir = '.agents'
+  primaryAgentDir = '.agents',
+  primaryBranch?: string | null
 ): GitSafetyInspectionResult {
   const scriptPath = path.join(
     projectRoot,
@@ -509,6 +758,11 @@ export function inspectGitSafetyHook(
   );
   const hooksJsonPath = path.join(projectRoot, primaryAgentDir, 'hooks.json');
 
+  const expectedBranchLine =
+    primaryBranch !== undefined
+      ? `const CONFIGURED_PRIMARY_BRANCH = ${JSON.stringify(normalizePrimaryBranchName(primaryBranch))};`
+      : null;
+
   let isScriptValid = false;
   if (fs.existsSync(scriptPath)) {
     const scriptContent = safeReadFileSync(scriptPath);
@@ -517,7 +771,9 @@ export function inspectGitSafetyHook(
       scriptContent.includes('[GIT SAFETY GATE]') &&
       scriptContent.includes('destructivePatterns') &&
       scriptContent.includes('INSTRUCTION FOR AI AGENT') &&
-      scriptContent.includes('SATELLITE CONFIG SOVEREIGNTY GATE')
+      scriptContent.includes('SATELLITE CONFIG SOVEREIGNTY GATE') &&
+      scriptContent.includes('[RELEASE TAG BRANCH GATE]') &&
+      (expectedBranchLine === null || scriptContent.includes(expectedBranchLine))
     ) {
       isScriptValid = true;
     }
@@ -545,7 +801,8 @@ export function inspectGitSafetyHook(
  */
 export function syncGitSafetyHook(
   projectRoot: string,
-  primaryAgentDir = '.agents'
+  primaryAgentDir = '.agents',
+  primaryBranch: string | null = null
 ): {
   readonly scriptWritten: boolean;
   readonly hookMerged: boolean;
@@ -559,10 +816,11 @@ export function syncGitSafetyHook(
     fs.mkdirSync(scriptsDir, { recursive: true });
   }
 
+  const expectedScript = buildPreventDestructiveGitScript(primaryBranch);
   let scriptWritten = false;
   const currentScript = fs.existsSync(scriptPath) ? safeReadFileSync(scriptPath) : null;
-  if (currentScript !== CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT) {
-    fs.writeFileSync(scriptPath, CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT, 'utf8');
+  if (currentScript !== expectedScript) {
+    fs.writeFileSync(scriptPath, expectedScript, 'utf8');
     scriptWritten = true;
   }
 

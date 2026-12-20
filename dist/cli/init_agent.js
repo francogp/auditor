@@ -6,7 +6,7 @@ import { getAuditConfig } from "../core/auditConfigLoader.js";
 import { isSelfProviderProject } from "../core/auditProjectIdentity.js";
 import "../core/auditConfig.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
-import { isGitSafetyHookActive, syncGitSafetyHook } from "../core/gitSafetyHook.js";
+import { isGitSafetyHookActive, normalizePrimaryBranchName, syncGitSafetyHook } from "../core/gitSafetyHook.js";
 import { safeJsonParse, safeReadFileSync } from "../core/safeUtils.js";
 import { isMainModule } from "./cliUtils.js";
 // src/cli/init_agent.ts
@@ -68,7 +68,8 @@ function initAgentSkill(options = {}) {
 	const skillsCreated = registerAgentEntry(path.join(agentsDir, "skills.json"), "node_modules/@francogp/auditor/.agents/skills", (p) => p === "node_modules/@francogp/auditor/.agents/skills" || p.includes("@francogp/auditor"), options.dryRun);
 	let hookCreated = false;
 	if (!options.dryRun && isGitSafetyHookActive(config)) {
-		const hookSync = syncGitSafetyHook(targetDir);
+		const primaryBranch = normalizePrimaryBranchName(config.ratchet?.productionRef);
+		const hookSync = syncGitSafetyHook(targetDir, ".agents", primaryBranch);
 		hookCreated = hookSync.scriptWritten || hookSync.hookMerged;
 	}
 	const ruleCreated = syncExecutionHygieneRule(agentsDir, options.dryRun);

@@ -18,7 +18,11 @@ import {
   parseCittyArgs,
   type CittyArgsDef
 } from '../core/cli/cittyHarness.ts';
-import { isGitSafetyHookActive, syncGitSafetyHook } from '../core/gitSafetyHook.ts';
+import {
+  isGitSafetyHookActive,
+  normalizePrimaryBranchName,
+  syncGitSafetyHook
+} from '../core/gitSafetyHook.ts';
 import { safeReadFileSync, safeJsonParse } from '../core/safeUtils.ts';
 import { isMainModule } from './cliUtils.ts';
 
@@ -124,7 +128,8 @@ export function initAgentSkill(options: InitAgentOptions = {}): {
 
   let hookCreated = false;
   if (!options.dryRun && isGitSafetyHookActive(config)) {
-    const hookSync = syncGitSafetyHook(targetDir);
+    const primaryBranch = normalizePrimaryBranchName(config.ratchet?.productionRef);
+    const hookSync = syncGitSafetyHook(targetDir, '.agents', primaryBranch);
     hookCreated = hookSync.scriptWritten || hookSync.hookMerged;
   }
 

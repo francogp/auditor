@@ -9,9 +9,11 @@ import type { AuditEngineConfig } from '../src/core/auditConfigTypes.ts';
 import {
   CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT,
   evaluateCommandExecutionHygiene,
+  evaluateReleaseTagBranchGuard,
   inspectGitSafetyHook,
   isDestructiveGitCommand,
   isGitSafetyHookActive,
+  normalizePrimaryBranchName,
   syncGitSafetyHook
 } from '../src/core/gitSafetyHook.ts';
 
@@ -384,6 +386,105 @@ describe('gitSafetyHook', () => {
       expect(
         evaluateCommandExecutionHygiene('git commit -m "avoid npm run fmt; npm run build"').blocked
       ).toBe(false);
+    });
+  });
+
+  describe('Release Tag Branch Guard', () => {
+    it('normalizes primary branch names from remote refs', () => {
+      expect(normalizePrimaryBranchName('origin/main')).toBe('main');
+      expect(normalizePrimaryBranchName('refs/remotes/origin/develop')).toBe('develop');
+      expect(normalizePrimaryBranchName('refs/heads/trunk')).toBe('trunk');
+      expect(normalizePrimaryBranchName('main')).toBe('main');
+      expect(normalizePrimaryBranchName('')).toBeNull();
+      expect(normalizePrimaryBranchName(undefined)).toBeNull();
+    });
+
+    it('blocks release tag creation and tag pushes outside primary branch while allowing read-only and non-release commands', () => {
+      const offBranch = { currentBranch: 'rodrigo', primaryBranch: 'origin/main' };
+      expect(
+        evaluateReleaseTagBranchGuard('git tag -a v0.7.0 -m "release"', offBranch).blocked
+      ).toBe(true);
+      expect(evaluateReleaseTagBranchGuard('git -C . tag v1.2.3', offBranch).blocked).toBe(true);
+      expect(evaluateReleaseTagBranchGuard('git tag --annotate v1.2.3', offBranch).blocked).toBe(
+        true
+      );
+      expect(
+        evaluateReleaseTagBranchGuard('git push origin rodrigo --follow-tags', offBranch).blocked
+      ).toBe(true);
+      expect(evaluateReleaseTagBranchGuard('git push origin --tags', offBranch).blocked).toBe(true);
+      expect(
+        evaluateReleaseTagBranchGuard('git push origin HEAD:refs/tags/v1.2.3', offBranch).blocked
+      ).toBe(true);
+      expect(
+        evaluateReleaseTagBranchGuard('git update-ref refs/tags/v1.2.3 HEAD', offBranch).blocked
+      ).toBe(true);
+      // Detached HEAD must also be blocked
+      expect(
+        evaluateReleaseTagBranchGuard('git tag -a v1.0.0 -m "x"', {
+          currentBranch: null,
+          primaryBranch: 'main'
+        }).blocked
+      ).toBe(true);
+
+      // Allowed on primary branch
+      const onMain = { currentBranch: 'main', primaryBranch: 'origin/main' };
+      expect(evaluateReleaseTagBranchGuard('git tag -a v0.7.0 -m "release"', onMain).blocked).toBe(
+        false
+      );
+      expect(
+        evaluateReleaseTagBranchGuard('git push origin main --follow-tags', onMain).blocked
+      ).toBe(false);
+
+      // Read-only, delete, non-SemVer tag, and quoted text inside commit message must NOT be blocked
+      expect(evaluateReleaseTagBranchGuard('git tag -l v0.7.0', offBranch).blocked).toBe(false);
+      expect(evaluateReleaseTagBranchGuard('git tag --list', offBranch).blocked).toBe(false);
+      expect(evaluateReleaseTagBranchGuard('git tag -d v0.7.0', offBranch).blocked).toBe(false);
+      expect(
+        evaluateReleaseTagBranchGuard('git commit -m "block git tag -a v1.0.0"', offBranch).blocked
+      ).toBe(false);
+      expect(
+        evaluateReleaseTagBranchGuard('git tag -a draft-note -m "ok"', offBranch).blocked
+      ).toBe(false);
+    });
+
+    it('CANARY: executes real prevent_destructive_git.js with cwd in .agents/ against isolated git repo', () => {
+      const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'git-tag-guard-canary-'));
+      try {
+        execSync('git init -b rodrigo', { cwd: repoDir, stdio: 'ignore' });
+        syncGitSafetyHook(repoDir, '.agents', 'origin/main');
+        const scriptPath = path.join(repoDir, '.agents', 'scripts', 'prevent_destructive_git.js');
+        const agentsCwd = path.join(repoDir, '.agents');
+
+        const runHook = (commandLine: string): { decision: string; reason?: string } => {
+          const payload = JSON.stringify({
+            toolCall: { name: 'run_command', args: { CommandLine: commandLine } }
+          });
+          const out = execSync(`node "${scriptPath}"`, {
+            cwd: agentsCwd,
+            input: payload,
+            encoding: 'utf8'
+          });
+          return JSON.parse(out) as { decision: string; reason?: string };
+        };
+
+        const deniedTag = runHook('git tag -a v0.7.0 -m "release"');
+        expect(deniedTag.decision).toBe('deny');
+        expect(deniedTag.reason).toContain('[RELEASE TAG BRANCH GATE]');
+
+        const deniedPush = runHook('git push origin rodrigo --follow-tags');
+        expect(deniedPush.decision).toBe('deny');
+        expect(deniedPush.reason).toContain('[RELEASE TAG BRANCH GATE]');
+
+        expect(runHook('git tag -l').decision).toBe('allow');
+        expect(runHook('git commit -m "feat: safe commit"').decision).toBe('allow');
+
+        // Switching to primary branch allows release tag & --follow-tags
+        execSync('git checkout -b main', { cwd: repoDir, stdio: 'ignore' });
+        expect(runHook('git tag -a v0.7.0 -m "release"').decision).toBe('allow');
+        expect(runHook('git push origin main --follow-tags').decision).toBe('allow');
+      } finally {
+        fs.rmSync(repoDir, { recursive: true, force: true });
+      }
     });
   });
 });

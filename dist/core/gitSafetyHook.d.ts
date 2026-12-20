@@ -32,11 +32,28 @@ export declare function evaluateCommandExecutionHygiene(commandLine: string, pla
   readonly blocked: boolean;
   readonly reason?: string;
 };
+export declare const RELEASE_TAG_NAME_REGEX: RegExp;
+/**
+ * Strips remote / ref prefixes from a configured git ref (e.g. `origin/main` -> `main`).
+ */
+export declare function normalizePrimaryBranchName(productionRef?: string | null): string | null;
+/**
+ * Evaluates whether a command attempts to create or push a release tag (`vX.Y.Z`)
+ * while outside the repository's primary branch (or in detached HEAD).
+ */
+export declare function evaluateReleaseTagBranchGuard(commandLine: string, context: {
+  readonly currentBranch: string | null;
+  readonly primaryBranch: string | null;
+}): {
+  readonly blocked: boolean;
+  readonly reason?: string;
+};
 /**
  * Canonical source code for `.agents/scripts/prevent_destructive_git.js`.
  * Zero-dependency, ultra-fast Node.js 26+ native script for Antigravity PreToolUse.
- * Hard-blocks destructive Git commands AND unauthorized direct writes to satellite configs.
+ * Hard-blocks destructive Git commands, satellite config writes, and off-branch release tags.
  */
+export declare function buildPreventDestructiveGitScript(primaryBranch?: string | null): string;
 export declare const CANONICAL_PREVENT_DESTRUCTIVE_GIT_SCRIPT: string;
 /**
  * Evaluates whether git safety hook enforcement is active in configuration.
@@ -51,12 +68,12 @@ export interface GitSafetyInspectionResult {
 /**
  * Inspects whether the Git Safety Gate script and lifecycle hook exist and are up-to-date.
  */
-export declare function inspectGitSafetyHook(projectRoot: string, primaryAgentDir?: string): GitSafetyInspectionResult;
+export declare function inspectGitSafetyHook(projectRoot: string, primaryAgentDir?: string, primaryBranch?: string | null): GitSafetyInspectionResult;
 /**
  * Injects or synchronizes the Git Safety Gate script and lifecycle hook into the project.
  * Merges into `.agents/hooks.json` in a non-destructive manner, preserving all other hooks.
  */
-export declare function syncGitSafetyHook(projectRoot: string, primaryAgentDir?: string): {
+export declare function syncGitSafetyHook(projectRoot: string, primaryAgentDir?: string, primaryBranch?: string | null): {
   readonly scriptWritten: boolean;
   readonly hookMerged: boolean;
 };

@@ -61,7 +61,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         JSON.stringify({ name: 'my-host-app', version: '1.0.0' }, null, 2),
         'utf8'
       );
-      syncGitSafetyHook(tempDir);
+      syncGitSafetyHook(tempDir, '.agents', 'main');
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
       const result = await auditor.audit();
@@ -91,7 +91,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         JSON.stringify({ entries: [{ path: 'node_modules/unrelated-plugin' }] }, null, 2),
         'utf8'
       );
-      syncGitSafetyHook(tempDir);
+      syncGitSafetyHook(tempDir, '.agents', 'main');
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
       const result = await auditor.audit();
@@ -196,7 +196,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         ),
         'utf8'
       );
-      syncGitSafetyHook(tempDir);
+      syncGitSafetyHook(tempDir, '.agents', 'main');
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
       const result = await auditor.audit();
@@ -218,7 +218,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         JSON.stringify({ entries: [{ path: 'node_modules/@francogp/auditor' }] }, null, 2),
         'utf8'
       );
-      syncGitSafetyHook(tempDir);
+      syncGitSafetyHook(tempDir, '.agents', 'main');
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
       const result = await auditor.audit();

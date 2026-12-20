@@ -12,7 +12,7 @@ import "../../core/auditConfig.js";
 import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities } from "../../core/auditorBase.js";
-import { inspectGitSafetyHook, isGitSafetyHookActive, syncGitSafetyHook } from "../../core/gitSafetyHook.js";
+import { inspectGitSafetyHook, isGitSafetyHookActive, normalizePrimaryBranchName, syncGitSafetyHook } from "../../core/gitSafetyHook.js";
 import { SKILLS_LOCK_CANDIDATE_PATHS, isLockedSkillPath, loadAuditorOwnedSkills } from "../../core/lockedSkills.js";
 import { isPathContained, toPosixRelative } from "../../core/safePath.js";
 import { safeJsonParse, safeReadFileSync, tryOrNull } from "../../core/safeUtils.js";
@@ -75,7 +75,9 @@ function fixMissingAgentPluginRegistration(context) {
 	return initAgentSkill({ targetDir: context.projectRoot }).success;
 }
 function fixMissingAgentGitSafetyHook(context) {
-	const result = syncGitSafetyHook(context.projectRoot);
+	const config = getAuditConfig(context.projectRoot);
+	const primaryBranch = normalizePrimaryBranchName(config.ratchet?.productionRef);
+	const result = syncGitSafetyHook(context.projectRoot, ".agents", primaryBranch);
 	return result.scriptWritten || result.hookMerged;
 }
 function fixAgentSkillsLinksOutOfSync(context) {
@@ -673,14 +675,15 @@ var AgentPluginAuditor = class extends BaseAuditor {
 		const config = this.projectRoot !== process.cwd() ? await loadAuditConfig(this.projectRoot) : getAuditConfig();
 		if (!isGitSafetyHookActive(config)) this.markRuleNotApplicable("missing-agent-git-safety-hook", "Git safety gate disabled in configuration");
 		else this.runSubAuditorSync("missing-agent-git-safety-hook", () => {
-			const { isComplete } = inspectGitSafetyHook(this.projectRoot, this.primaryAgentDir);
+			const primaryBranch = normalizePrimaryBranchName(config.ratchet?.productionRef);
+			const { isComplete } = inspectGitSafetyHook(this.projectRoot, this.primaryAgentDir, primaryBranch);
 			if (isComplete) {
 				this.context.setMetric("Git Safety Gate Status", "Active");
 				return;
 			}
 			if (this.isFixActive()) {
 				this.context.logProgress("Auto-fixing missing Git Safety Gate hook...");
-				const fixResult = syncGitSafetyHook(this.projectRoot, this.primaryAgentDir);
+				const fixResult = syncGitSafetyHook(this.projectRoot, this.primaryAgentDir, primaryBranch);
 				if (fixResult.scriptWritten || fixResult.hookMerged) {
 					this.context.logProgress("✅ Injected and synchronized Git Safety Gate hook in .agents/hooks.json");
 					this.context.setMetric("Git Safety Gate Status", "Auto-Fixed");
