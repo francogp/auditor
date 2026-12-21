@@ -533,7 +533,7 @@ describe('sync_env_scripts CLI Utility', () => {
     const canaryPlugin = path.join(pluginsDir, '01_canary.sh');
     fs.writeFileSync(
       canaryPlugin,
-      `#!/usr/bin/env bash\necho "PLUGIN_OK" > "${markerFile}"\n`,
+      `#!/usr/bin/env bash\necho "PLUGIN_OK" > "$(dirname "$0")/../../../plugin-executed.txt"\n`,
       'utf8'
     );
     if (process.platform !== 'win32') {
@@ -546,8 +546,17 @@ describe('sync_env_scripts CLI Utility', () => {
     );
     expect(pluginBlockMatch).not.toBeNull();
 
-    const runnerScript = ['SCRIPT_DIR="$1"', pluginBlockMatch![0]].join('\n');
-    const proc = childProcess.spawnSync(bashBinary, ['-s', '--', tempDir], {
+    const posixTempDir = tempDir.replace(/\\/g, '/');
+    const runnerScript = [
+      'SCRIPT_DIR="$1"',
+      'if command -v wslpath >/dev/null 2>&1; then',
+      '    SCRIPT_DIR=$(wslpath -u "$SCRIPT_DIR")',
+      'elif command -v cygpath >/dev/null 2>&1; then',
+      '    SCRIPT_DIR=$(cygpath -u "$SCRIPT_DIR")',
+      'fi',
+      pluginBlockMatch![0]
+    ].join('\n');
+    const proc = childProcess.spawnSync(bashBinary, ['-s', '--', posixTempDir], {
       input: runnerScript,
       encoding: 'utf8'
     });

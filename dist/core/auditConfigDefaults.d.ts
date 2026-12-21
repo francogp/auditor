@@ -11,6 +11,12 @@ export declare const DEFAULT_SIMILAR_CODE_THRESHOLD = 0.95;
 export declare const DEFAULT_TEST_COVERAGE_PERCENTAGE = 80;
 export declare const DEFAULT_TYPE_COVERAGE_AT_LEAST = 95;
 export declare const DEFAULT_PRECOMPRESS_THRESHOLD_BYTES = 512;
+export declare const CANONICAL_ES_TARGET_YEAR = 2025;
+export declare const CANONICAL_ES_TARGET: "es2025";
+export declare const CANONICAL_TS_TARGET: "ES2025";
+export declare const CANONICAL_NODE_TARGET_MAJOR = 26;
+export declare const AUXILIARY_VITE_CONFIG_EXTENSIONS: readonly ["ts", "mts", "js", "mjs"];
+export declare function isEsTargetYearCompliant(token: string): boolean;
 export declare const DEFAULT_FALLOW_DUPLICATES_SETTINGS: {
   readonly nearMiss: false;
   readonly mode: "exact";

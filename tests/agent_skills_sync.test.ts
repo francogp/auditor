@@ -263,11 +263,11 @@ describe('syncAllAgentSkills lifecycle', () => {
     // Replace link with a broken symlink still pointing to node_modules/@francogp/auditor/.agents/skills/hoisted-skill
     const linkPath = path.join(appRoot, '.agents', 'skills', 'hoisted-skill');
     fs.unlinkSync(linkPath);
-    fs.symlinkSync(
-      '../../node_modules/@francogp/auditor/.agents/skills/hoisted-skill',
-      linkPath,
-      'dir'
-    );
+    const linkTarget =
+      process.platform === 'win32'
+        ? path.resolve(appRoot, 'node_modules/@francogp/auditor/.agents/skills/hoisted-skill')
+        : '../../node_modules/@francogp/auditor/.agents/skills/hoisted-skill';
+    fs.symlinkSync(linkTarget, linkPath, process.platform === 'win32' ? 'junction' : 'dir');
 
     const refreshed = syncAllAgentSkills({ projectRoot: appRoot, config: DEFAULT_AUDIT_CONFIG });
     expect(refreshed.updated).toEqual(['hoisted-skill']);

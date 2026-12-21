@@ -821,16 +821,13 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
       // Simulate upgrade where a previously linked skill was removed from node_modules
       const staleAgentsLink = path.join(tempDir, '.agents/skills/removed-skill');
       const staleClaudeLink = path.join(tempDir, '.claude/skills/removed-skill');
-      await fs.symlink(
-        '../../node_modules/@francogp/auditor/.agents/skills/removed-skill',
-        staleAgentsLink,
-        'dir'
-      );
-      await fs.symlink(
-        '../../node_modules/@francogp/auditor/.agents/skills/removed-skill',
-        staleClaudeLink,
-        'dir'
-      );
+      const staleType = process.platform === 'win32' ? 'junction' : 'dir';
+      const staleTarget =
+        process.platform === 'win32'
+          ? path.resolve(tempDir, 'node_modules/@francogp/auditor/.agents/skills/removed-skill')
+          : '../../node_modules/@francogp/auditor/.agents/skills/removed-skill';
+      await fs.symlink(staleTarget, staleAgentsLink, staleType);
+      await fs.symlink(staleTarget, staleClaudeLink, staleType);
 
       const staleCheck = await new AgentPluginAuditor({ projectRoot: tempDir }).audit();
       expect(staleCheck.findings.some((f) => f.ruleId === 'agent-skills-links-out-of-sync')).toBe(

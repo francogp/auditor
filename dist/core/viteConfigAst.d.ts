@@ -15,9 +15,18 @@ export interface ParsedVitestProjectSummary {
   readonly name: string;
   readonly include: readonly string[];
 }
+export type TargetValueKind = 'missing' | 'non-literal' | 'string' | 'array';
+export interface ParsedTargetValue {
+  readonly kind: TargetValueKind;
+  readonly value: string | readonly string[] | null;
+}
 export interface ParsedVitePlusConfigSummary {
   readonly definesFromVitePlus: boolean;
   readonly hasSection: (name: string) => boolean;
+  readonly hasBuildSection: boolean;
+  readonly buildTargetKind: TargetValueKind;
+  readonly buildTarget: string | readonly string[] | null;
+  readonly packTarget: string | readonly string[] | null;
   readonly lintRules: ReadonlyMap<string, unknown>;
   readonly lintOptions: Readonly<Record<string, unknown>>;
   readonly lintPlugins: readonly string[];
@@ -40,7 +49,9 @@ export interface ParsedVitePlusConfigSummary {
   readonly hasTestCoverageInclude: boolean;
   readonly testCoverageExclude: readonly string[];
 }
-export declare function extractParsedConfigSummary(fileContent: string): ParsedVitePlusConfigSummary;
+export declare function isBuildTargetCompliant(target: string | readonly string[] | null): boolean;
+export declare function isPackTargetCompliant(target: string | readonly string[] | null): boolean;
+export declare function extractParsedConfigSummary(fileContent: string, fileName?: string): ParsedVitePlusConfigSummary;
 export declare function extractEslintIgnoresFromAst(rawContent: string): string[];
 export declare function resolveKnownViteFunctionReturnType(name: string): ts.TypeNode | null;
 /**
@@ -119,7 +130,11 @@ export declare function detectDeprecatedCssDevSourcemap(sf: ts.SourceFile): {
   line: number;
   valueExpr: ts.Expression;
 } | null;
-export declare function migrateDeprecatedCssDevSourcemapInViteConfig(content: string): {
+export declare function migrateDeprecatedCssDevSourcemapInViteConfig(content: string, fileName?: string): {
+  content: string;
+  modified: boolean;
+};
+export declare function syncAuxiliaryViteConfigAst(fileContent: string, fileName: string): {
   content: string;
   modified: boolean;
 };

@@ -15,6 +15,7 @@ import { Project, SyntaxKind, QuoteKind, type SourceFile } from 'ts-morph';
 
 import { executeNodeCli, resolvePackageBin } from '../cli/cliUtils.ts';
 import { getAuditConfig, type AuditConfig } from './auditConfig.ts';
+import { AUXILIARY_VITE_CONFIG_EXTENSIONS } from './auditConfigDefaults.ts';
 import { getAuditorMinimumVersions, normalizeToCaretRange } from './auditorMinimums.ts';
 import {
   CANONICAL_SYSTEM_IGNORE_GLOBS,
@@ -34,6 +35,7 @@ import {
   parseLegacyTestPropertyNode,
   rewriteModuleSpecifiersToVitePlusAst,
   sanitizeEmptyCatchClausesInViteConfig,
+  syncAuxiliaryViteConfigAst,
   synchronizeViteConfigAst
 } from './viteConfigAst.ts';
 
@@ -242,6 +244,32 @@ function formatWrittenViteFilesWithOxfmt(
   });
 }
 
+const AUXILIARY_VITE_CONFIG_PATTERN = new RegExp(
+  `^vite\\..+\\.config\\.(${AUXILIARY_VITE_CONFIG_EXTENSIONS.join('|')})$`
+);
+
+export function discoverAuxiliaryViteConfigFiles(projectRoot: string): readonly string[] {
+  const entries = tryOrNull(() => fs.readdirSync(projectRoot, { withFileTypes: true })) ?? [];
+  return entries
+    .filter((entry) => entry.isFile() && AUXILIARY_VITE_CONFIG_PATTERN.test(entry.name))
+    .map((entry) => entry.name)
+    .sort();
+}
+
+export function syncAuxiliaryViteConfigFiles(projectRoot: string): readonly string[] {
+  const modifiedPaths: string[] = [];
+  for (const relFile of discoverAuxiliaryViteConfigFiles(projectRoot)) {
+    const fullPath = path.resolve(projectRoot, relFile);
+    const raw = safeReadFileSync(fullPath);
+    if (raw === null) continue;
+    const synced = syncAuxiliaryViteConfigAst(raw, relFile);
+    if (!synced.modified) continue;
+    fs.writeFileSync(fullPath, synced.content, 'utf-8');
+    modifiedPaths.push(fullPath);
+  }
+  return modifiedPaths;
+}
+
 export function syncViteConfigWithAuditConfig(
   projectRoot: string,
   auditConfig?: AuditConfig
@@ -273,6 +301,9 @@ export function syncViteConfigWithAuditConfig(
     );
     fs.writeFileSync(viteConfigPath, content, 'utf-8');
     writtenFiles.add(viteConfigPath);
+    for (const auxPath of syncAuxiliaryViteConfigFiles(projectRoot)) {
+      writtenFiles.add(auxPath);
+    }
     formatWrittenViteFilesWithOxfmt(projectRoot, [...writtenFiles]);
     return { modified: true, content: fs.readFileSync(viteConfigPath, 'utf-8') };
   }
@@ -318,9 +349,16 @@ export function syncViteConfigWithAuditConfig(
     projectRoot
   );
 
-  if (synced.modified || requiresConfigWrite) {
-    fs.writeFileSync(viteConfigPath, synced.content, 'utf-8');
-    writtenFiles.add(viteConfigPath);
+  const auxModifiedPaths = syncAuxiliaryViteConfigFiles(projectRoot);
+  for (const auxPath of auxModifiedPaths) {
+    writtenFiles.add(auxPath);
+  }
+
+  if (synced.modified || requiresConfigWrite || auxModifiedPaths.length > 0) {
+    if (synced.modified || requiresConfigWrite) {
+      fs.writeFileSync(viteConfigPath, synced.content, 'utf-8');
+      writtenFiles.add(viteConfigPath);
+    }
     formatWrittenViteFilesWithOxfmt(projectRoot, [...writtenFiles]);
     return { modified: true, content: fs.readFileSync(viteConfigPath, 'utf-8') };
   }

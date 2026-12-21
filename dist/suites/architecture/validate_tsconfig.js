@@ -3,7 +3,7 @@ import { enableCompileCache } from "node:module";
 import path from "node:path";
 import ts from "typescript";
 import "../../core/auditConfig.js";
-import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
+import { CANONICAL_ES_TARGET, CANONICAL_TS_TARGET, DEFAULT_AUDIT_CONFIG, isEsTargetYearCompliant } from "../../core/auditConfigDefaults.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
@@ -35,7 +35,7 @@ const TSCONFIG_RULES = [
 ];
 const CANONICAL_TSCONFIG = {
 	compilerOptions: {
-		target: "ESNext",
+		target: CANONICAL_TS_TARGET,
 		module: "ESNext",
 		moduleResolution: "bundler",
 		allowImportingTsExtensions: true,
@@ -71,7 +71,13 @@ const VALID_MODULE_RESOLUTIONS = [
 	"node16",
 	"nodenext"
 ];
-const VALID_TARGETS = ["es2025", "esnext"];
+const VALID_TARGETS = [CANONICAL_ES_TARGET];
+function isTsTargetCompliant(target) {
+	return typeof target === "string" && isEsTargetYearCompliant(target);
+}
+function isSolutionStyleTsconfig(cfg) {
+	return Array.isArray(cfg.files) && cfg.files.length === 0 && Array.isArray(cfg.references) && cfg.references.length > 0;
+}
 const BANNED_COMPILER_OPTIONS = ["suppressImplicitAnyIndexErrors"];
 const TSCONFIG_REQUIREMENT = {
 	id: "tsconfig-config",
@@ -133,7 +139,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 			ruleRemediations: {
 				"tsconfig-missing": "📖 REMEDIATION GUIDE: tsconfig-missing\n1. Root Cause: The `tsconfig.json` file is missing from the root of the project.\n2. Diagnosis: Check project root for `tsconfig.json`.\n3. Canonical Solution: Run `npm run auditor:fix` or `auditor fix` to auto-scaffold the strict canonical TypeScript configuration.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"tsconfig-syntax": "📖 REMEDIATION GUIDE: tsconfig-syntax\n1. Root Cause: `tsconfig.json` contains JSON syntax errors or invalid characters.\n2. Diagnosis: Inspect `tsconfig.json`, checking for trailing commas or mismatched quotes.\n3. Canonical Solution: Fix JSON syntax errors in `tsconfig.json` or run `npm run fmt`.\n4. Example / Auto-fix command:\n   Validate syntax with JSON parser or `npm run fmt`.",
-				"tsconfig-missing-strict-compiler-option": "📖 REMEDIATION GUIDE: tsconfig-missing-strict-compiler-option\n1. Root Cause: Mandatory strict options are omitted or downgraded (`strict`, `noImplicitAny`, `noUncheckedIndexedAccess`, `target >= ES2025`).\n2. Diagnosis: Check `compilerOptions` in `tsconfig.json` against required strict settings.\n3. Canonical Solution: Run `npm run auditor:fix` to re-inject strict compiler defaults, or configure them manually.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
+				"tsconfig-missing-strict-compiler-option": "📖 REMEDIATION GUIDE: tsconfig-missing-strict-compiler-option\n1. Root Cause: Mandatory strict options are omitted or downgraded (`strict`, `noImplicitAny`, `noUncheckedIndexedAccess`, `target >= ES2025`, and `ESNext` preview target is prohibited).\n2. Diagnosis: Check `compilerOptions` in `tsconfig.json` against required strict settings.\n3. Canonical Solution: Run `npm run auditor:fix` to re-inject strict compiler defaults, or configure them manually.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"tsconfig-banned-option": "📖 REMEDIATION GUIDE: tsconfig-banned-option\n1. Root Cause: A banned permissive option was detected (e.g., `suppressImplicitAnyIndexErrors`, `noImplicitThis: false`).\n2. Diagnosis: Look for permissive overrides in `compilerOptions`.\n3. Canonical Solution: Run `npm run auditor:fix` to remove banned options and resolve underlying type errors properly.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"tsconfig-missing-source-include": "📖 REMEDIATION GUIDE: tsconfig-missing-source-include\n1. Root Cause: The `include` array in `tsconfig.json` does not cover primary source directories (`src/**/*`).\n2. Diagnosis: Check the `include` glob patterns in `tsconfig.json`.\n3. Canonical Solution: Add `\"src/**/*\"` to `include` in `tsconfig.json` or run `npm run auditor:fix`.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"tsconfig-dead-include-entry": "📖 REMEDIATION GUIDE: tsconfig-dead-include-entry\n1. Root Cause: `tsconfig.json` (or `tsconfig.*.json`) references a literal file/path in `include` or `files` that no longer exists on disk.\n2. Diagnosis: Inspect the reported path in `include` or `files`.\n3. Canonical Solution: Run `npm run auditor:fix` to prune dead literal paths automatically.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
@@ -228,49 +234,13 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 			return;
 		}
 		let modified = false;
+		const modifiedExtras = /* @__PURE__ */ new Set();
 		const parsedConfig = parsed;
 		const compilerOptions = parsedConfig.compilerOptions ?? {};
+		const rootIsSolutionStyle = isSolutionStyleTsconfig(parsedConfig);
 		this.runSubAuditorSync("tsconfig-missing-strict-compiler-option", () => {
-			for (const opt of MANDATORY_STRICT_OPTIONS) if (compilerOptions[opt] !== true) {
-				if (isFix) {
-					compilerOptions[opt] = true;
-					modified = true;
-				} else this.addViolation({
-					ruleId: "tsconfig-missing-strict-compiler-option",
-					severity: "error",
-					file: relPath,
-					line: 1,
-					message: `compilerOptions.${opt} must be true according to the strict baseline.`
-				});
-			}
-			const modRes = compilerOptions.moduleResolution ? String(compilerOptions.moduleResolution).toLowerCase() : "";
-			if (fsSync.existsSync(path.resolve(this.projectRoot, "vite.config.ts")) || fsSync.existsSync(path.resolve(this.projectRoot, ".auditor/audit.config.ts"))) {
-				if (this.verifyVitePlusCompilerOptions(compilerOptions, modRes, relPath, isFix)) modified = true;
-			} else if (!VALID_MODULE_RESOLUTIONS.some((v) => v === modRes)) {
-				if (isFix) {
-					compilerOptions.moduleResolution = "bundler";
-					modified = true;
-				} else this.addViolation({
-					ruleId: "tsconfig-missing-strict-compiler-option",
-					severity: "error",
-					file: relPath,
-					line: 1,
-					message: `compilerOptions.moduleResolution must be "bundler", "node16", or "nodenext".`
-				});
-			}
-			const targetOpt = compilerOptions.target ? String(compilerOptions.target).toLowerCase() : "";
-			if (!VALID_TARGETS.some((v) => v === targetOpt)) {
-				if (isFix) {
-					compilerOptions.target = "ES2025";
-					modified = true;
-				} else this.addViolation({
-					ruleId: "tsconfig-missing-strict-compiler-option",
-					severity: "error",
-					file: relPath,
-					line: 1,
-					message: `compilerOptions.target must be "ES2025" or "ESNext" according to the Node 26+ strict baseline.`
-				});
-			}
+			if (!rootIsSolutionStyle && this.auditRootStrictOptions(compilerOptions, relPath, isFix)) modified = true;
+			this.auditExtraTsconfigStrictOptions(extraParsed, modifiedExtras, isFix);
 		});
 		this.runSubAuditorSync("tsconfig-banned-option", () => {
 			for (const banned of BANNED_COMPILER_OPTIONS) if (compilerOptions[banned] !== void 0) {
@@ -285,18 +255,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 					message: `compilerOptions.${banned} is prohibited by repository quality standards.`
 				});
 			}
-			if (compilerOptions.noImplicitThis === false) {
-				if (isFix) {
-					delete compilerOptions.noImplicitThis;
-					modified = true;
-				} else this.addViolation({
-					ruleId: "tsconfig-banned-option",
-					severity: "error",
-					file: relPath,
-					line: 1,
-					message: "compilerOptions.noImplicitThis: false is prohibited. Must be true or removed."
-				});
-			}
+			if (this.auditNoImplicitThisBannedOption(compilerOptions, relPath, isFix)) modified = true;
 			for (const [extraFile, extraCfg] of extraParsed.entries()) {
 				const extraOpts = extraCfg.compilerOptions ?? {};
 				let extraModified = false;
@@ -312,9 +271,10 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 						message: `compilerOptions.${banned} is prohibited by repository quality standards.`
 					});
 				}
-				if (isFix && extraModified) {
+				if (this.auditNoImplicitThisBannedOption(extraOpts, extraFile, isFix)) extraModified = true;
+				if (extraModified) {
 					extraCfg.compilerOptions = extraOpts;
-					fsSync.writeFileSync(path.resolve(this.projectRoot, extraFile), JSON.stringify(extraCfg, null, 2) + "\n", "utf8");
+					modifiedExtras.add(extraFile);
 				}
 			}
 		});
@@ -352,13 +312,12 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 				isFix
 			}, this)) modified = true;
 			for (const [extraFile, extraCfg] of extraParsed.entries()) {
-				const extraFullPath = path.resolve(this.projectRoot, extraFile);
 				const extraModified = auditDeadTsconfigPathEntries(extraCfg, {
-					fullPath: extraFullPath,
+					fullPath: path.resolve(this.projectRoot, extraFile),
 					relFile: extraFile,
 					isFix
 				}, this);
-				if (isFix && extraModified) fsSync.writeFileSync(extraFullPath, JSON.stringify(extraCfg, null, 2) + "\n", "utf8");
+				if (isFix && extraModified) modifiedExtras.add(extraFile);
 			}
 		});
 		this.runSubAuditorSync("tsconfig-undeclared-config-entry", () => {
@@ -366,9 +325,111 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 			for (const [extraFile, extraCfg] of extraParsed.entries()) validateUndeclaredTsconfigEntries(extraCfg, extraFile, this);
 		});
 		if (isFix && modified) {
-			parsedConfig.compilerOptions = compilerOptions;
+			if (!rootIsSolutionStyle) parsedConfig.compilerOptions = compilerOptions;
 			fsSync.writeFileSync(resolvedPath, JSON.stringify(parsedConfig, null, 2) + "\n", "utf8");
 		}
+		if (isFix) for (const extraFile of modifiedExtras) {
+			const extraCfg = extraParsed.get(extraFile);
+			if (!extraCfg) continue;
+			fsSync.writeFileSync(path.resolve(this.projectRoot, extraFile), JSON.stringify(extraCfg, null, 2) + "\n", "utf8");
+		}
+	}
+	auditRootStrictOptions(compilerOptions, relPath, isFix) {
+		let modified = false;
+		for (const opt of MANDATORY_STRICT_OPTIONS) {
+			if (compilerOptions[opt] === true) continue;
+			if (isFix) {
+				compilerOptions[opt] = true;
+				modified = true;
+			} else this.addViolation({
+				ruleId: "tsconfig-missing-strict-compiler-option",
+				severity: "error",
+				file: relPath,
+				line: 1,
+				message: `compilerOptions.${opt} must be true according to the strict baseline.`
+			});
+		}
+		const modRes = compilerOptions.moduleResolution ? String(compilerOptions.moduleResolution).toLowerCase() : "";
+		if (fsSync.existsSync(path.resolve(this.projectRoot, "vite.config.ts")) || fsSync.existsSync(path.resolve(this.projectRoot, ".auditor/audit.config.ts"))) {
+			if (this.verifyVitePlusCompilerOptions(compilerOptions, modRes, relPath, isFix)) modified = true;
+		} else if (!VALID_MODULE_RESOLUTIONS.some((v) => v === modRes)) {
+			if (isFix) {
+				compilerOptions.moduleResolution = "bundler";
+				modified = true;
+			} else this.addViolation({
+				ruleId: "tsconfig-missing-strict-compiler-option",
+				severity: "error",
+				file: relPath,
+				line: 1,
+				message: `compilerOptions.moduleResolution must be "bundler", "node16", or "nodenext".`
+			});
+		}
+		if (this.auditTsconfigTarget(compilerOptions, relPath, {
+			hasExtends: false,
+			isFix
+		})) modified = true;
+		return modified;
+	}
+	auditExtraTsconfigStrictOptions(extraParsed, modifiedExtras, isFix) {
+		for (const [extraFile, extraCfg] of extraParsed.entries()) {
+			if (isSolutionStyleTsconfig(extraCfg)) continue;
+			const extraOpts = extraCfg.compilerOptions ?? {};
+			const hasExtends = Boolean(extraCfg.extends);
+			let extraModified = false;
+			for (const opt of MANDATORY_STRICT_OPTIONS) {
+				if (!(hasExtends ? extraOpts[opt] === false : extraOpts[opt] !== true)) continue;
+				if (isFix) {
+					extraOpts[opt] = true;
+					extraModified = true;
+				} else this.addViolation({
+					ruleId: "tsconfig-missing-strict-compiler-option",
+					severity: "error",
+					file: extraFile,
+					line: 1,
+					message: `compilerOptions.${opt} must be true according to the strict baseline.`
+				});
+			}
+			if (this.auditTsconfigTarget(extraOpts, extraFile, {
+				hasExtends,
+				isFix
+			})) extraModified = true;
+			if (extraModified) {
+				extraCfg.compilerOptions = extraOpts;
+				modifiedExtras.add(extraFile);
+			}
+		}
+	}
+	auditTsconfigTarget(compilerOptions, relFile, options) {
+		if (compilerOptions.target === void 0 && options.hasExtends) return false;
+		if (isTsTargetCompliant(compilerOptions.target)) return false;
+		if (options.isFix) {
+			compilerOptions.target = CANONICAL_TS_TARGET;
+			return true;
+		}
+		const found = compilerOptions.target === void 0 ? "<missing>" : `"${String(compilerOptions.target)}"`;
+		this.addViolation({
+			ruleId: "tsconfig-missing-strict-compiler-option",
+			severity: "error",
+			file: relFile,
+			line: 1,
+			message: `compilerOptions.target must be explicit stable >= "${CANONICAL_TS_TARGET}" (found ${found}; "ESNext" preview and targets below ${CANONICAL_TS_TARGET} are prohibited).`
+		});
+		return false;
+	}
+	auditNoImplicitThisBannedOption(compilerOptions, relFile, isFix) {
+		if (compilerOptions.noImplicitThis !== false) return false;
+		if (isFix) {
+			delete compilerOptions.noImplicitThis;
+			return true;
+		}
+		this.addViolation({
+			ruleId: "tsconfig-banned-option",
+			severity: "error",
+			file: relFile,
+			line: 1,
+			message: "compilerOptions.noImplicitThis: false is prohibited. Must be true or removed."
+		});
+		return false;
 	}
 	verifyVitePlusCompilerOptions(compilerOptions, modRes, relPath, isFix) {
 		if (modRes !== "bundler") {
@@ -469,4 +530,4 @@ function auditDeadTsconfigPathEntries(config, target, auditor) {
 	return changed;
 }
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateTsconfigAuditor());
-export { BANNED_COMPILER_OPTIONS, CANONICAL_TSCONFIG, MANDATORY_STRICT_OPTIONS, TSCONFIG_REQUIREMENT, TSCONFIG_RULES, VALID_MODULE_RESOLUTIONS, VALID_TARGETS, ValidateTsconfigAuditor };
+export { BANNED_COMPILER_OPTIONS, CANONICAL_TSCONFIG, MANDATORY_STRICT_OPTIONS, TSCONFIG_REQUIREMENT, TSCONFIG_RULES, VALID_MODULE_RESOLUTIONS, VALID_TARGETS, ValidateTsconfigAuditor, isSolutionStyleTsconfig, isTsTargetCompliant };

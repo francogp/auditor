@@ -297,10 +297,11 @@ Governed by `validate_markdown_code_references` and `src/core/markdownVersionVal
 
 Governed by `src/suites/architecture/validate_tsconfig.ts`:
 
-- **Node.js 26+ Native Standard**: In modern Node 26+ and TypeScript 6.0+ environments, `compilerOptions.target` must strictly be `'ES2025'` or `'ESNext'` (`ALLOWED_TARGETS = ['es2025', 'esnext']`).
-- **Violation Detection (`tsconfig-missing-strict-compiler-option`)**: Omitting `target` or specifying an outdated target (e.g. `'ES2022'`, `'ES2020'`, `'ES6'`) triggers a blocking violation (`severity: 'error'`).
-- **Anti-Castration Mandate**: Enforces `strict: true`, `noImplicitAny: true`, `noUncheckedIndexedAccess: true`, and `moduleResolution: "bundler" | "node16" | "nodenext"`.
-- **Automated Repair (`auditor fix`)**: Automatically upgrades outdated `target` values to `'ES2025'` and re-injects missing strict compiler options without degrading existing configurations.
+- **Node.js 26+ Native Standard**: In modern Node 26+ and TypeScript 6.0+ environments, `compilerOptions.target` must be explicit stable `>= 'ES2025'` (preview `'ESNext'` is strictly prohibited; canonical constant `CANONICAL_TS_TARGET` in `src/core/auditConfigDefaults.ts`).
+- **Secondary Configs (`tsconfig.*.json`)**: Standalone secondary configs without `extends` must declare explicit `target >= 'ES2025'` and all 5 `MANDATORY_STRICT_OPTIONS`; configs with `extends` reject non-compliant explicit overrides. `verifyVitePlusCompilerOptions` applies only to root `tsconfig.json`. Solution-style root configs (`files: []`, non-empty `references`) are exempt.
+- **Violation Detection (`tsconfig-missing-strict-compiler-option`)**: Omitting `target` (when required), specifying `'ESNext'`, or using a target below `'ES2025'` (e.g. `'ES2024'`, `'ES2022'`, `'ES6'`) triggers a blocking violation (`severity: 'error'`).
+- **Anti-Castration Mandate**: Enforces `strict: true`, `noImplicitAny: true`, `noUncheckedIndexedAccess: true`, `verbatimModuleSyntax: true`, `useUnknownInCatchVariables: true`, and `moduleResolution: "bundler" | "node16" | "nodenext"` (root only).
+- **Automated Repair (`auditor fix`)**: Automatically sets missing/non-compliant `target` values to `'ES2025'` and re-injects missing strict compiler options (note: `JSON.stringify` strips JSONC comments on write).
 
 ---
 

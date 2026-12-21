@@ -4,16 +4,16 @@ import path from "node:path";
 import ts from "typescript";
 import "../../core/auditConfig.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
-import { CANONICAL_GSAP_DOM_RULES, DEFAULT_VITE_PLUS_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
+import { AUXILIARY_VITE_CONFIG_EXTENSIONS, CANONICAL_ES_TARGET, CANONICAL_GSAP_DOM_RULES, DEFAULT_VITE_PLUS_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
 import { hasPackageDependency } from "../../core/packageJson.js";
 import { isPathContained, stripGlobSuffix, toPosixRelative } from "../../core/safePath.js";
 import "../../core/satelliteGlobMatcher.js";
 import { isPatternContainedInGlobs } from "../../core/globContainment.js";
-import { areStringArraysEqual, buildAllowedCoverageExcludes, buildExpectedCoverageIncludeGlobs, detectDeprecatedCssDevSourcemap, detectInlineVitePlugins, extractParsedConfigSummary, findConfigRootObject, getPropertyKeyName, hasVitePluginsImportDeclaration, isRuleValueCompliant, parseTsSourceFile, resolveCanonicalLintRules, resolveVitestRoots } from "../../core/viteConfigAst.js";
+import { areStringArraysEqual, buildAllowedCoverageExcludes, buildExpectedCoverageIncludeGlobs, detectDeprecatedCssDevSourcemap, detectInlineVitePlugins, extractParsedConfigSummary, findConfigRootObject, getPropertyKeyName, hasVitePluginsImportDeclaration, isBuildTargetCompliant, isPackTargetCompliant, isRuleValueCompliant, parseTsSourceFile, resolveCanonicalLintRules, resolveVitestRoots } from "../../core/viteConfigAst.js";
 import { resolveEffectiveLintOverrides, toCanonicalLintRuleName } from "../../core/lintOverridesResolver.js";
-import { LEGACY_CONFIG_FILES, buildCanonicalVitePlusConfig, cleanHomebrewCompressionFiles, cleanLegacyConfigFiles, detectHomebrewCompressionImports, findHomebrewCompressionFiles, isVueProject, migrateHomebrewCompressionInViteConfig, repairVitePlusProject, resolveAuditConfigIgnoreGlobs, syncViteConfigWithAuditConfig } from "../../core/vitePlusConfigSync.js";
+import { LEGACY_CONFIG_FILES, buildCanonicalVitePlusConfig, cleanHomebrewCompressionFiles, cleanLegacyConfigFiles, detectHomebrewCompressionImports, discoverAuxiliaryViteConfigFiles, findHomebrewCompressionFiles, isVueProject, migrateHomebrewCompressionInViteConfig, repairVitePlusProject, resolveAuditConfigIgnoreGlobs, syncViteConfigWithAuditConfig } from "../../core/vitePlusConfigSync.js";
 // src/suites/architecture/validate_vite_plus_config.ts
 enableCompileCache();
 const VITE_PLUS_CONFIG_RULES = [
@@ -1460,17 +1460,97 @@ function validateModularPluginsDelegation(sf, fileName, projectRoot) {
 	}];
 	return [];
 }
+const NON_FIXABLE_CORE_CONTEXTS = /* @__PURE__ */ new Set(["build.target-non-literal", "pack.target"]);
+function formatTargetValue(target) {
+	return Array.isArray(target) ? `[${target.join(", ")}]` : `'${String(target)}'`;
+}
+function buildDeprecatedCssDevSourcemapFinding(sf, fileName) {
+	const deprecatedCssSourcemap = detectDeprecatedCssDevSourcemap(sf);
+	if (!deprecatedCssSourcemap) return null;
+	return {
+		suiteId: "validate_vite_plus_config",
+		suiteName: "Vite+ Unified Configuration Validator",
+		ruleId: "vite-plus-config-core",
+		ruleDescription: "Vite+: Root structure and core Vite+ sections",
+		severity: "error",
+		file: fileName,
+		line: deprecatedCssSourcemap.line,
+		col: 1,
+		context: "css.devSourcemap",
+		message: `Deprecated Vite 8 option 'css.devSourcemap' detected in ${fileName}. Migrate to 'dev.sourcemap.css' via 'npm run auditor:fix'.`
+	};
+}
+function buildBuildTargetFindings(summary, fileName, requireExplicitBuildTarget) {
+	if (!requireExplicitBuildTarget) return [];
+	if (summary.buildTargetKind === "missing") return [{
+		suiteId: "validate_vite_plus_config",
+		suiteName: "Vite+ Unified Configuration Validator",
+		ruleId: "vite-plus-config-core",
+		ruleDescription: "Vite+: Root structure and core Vite+ sections",
+		severity: "error",
+		file: fileName,
+		line: 1,
+		col: 1,
+		context: "build.target",
+		message: `Missing explicit 'build.target' in ${fileName}. Declare build.target >= '${CANONICAL_ES_TARGET}' ('esnext' preview and targets below ${CANONICAL_ES_TARGET} are prohibited).`
+	}];
+	if (summary.buildTargetKind === "non-literal") return [{
+		suiteId: "validate_vite_plus_config",
+		suiteName: "Vite+ Unified Configuration Validator",
+		ruleId: "vite-plus-config-core",
+		ruleDescription: "Vite+: Root structure and core Vite+ sections",
+		severity: "error",
+		file: fileName,
+		line: 1,
+		col: 1,
+		context: "build.target-non-literal",
+		message: `Dynamic/non-literal 'build.target' detected in ${fileName}. Use a static literal target >= '${CANONICAL_ES_TARGET}' (cannot be auto-fixed safely).`
+	}];
+	if (!isBuildTargetCompliant(summary.buildTarget)) return [{
+		suiteId: "validate_vite_plus_config",
+		suiteName: "Vite+ Unified Configuration Validator",
+		ruleId: "vite-plus-config-core",
+		ruleDescription: "Vite+: Root structure and core Vite+ sections",
+		severity: "error",
+		file: fileName,
+		line: 1,
+		col: 1,
+		context: "build.target",
+		message: `Non-compliant 'build.target' (${formatTargetValue(summary.buildTarget)}) in ${fileName}. Must be stable >= '${CANONICAL_ES_TARGET}' ('esnext' preview and targets below ${CANONICAL_ES_TARGET}/node26 are prohibited).`
+	}];
+	return [];
+}
+function auditAuxiliaryViteConfigContent(content, fileName) {
+	const findings = [...buildBuildTargetFindings(extractParsedConfigSummary(content, fileName), fileName, true)];
+	const cssFinding = buildDeprecatedCssDevSourcemapFinding(parseTsSourceFile(content, fileName), fileName);
+	if (cssFinding) findings.push(cssFinding);
+	return findings;
+}
 /**
 * Validates that a vite.config.ts file enforces strict /domain-type-first rules and sections
 * using the TypeScript Compiler AST.
 */
 function auditVitePlusConfigContent(content, fileName, auditConfig, projectRoot) {
-	const summary = extractParsedConfigSummary(content);
+	const summary = extractParsedConfigSummary(content, fileName);
+	const isPackOnly = summary.hasSection("pack") && !summary.hasBuildSection;
 	const findings = [
 		...validateAntiCastrationRules(summary, fileName),
 		...validateRequiredSections(summary, fileName, auditConfig),
-		...validateLintOptionsAndPlugins(summary, fileName, auditConfig)
+		...validateLintOptionsAndPlugins(summary, fileName, auditConfig),
+		...buildBuildTargetFindings(summary, fileName, !isPackOnly)
 	];
+	if (isPackOnly && summary.packTarget !== null && !isPackTargetCompliant(summary.packTarget)) findings.push({
+		suiteId: "validate_vite_plus_config",
+		suiteName: "Vite+ Unified Configuration Validator",
+		ruleId: "vite-plus-config-core",
+		ruleDescription: "Vite+: Root structure and core Vite+ sections",
+		severity: "error",
+		file: fileName,
+		line: 1,
+		col: 1,
+		context: "pack.target",
+		message: `Non-compliant 'pack.target' (${formatTargetValue(summary.packTarget)}) in ${fileName}. Must be stable >= 'node26' or >= '${CANONICAL_ES_TARGET}' ('esnext' preview is prohibited).`
+	});
 	const sf = parseTsSourceFile(content, fileName);
 	if (detectInlineVitePlugins(sf).hasInlinePlugins) findings.push({
 		suiteId: "validate_vite_plus_config",
@@ -1485,19 +1565,8 @@ function auditVitePlusConfigContent(content, fileName, auditConfig, projectRoot)
 		message: "Inline Vite plugins detected in vite.config.ts. To prevent TypeScript type recursion (TS2321) and enable granular plugin maintenance, Vite plugins must be declared in 'vite.plugins.ts' (imported by vite.config.ts). Run 'npm run auditor:fix' or 'auditor fix' to migrate automatically."
 	});
 	else if (projectRoot) findings.push(...validateModularPluginsDelegation(sf, fileName, projectRoot));
-	const deprecatedCssSourcemap = detectDeprecatedCssDevSourcemap(sf);
-	if (deprecatedCssSourcemap) findings.push({
-		suiteId: "validate_vite_plus_config",
-		suiteName: "Vite+ Unified Configuration Validator",
-		ruleId: "vite-plus-config-core",
-		ruleDescription: "Vite+: Root structure and core Vite+ sections",
-		severity: "error",
-		file: fileName,
-		line: deprecatedCssSourcemap.line,
-		col: 1,
-		context: "css.devSourcemap",
-		message: "Deprecated Vite 8 option 'css.devSourcemap' detected in vite.config.ts. Migrate to 'dev.sourcemap.css' via 'npm run auditor:fix'."
-	});
+	const cssFinding = buildDeprecatedCssDevSourcemapFinding(sf, fileName);
+	if (cssFinding) findings.push(cssFinding);
 	if (auditConfig) findings.push(...validateSynchronizedConfig(summary, fileName, auditConfig, projectRoot));
 	return findings;
 }
@@ -1519,7 +1588,7 @@ const RULE_DESCRIPTIONS = {
 	"vite-plus-inline-plugins-detected": "Modular plugins standard"
 };
 const RULE_REMEDIATIONS = {
-	"vite-plus-config-core": "Root Cause:\nThe vite.config.ts file does not exist in project root, misses core Vite+ blocks (such as test or staged), coexists with obsolete legacy configs (.eslintrc.*, vitest.config.*, .prettierrc.*) breaking unified toolchains, or contains homebrew static precompress plugins or obsolete 3rd party plugins (vite-plugin-compression).\n\nDiagnosis:\nCheck if isolated legacy configs exist, homebrew compression plugins exist under scripts/, or the \"test\" / \"staged\" section is absent in vite.config.ts.\n\nCanonical Solution:\n1. Run \"npm run auditor:fix\" or \"auditor fix\". The auditor generates canonical configuration, purges redundant legacy files, and migrates compression to official \"vitePrecompressPlugin\" from @francogp/auditor.\n2. Ensure build and test commands invoke the \"vp\" binary (\"vp test\", \"vp build\", \"vp dev\").",
+	"vite-plus-config-core": "Root Cause:\nThe vite.config.ts file does not exist in project root, misses core Vite+ blocks (such as test or staged), misses or uses non-compliant build.target / pack.target (< es2025 / esnext preview), coexists with obsolete legacy configs (.eslintrc.*, vitest.config.*, .prettierrc.*) breaking unified toolchains, or contains homebrew static precompress plugins or obsolete 3rd party plugins (vite-plugin-compression).\n\nDiagnosis:\nCheck if isolated legacy configs exist, homebrew compression plugins exist under scripts/, or the \"test\" / \"staged\" section is absent in vite.config.ts.\n\nCanonical Solution:\n1. Run \"npm run auditor:fix\" or \"auditor fix\". The auditor generates canonical configuration, purges redundant legacy files, and migrates compression to official \"vitePrecompressPlugin\" from @francogp/auditor.\n2. Ensure build and test commands invoke the \"vp\" binary (\"vp test\", \"vp build\", \"vp dev\").",
 	"vite-plus-config-lint": "Root Cause:\nThe \"lint\" section in vite.config.ts violates the mandatory Anti-Castration Mandate baseline, has disabled rules (\"off\" or null), or lacks required domain plugins.\nUnder strict architecture governance, strict TypeScript, immutability, and control-flow rules cannot be degraded to hide code defects.\n\nDiagnosis:\nThe violation message specifies which Oxlint rule (typescript/*, unicorn/*, vue/*, etc.) is missing or downgraded below \"error\". ESLint is NOT used; all linting is 100% Vite+ / Oxlint.\n\nCanonical Solution:\n1. Run \"npm run auditor:fix\" or \"auditor fix\". The auditor injects and re-synchronizes the full canonical rule catalog in vite.config.ts.\n2. Fix genuine code defects flagged by the linter in source code.",
 	"vite-plus-config-fmt": "Root Cause:\nThe \"fmt\" section is missing from vite.config.ts or does not declare mandatory \"sortImports: true\" and \"sortPackageJson: true\".\nOxfmt requires deterministic sorting of imports and package.json keys to eliminate git diff merge conflicts.\n\nDiagnosis:\nInspect the \"fmt\" object in vite.config.ts.\n\nCanonical Solution:\n1. Run \"npm run auditor:fix\" to repair configuration automatically.\n2. Or add to vite.config.ts:\n   fmt: { sortImports: true, sortPackageJson: true }",
 	"vite-plus-config-pack": "Root Cause:\nThe package is configured as a public library or shareable package but lacks the \"pack\" section in vite.config.ts with publint and Are The Types Wrong (attw) validators.\nWithout this verification, packages may publish broken exports or .d.ts types incompatible with ESM/CJS.\n\nDiagnosis:\nCheck if the package defines exports or binaries and lacks the pack block in vite.config.ts.\n\nCanonical Solution:\n1. Run \"npm run auditor:fix\" to inject canonical pack section.\n2. Configure: pack: { publint: true, attw: { profile: \"esm-only\" } }.",
@@ -1570,7 +1639,7 @@ var ValidateVitePlusConfigAuditor = class extends BaseAuditor {
 			ruleRemediationPhases: createUniformRemediationPhases(VITE_PLUS_CONFIG_RULES, "setup"),
 			ruleDescriptions: RULE_DESCRIPTIONS,
 			ruleRemediations: RULE_REMEDIATIONS,
-			coverage: { include: ["vite.config.ts"] },
+			coverage: { include: ["vite.config.ts", ...AUXILIARY_VITE_CONFIG_EXTENSIONS.map((ext) => `vite.*.config.${ext}`)] },
 			projectRoot: effectiveRoot
 		});
 	}
@@ -1640,6 +1709,7 @@ var ValidateVitePlusConfigAuditor = class extends BaseAuditor {
 					fixable: true
 				});
 			}
+			this.auditAuxiliaryViteConfigFiles();
 			if (!exists) {
 				this.addViolation({
 					ruleId: "vite-plus-config-core",
@@ -1652,15 +1722,7 @@ var ValidateVitePlusConfigAuditor = class extends BaseAuditor {
 				});
 				return;
 			}
-			for (const f of findings.filter((x) => x.ruleId === "vite-plus-config-core")) this.addViolation({
-				ruleId: "vite-plus-config-core",
-				severity: "error",
-				file: relFileName,
-				line: f.line ?? 1,
-				context: f.context ?? "vite-plus-config-core",
-				message: f.message,
-				fixable: true
-			});
+			for (const f of findings.filter((x) => x.ruleId === "vite-plus-config-core")) this.emitCoreFinding(f, relFileName);
 		});
 		if (!exists) {
 			for (const ruleId of [
@@ -1743,6 +1805,26 @@ var ValidateVitePlusConfigAuditor = class extends BaseAuditor {
 		const totalViolations = Array.from(this.countsByRule.values()).reduce((a, b) => a + b, 0);
 		this.context.setMetric("Vite+ Config Violations", totalViolations);
 	}
+	emitCoreFinding(f, fallbackFile) {
+		const context = f.context ?? "vite-plus-config-core";
+		this.addViolation({
+			ruleId: "vite-plus-config-core",
+			severity: "error",
+			file: f.file ?? fallbackFile,
+			line: f.line ?? 1,
+			context,
+			message: f.message,
+			fixable: !NON_FIXABLE_CORE_CONTEXTS.has(context)
+		});
+	}
+	auditAuxiliaryViteConfigFiles() {
+		for (const auxFile of discoverAuxiliaryViteConfigFiles(this.projectRoot)) {
+			const auxPath = path.resolve(this.projectRoot, auxFile);
+			this.recordScanned(auxFile);
+			const auxContent = fsSync.readFileSync(auxPath, "utf-8");
+			for (const f of auditAuxiliaryViteConfigContent(auxContent, auxFile)) this.emitCoreFinding(f, auxFile);
+		}
+	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateVitePlusConfigAuditor());
-export { VITE_PLUS_CONFIG_REQUIREMENT, VITE_PLUS_CONFIG_RULES, ValidateVitePlusConfigAuditor, auditVitePlusConfigContent };
+export { VITE_PLUS_CONFIG_REQUIREMENT, VITE_PLUS_CONFIG_RULES, ValidateVitePlusConfigAuditor, auditAuxiliaryViteConfigContent, auditVitePlusConfigContent };

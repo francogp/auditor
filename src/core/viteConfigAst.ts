@@ -21,10 +21,14 @@ function isValidViteConfigContract(candidate: unknown): candidate is InferredVit
 
 import { getAuditConfig, type AuditConfig } from './auditConfig.ts';
 import {
+  CANONICAL_ES_TARGET,
+  CANONICAL_ES_TARGET_YEAR,
   CANONICAL_GSAP_DOM_RULES,
+  CANONICAL_NODE_TARGET_MAJOR,
   DEFAULT_AUDIT_CONFIG,
   DEFAULT_CANONICAL_LINT_RULES,
-  DEFAULT_VITE_PLUS_AUDIT_CONFIG
+  DEFAULT_VITE_PLUS_AUDIT_CONFIG,
+  isEsTargetYearCompliant
 } from './auditConfigDefaults.ts';
 import type { AuditVitePlusTestProjects } from './auditConfigTypes.ts';
 import { getEffectiveIgnoreGlobs, getLockedSkillsIgnoreGlobs } from './canonicalIgnoreRegistry.ts';
@@ -50,7 +54,12 @@ export { DEFAULT_CANONICAL_LINT_RULES as CANONICAL_LINT_RULES_MAP } from './audi
 
 export function parseTsSourceFile(fileContent: string, fileName = 'vite.config.ts'): ts.SourceFile {
   isValidViteConfigContract(fileContent);
-  return ts.createSourceFile(fileName, fileContent, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const lower = fileName.toLowerCase();
+  const scriptKind =
+    lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs')
+      ? ts.ScriptKind.JS
+      : ts.ScriptKind.TS;
+  return ts.createSourceFile(fileName, fileContent, ts.ScriptTarget.Latest, true, scriptKind);
 }
 
 export function getPropertyKeyName(name: ts.PropertyName, sf: ts.SourceFile): string {
@@ -251,9 +260,20 @@ export interface ParsedVitestProjectSummary {
   readonly include: readonly string[];
 }
 
+export type TargetValueKind = 'missing' | 'non-literal' | 'string' | 'array';
+
+export interface ParsedTargetValue {
+  readonly kind: TargetValueKind;
+  readonly value: string | readonly string[] | null;
+}
+
 export interface ParsedVitePlusConfigSummary {
   readonly definesFromVitePlus: boolean;
   readonly hasSection: (name: string) => boolean;
+  readonly hasBuildSection: boolean;
+  readonly buildTargetKind: TargetValueKind;
+  readonly buildTarget: string | readonly string[] | null;
+  readonly packTarget: string | readonly string[] | null;
   readonly lintRules: ReadonlyMap<string, unknown>;
   readonly lintOptions: Readonly<Record<string, unknown>>;
   readonly lintPlugins: readonly string[];
@@ -415,7 +435,7 @@ function collectConfigSections(sf: ts.SourceFile): Map<string, ts.Expression> {
   function visitTopProps(node: ts.Node): void {
     if (ts.isPropertyAssignment(node) && ts.isObjectLiteralExpression(node.initializer)) {
       const key = getPropertyKeyName(node.name, sf);
-      if (['lint', 'fmt', 'test', 'pack', 'staged'].includes(key) && !sections.has(key)) {
+      if (['lint', 'fmt', 'test', 'pack', 'build', 'staged'].includes(key) && !sections.has(key)) {
         sections.set(key, node.initializer);
       }
     }
@@ -467,18 +487,93 @@ function extractFmtSummaryFromAst(
   return { fmtConfig, fmtIgnorePatterns };
 }
 
+const BANNED_TARGET_TOKENS = new Set(['esnext', 'modules', 'es5', 'es6']);
+
+function extractTargetValueFromAst(
+  objExpr: ts.Expression | undefined,
+  propName: string,
+  sf: ts.SourceFile
+): ParsedTargetValue {
+  if (!objExpr || !ts.isObjectLiteralExpression(objExpr)) {
+    return { kind: 'missing', value: null };
+  }
+  const prop = findPropertyAssignment(objExpr, propName, sf);
+  if (!prop) {
+    return { kind: 'missing', value: null };
+  }
+  const init = prop.initializer;
+  if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
+    return { kind: 'string', value: init.text };
+  }
+  if (ts.isArrayLiteralExpression(init)) {
+    const items: string[] = [];
+    for (const el of init.elements) {
+      if (ts.isStringLiteral(el) || ts.isNoSubstitutionTemplateLiteral(el)) {
+        items.push(el.text);
+      } else {
+        return { kind: 'non-literal', value: null };
+      }
+    }
+    return { kind: 'array', value: items };
+  }
+  return { kind: 'non-literal', value: null };
+}
+
+function isForbiddenTargetToken(token: string): boolean {
+  const normalized = token.trim().toLowerCase();
+  if (BANNED_TARGET_TOKENS.has(normalized)) return true;
+  const esMatch = /^es(\d{4})$/i.exec(normalized);
+  if (esMatch && Number(esMatch[1]) < CANONICAL_ES_TARGET_YEAR) return true;
+  const nodeMatch = /^node(\d+)$/i.exec(normalized);
+  if (nodeMatch && Number(nodeMatch[1]) < CANONICAL_NODE_TARGET_MAJOR) return true;
+  return false;
+}
+
+export function isBuildTargetCompliant(target: string | readonly string[] | null): boolean {
+  if (target === null) return false;
+  if (typeof target === 'string') {
+    return isEsTargetYearCompliant(target);
+  }
+  if (target.length === 0) return false;
+  if (!target.some((t) => isEsTargetYearCompliant(t))) return false;
+  return !target.some((t) => isForbiddenTargetToken(t));
+}
+
+export function isPackTargetCompliant(target: string | readonly string[] | null): boolean {
+  if (target === null) return false;
+  const items = typeof target === 'string' ? [target] : target;
+  if (items.length === 0) return false;
+  for (const item of items) {
+    if (isForbiddenTargetToken(item)) return false;
+    const nodeMatch = /^node(\d+)$/i.exec(item.trim());
+    if (nodeMatch) {
+      if (Number(nodeMatch[1]) < CANONICAL_NODE_TARGET_MAJOR) return false;
+      continue;
+    }
+    if (!isEsTargetYearCompliant(item)) return false;
+  }
+  return true;
+}
+
 function extractPackSummaryFromAst(
   packExpr: ts.Expression | undefined,
   sf: ts.SourceFile
-): { packConfig: Record<string, unknown>; hasPackAttw: boolean } {
+): {
+  packConfig: Record<string, unknown>;
+  hasPackAttw: boolean;
+  packTarget: string | readonly string[] | null;
+} {
   let packConfig: Record<string, unknown> = {};
   let hasPackAttw = false;
+  let packTarget: string | readonly string[] | null = null;
   if (packExpr && ts.isObjectLiteralExpression(packExpr)) {
     packConfig = astExpressionToValue(packExpr, sf) as Record<string, unknown>;
     const attwProp = findPropertyAssignment(packExpr, 'attw', sf);
     hasPackAttw = Boolean(attwProp && ts.isObjectLiteralExpression(attwProp.initializer));
+    const parsedTarget = extractTargetValueFromAst(packExpr, 'target', sf);
+    packTarget = parsedTarget.value;
   }
-  return { packConfig, hasPackAttw };
+  return { packConfig, hasPackAttw, packTarget };
 }
 
 function extractCoverageSummaryFromAst(
@@ -585,8 +680,11 @@ function extractTestSummaryFromAst(
   };
 }
 
-export function extractParsedConfigSummary(fileContent: string): ParsedVitePlusConfigSummary {
-  const sf = parseTsSourceFile(fileContent);
+export function extractParsedConfigSummary(
+  fileContent: string,
+  fileName = 'vite.config.ts'
+): ParsedVitePlusConfigSummary {
+  const sf = parseTsSourceFile(fileContent, fileName);
   const definesFromVitePlus = sf.statements.some(
     (stmt) =>
       ts.isImportDeclaration(stmt) &&
@@ -598,7 +696,13 @@ export function extractParsedConfigSummary(fileContent: string): ParsedVitePlusC
   const { lintRules, lintOptions, lintPlugins, lintJsPlugins, lintIgnorePatterns, lintOverrides } =
     extractLintSummaryFromAst(sections.get('lint'), sf);
   const { fmtConfig, fmtIgnorePatterns } = extractFmtSummaryFromAst(sections.get('fmt'), sf);
-  const { packConfig, hasPackAttw } = extractPackSummaryFromAst(sections.get('pack'), sf);
+  const { packConfig, hasPackAttw, packTarget } = extractPackSummaryFromAst(
+    sections.get('pack'),
+    sf
+  );
+  const buildExpr = sections.get('build');
+  const hasBuildSection = buildExpr !== undefined;
+  const parsedBuildTarget = extractTargetValueFromAst(buildExpr, 'target', sf);
   const {
     hasRootTestInclude,
     rootTestInclude,
@@ -613,6 +717,10 @@ export function extractParsedConfigSummary(fileContent: string): ParsedVitePlusC
   return {
     definesFromVitePlus,
     hasSection: (name: string) => sections.has(name),
+    hasBuildSection,
+    buildTargetKind: parsedBuildTarget.kind,
+    buildTarget: parsedBuildTarget.value,
+    packTarget,
     lintRules,
     lintOptions,
     lintPlugins,
@@ -1125,6 +1233,8 @@ export function buildCanonicalVitePlusAstSource(
     rootProps.push(
       ts.factory.createPropertyAssignment('pack', buildPackAstObject(auditConfig, projectRoot))
     );
+  } else {
+    rootProps.push(ts.factory.createPropertyAssignment('build', buildBuildAstObject()));
   }
   const hasGsap = projectRoot ? hasPackageDependency(projectRoot, 'gsap') : false;
   rootProps.push(
@@ -2672,6 +2782,10 @@ export function synchronizeViteConfigAst(
     if (syncedPack.modified) modified = true;
   }
 
+  const syncedBuild = syncViteBuildSection(rootProps, sf, false);
+  rootProps = syncedBuild.props;
+  if (syncedBuild.modified) modified = true;
+
   const runResult = syncViteRunSection(rootProps, sf, auditConfig);
   rootProps = runResult.props;
   if (runResult.modified) modified = true;
@@ -4183,11 +4297,14 @@ function buildUpdatedDevProperty(
   );
 }
 
-export function migrateDeprecatedCssDevSourcemapInViteConfig(content: string): {
+export function migrateDeprecatedCssDevSourcemapInViteConfig(
+  content: string,
+  fileName = 'vite.config.ts'
+): {
   content: string;
   modified: boolean;
 } {
-  const sf = parseTsSourceFile(content, 'vite.config.ts');
+  const sf = parseTsSourceFile(content, fileName);
   const rootObj = findConfigRootObject(sf);
   const detected = detectDeprecatedCssDevSourcemap(sf);
   if (!rootObj || !detected) {
@@ -4235,6 +4352,114 @@ export function migrateDeprecatedCssDevSourcemapInViteConfig(content: string): {
             nextRootProps.push(updatedDevProp);
           }
           return ts.factory.updateObjectLiteralExpression(rootObj, nextRootProps);
+        }
+        return ts.visitEachChild(node, visitor, context);
+      };
+      return ts.visitNode(source, visitor) as ts.SourceFile;
+    };
+  };
+
+  return {
+    content: printTransformedSourceFile(sf, transformer),
+    modified: true
+  };
+}
+
+function buildBuildAstObject(): ts.ObjectLiteralExpression {
+  return ts.factory.createObjectLiteralExpression(
+    [
+      ts.factory.createPropertyAssignment(
+        'target',
+        ts.factory.createStringLiteral(CANONICAL_ES_TARGET, true)
+      )
+    ],
+    true
+  );
+}
+
+function syncViteBuildSection(
+  rootProps: readonly ts.ObjectLiteralElementLike[],
+  sf: ts.SourceFile,
+  forceRequireWhenPackPresent: boolean
+): { props: ts.ObjectLiteralElementLike[]; modified: boolean } {
+  const buildIdx = rootProps.findIndex(
+    (p) => ts.isPropertyAssignment(p) && getPropertyKeyName(p.name, sf) === 'build'
+  );
+  const hasPack = rootProps.some(
+    (p) => ts.isPropertyAssignment(p) && getPropertyKeyName(p.name, sf) === 'pack'
+  );
+
+  if (buildIdx === -1) {
+    if (hasPack && !forceRequireWhenPackPresent) {
+      return { props: [...rootProps], modified: false };
+    }
+    const next = [...rootProps];
+    const insertProp = ts.factory.createPropertyAssignment('build', buildBuildAstObject());
+    next.unshift(insertProp);
+    return { props: next, modified: true };
+  }
+
+  const buildProp = rootProps[buildIdx];
+  if (!buildProp || !ts.isPropertyAssignment(buildProp)) {
+    return { props: [...rootProps], modified: false };
+  }
+  if (!ts.isObjectLiteralExpression(buildProp.initializer)) {
+    return { props: [...rootProps], modified: false };
+  }
+
+  const parsedTarget = extractTargetValueFromAst(buildProp.initializer, 'target', sf);
+  if (parsedTarget.kind === 'non-literal') {
+    return { props: [...rootProps], modified: false };
+  }
+  if (parsedTarget.kind !== 'missing' && isBuildTargetCompliant(parsedTarget.value)) {
+    return { props: [...rootProps], modified: false };
+  }
+
+  const targetLit = ts.factory.createStringLiteral(CANONICAL_ES_TARGET, true);
+  const nextBuildProps =
+    parsedTarget.kind === 'missing'
+      ? [
+          ...buildProp.initializer.properties,
+          ts.factory.createPropertyAssignment('target', targetLit)
+        ]
+      : buildProp.initializer.properties.map((prop) =>
+          ts.isPropertyAssignment(prop) && getPropertyKeyName(prop.name, sf) === 'target'
+            ? ts.factory.updatePropertyAssignment(prop, prop.name, targetLit)
+            : prop
+        );
+
+  const updatedBuildProp = ts.factory.updatePropertyAssignment(
+    buildProp,
+    buildProp.name,
+    ts.factory.updateObjectLiteralExpression(buildProp.initializer, nextBuildProps)
+  );
+  const nextRootProps = rootProps.map((prop, idx) => (idx === buildIdx ? updatedBuildProp : prop));
+  return { props: nextRootProps, modified: true };
+}
+
+export function syncAuxiliaryViteConfigAst(
+  fileContent: string,
+  fileName: string
+): { content: string; modified: boolean } {
+  const cssMigrated = migrateDeprecatedCssDevSourcemapInViteConfig(fileContent, fileName);
+  const currentContent = cssMigrated.content;
+  const sf = parseTsSourceFile(currentContent, fileName);
+  const rootObj = findConfigRootObject(sf);
+  if (!rootObj) {
+    return { content: currentContent, modified: cssMigrated.modified };
+  }
+
+  const buildSynced = syncViteBuildSection(rootObj.properties, sf, true);
+  if (!buildSynced.modified) {
+    return { content: currentContent, modified: cssMigrated.modified };
+  }
+
+  const updatedRootObj = ts.factory.updateObjectLiteralExpression(rootObj, buildSynced.props);
+  const transformer: ts.TransformerFactory<ts.SourceFile> = (context) => {
+    return (source) => {
+      const visitor = (node: ts.Node): ts.Node => {
+        if (node === rootObj) {
+          return updatedRootObj;
         }
         return ts.visitEachChild(node, visitor, context);
       };

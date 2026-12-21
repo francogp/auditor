@@ -8,6 +8,7 @@ export interface VitePlusConfigAuditOptions {
   readonly projectRoot?: string;
   readonly configFile?: string;
 }
+export declare function auditAuxiliaryViteConfigContent(content: string, fileName: string): AuditFinding[];
 /**
  * Validates that a vite.config.ts file enforces strict /domain-type-first rules and sections
  * using the TypeScript Compiler AST.
@@ -17,4 +18,6 @@ export declare const VITE_PLUS_CONFIG_REQUIREMENT: AuditorConfigFileRequirement<
 export declare class ValidateVitePlusConfigAuditor extends BaseAuditor<VitePlusConfigRuleId> {
   constructor(options?: VitePlusConfigAuditOptions);
   runAudit(): Promise<void>;
+  private emitCoreFinding;
+  private auditAuxiliaryViteConfigFiles;
 }

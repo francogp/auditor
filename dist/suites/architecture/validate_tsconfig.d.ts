@@ -37,6 +37,7 @@ export interface TsCompilerOptionsShape {
   [key: string]: unknown;
 }
 export interface TsConfigShape {
+  extends?: string | string[];
   compilerOptions?: TsCompilerOptionsShape;
   include?: string[];
   files?: string[];
@@ -49,7 +50,9 @@ export interface TsConfigShape {
 export declare const CANONICAL_TSCONFIG: TsConfigShape;
 export declare const MANDATORY_STRICT_OPTIONS: readonly (keyof TsCompilerOptionsShape)[];
 export declare const VALID_MODULE_RESOLUTIONS: readonly ["bundler", "node16", "nodenext"];
-export declare const VALID_TARGETS: readonly ["es2025", "esnext"];
+export declare const VALID_TARGETS: readonly ["es2025"];
+export declare function isTsTargetCompliant(target: unknown): boolean;
+export declare function isSolutionStyleTsconfig(cfg: TsConfigShape): boolean;
 export declare const BANNED_COMPILER_OPTIONS: readonly ["suppressImplicitAnyIndexErrors"];
 export declare const TSCONFIG_REQUIREMENT: AuditorConfigFileRequirement<TsConfigRuleId>;
 export interface ValidateTsconfigOptions {
@@ -59,5 +62,9 @@ export interface ValidateTsconfigOptions {
 export declare class ValidateTsconfigAuditor extends BaseAuditor<TsConfigRuleId> {
   constructor(options?: ValidateTsconfigOptions);
   runAudit(): Promise<void>;
+  private auditRootStrictOptions;
+  private auditExtraTsconfigStrictOptions;
+  private auditTsconfigTarget;
+  private auditNoImplicitThisBannedOption;
   private verifyVitePlusCompilerOptions;
 }

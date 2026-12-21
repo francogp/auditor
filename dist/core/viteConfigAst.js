@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import ts from "typescript";
 import "./auditConfig.js";
 import { getAuditConfig } from "./auditConfigLoader.js";
-import { CANONICAL_GSAP_DOM_RULES, DEFAULT_AUDIT_CONFIG, DEFAULT_CANONICAL_LINT_RULES, DEFAULT_VITE_PLUS_AUDIT_CONFIG } from "./auditConfigDefaults.js";
+import { CANONICAL_ES_TARGET, CANONICAL_GSAP_DOM_RULES, DEFAULT_AUDIT_CONFIG, DEFAULT_CANONICAL_LINT_RULES, DEFAULT_VITE_PLUS_AUDIT_CONFIG, isEsTargetYearCompliant } from "./auditConfigDefaults.js";
 import { getEffectiveIgnoreGlobs, getLockedSkillsIgnoreGlobs } from "./canonicalIgnoreRegistry.js";
 import { isPatternContainedInGlobs } from "./globContainment.js";
 import { resolveDynamicTestExemptGlobs, resolveEffectiveLintOverrides, toCanonicalLintRuleName } from "./lintOverridesResolver.js";
@@ -27,7 +27,9 @@ function isPathUnderRoot(candidatePath, rootDir, baseDir = process.cwd()) {
 	return isPathContained(normalizePosixRoot(rootDir), normalizePosixRoot(candidatePath), baseDir);
 }
 function parseTsSourceFile(fileContent, fileName = "vite.config.ts") {
-	return ts.createSourceFile(fileName, fileContent, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const lower = fileName.toLowerCase();
+	const scriptKind = lower.endsWith(".js") || lower.endsWith(".mjs") || lower.endsWith(".cjs") ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+	return ts.createSourceFile(fileName, fileContent, ts.ScriptTarget.Latest, true, scriptKind);
 }
 function getPropertyKeyName(name, sf) {
 	if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text;
@@ -230,6 +232,7 @@ function collectConfigSections(sf) {
 				"fmt",
 				"test",
 				"pack",
+				"build",
 				"staged"
 			].includes(key) && !sections.has(key)) sections.set(key, node.initializer);
 		}
@@ -261,17 +264,89 @@ function extractFmtSummaryFromAst(fmtExpr, sf) {
 		fmtIgnorePatterns
 	};
 }
+const BANNED_TARGET_TOKENS = /* @__PURE__ */ new Set([
+	"esnext",
+	"modules",
+	"es5",
+	"es6"
+]);
+function extractTargetValueFromAst(objExpr, propName, sf) {
+	if (!objExpr || !ts.isObjectLiteralExpression(objExpr)) return {
+		kind: "missing",
+		value: null
+	};
+	const prop = findPropertyAssignment(objExpr, propName, sf);
+	if (!prop) return {
+		kind: "missing",
+		value: null
+	};
+	const init = prop.initializer;
+	if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) return {
+		kind: "string",
+		value: init.text
+	};
+	if (ts.isArrayLiteralExpression(init)) {
+		const items = [];
+		for (const el of init.elements) if (ts.isStringLiteral(el) || ts.isNoSubstitutionTemplateLiteral(el)) items.push(el.text);
+		else return {
+			kind: "non-literal",
+			value: null
+		};
+		return {
+			kind: "array",
+			value: items
+		};
+	}
+	return {
+		kind: "non-literal",
+		value: null
+	};
+}
+function isForbiddenTargetToken(token) {
+	const normalized = token.trim().toLowerCase();
+	if (BANNED_TARGET_TOKENS.has(normalized)) return true;
+	const esMatch = /^es(\d{4})$/i.exec(normalized);
+	if (esMatch && Number(esMatch[1]) < 2025) return true;
+	const nodeMatch = /^node(\d+)$/i.exec(normalized);
+	if (nodeMatch && Number(nodeMatch[1]) < 26) return true;
+	return false;
+}
+function isBuildTargetCompliant(target) {
+	if (target === null) return false;
+	if (typeof target === "string") return isEsTargetYearCompliant(target);
+	if (target.length === 0) return false;
+	if (!target.some((t) => isEsTargetYearCompliant(t))) return false;
+	return !target.some((t) => isForbiddenTargetToken(t));
+}
+function isPackTargetCompliant(target) {
+	if (target === null) return false;
+	const items = typeof target === "string" ? [target] : target;
+	if (items.length === 0) return false;
+	for (const item of items) {
+		if (isForbiddenTargetToken(item)) return false;
+		const nodeMatch = /^node(\d+)$/i.exec(item.trim());
+		if (nodeMatch) {
+			if (Number(nodeMatch[1]) < 26) return false;
+			continue;
+		}
+		if (!isEsTargetYearCompliant(item)) return false;
+	}
+	return true;
+}
 function extractPackSummaryFromAst(packExpr, sf) {
 	let packConfig = {};
 	let hasPackAttw = false;
+	let packTarget = null;
 	if (packExpr && ts.isObjectLiteralExpression(packExpr)) {
 		packConfig = astExpressionToValue(packExpr, sf);
 		const attwProp = findPropertyAssignment(packExpr, "attw", sf);
 		hasPackAttw = Boolean(attwProp && ts.isObjectLiteralExpression(attwProp.initializer));
+		packTarget = extractTargetValueFromAst(packExpr, "target", sf).value;
 	}
 	return {
 		packConfig,
-		hasPackAttw
+		hasPackAttw,
+		packTarget
 	};
 }
 function extractCoverageSummaryFromAst(coverageProp, sf) {
@@ -333,17 +408,24 @@ function extractTestSummaryFromAst(testExpr, sf) {
 		...coverage
 	};
 }
-function extractParsedConfigSummary(fileContent) {
-	const sf = parseTsSourceFile(fileContent);
+function extractParsedConfigSummary(fileContent, fileName = "vite.config.ts") {
+	const sf = parseTsSourceFile(fileContent, fileName);
 	const definesFromVitePlus = sf.statements.some((stmt) => ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && stmt.moduleSpecifier.text === "vite-plus");
 	const sections = collectConfigSections(sf);
 	const { lintRules, lintOptions, lintPlugins, lintJsPlugins, lintIgnorePatterns, lintOverrides } = extractLintSummaryFromAst(sections.get("lint"), sf);
 	const { fmtConfig, fmtIgnorePatterns } = extractFmtSummaryFromAst(sections.get("fmt"), sf);
-	const { packConfig, hasPackAttw } = extractPackSummaryFromAst(sections.get("pack"), sf);
+	const { packConfig, hasPackAttw, packTarget } = extractPackSummaryFromAst(sections.get("pack"), sf);
+	const buildExpr = sections.get("build");
+	const hasBuildSection = buildExpr !== void 0;
+	const parsedBuildTarget = extractTargetValueFromAst(buildExpr, "target", sf);
 	const { hasRootTestInclude, rootTestInclude, testProjects, hasTestProjects, testInclude, testCoverageInclude, hasTestCoverageInclude, testCoverageExclude } = extractTestSummaryFromAst(sections.get("test"), sf);
 	return {
 		definesFromVitePlus,
 		hasSection: (name) => sections.has(name),
+		hasBuildSection,
+		buildTargetKind: parsedBuildTarget.kind,
+		buildTarget: parsedBuildTarget.value,
+		packTarget,
 		lintRules,
 		lintOptions,
 		lintPlugins,
@@ -583,6 +665,7 @@ function buildCanonicalVitePlusAstSource(auditConfig, lintIgnores, fmtIgnores, l
 	const pluginsFileExists = projectRoot ? fsSync.existsSync(path.resolve(projectRoot, "vite.plugins.ts")) : false;
 	if (pluginsFileExists) rootProps.push(ts.factory.createShorthandPropertyAssignment(ts.factory.createIdentifier("plugins")));
 	if (isLibrary) rootProps.push(ts.factory.createPropertyAssignment("pack", buildPackAstObject(auditConfig, projectRoot)));
+	else rootProps.push(ts.factory.createPropertyAssignment("build", buildBuildAstObject()));
 	const hasGsap = projectRoot ? hasPackageDependency(projectRoot, "gsap") : false;
 	rootProps.push(ts.factory.createPropertyAssignment("run", buildRunAstObject(auditConfig)), ts.factory.createPropertyAssignment("lint", buildLintAstObject(auditConfig, lintIgnores, lockedSkillsIgnores, hasGsap)), ts.factory.createPropertyAssignment("fmt", buildFmtAstObject(auditConfig, fmtIgnores, lockedSkillsIgnores)), legacyTestProperty ?? ts.factory.createPropertyAssignment("test", buildTestAstObject(auditConfig)), ts.factory.createPropertyAssignment("staged", buildStagedAstObject(auditConfig)));
 	const importDecl = ts.factory.createImportDeclaration(void 0, ts.factory.createImportClause(false, void 0, ts.factory.createNamedImports([ts.factory.createImportSpecifier(false, void 0, ts.factory.createIdentifier("defineConfig"))])), ts.factory.createStringLiteral("vite-plus", true));
@@ -1460,6 +1543,9 @@ function synchronizeViteConfigAst(fileContent, auditConfig, lintIgnores, fmtIgno
 		rootProps = syncedPack.props;
 		if (syncedPack.modified) modified = true;
 	}
+	const syncedBuild = syncViteBuildSection(rootProps, sf, false);
+	rootProps = syncedBuild.props;
+	if (syncedBuild.modified) modified = true;
 	const runResult = syncViteRunSection(rootProps, sf, auditConfig);
 	rootProps = runResult.props;
 	if (runResult.modified) modified = true;
@@ -2121,8 +2207,8 @@ function buildUpdatedDevProperty(devProp, valueExpr, sf) {
 	const nextDevProps = devObj.properties.map((prop) => prop === sourcemapProp ? updatedSourcemapProp : prop);
 	return ts.factory.updatePropertyAssignment(devProp, devProp.name, ts.factory.updateObjectLiteralExpression(devObj, nextDevProps));
 }
-function migrateDeprecatedCssDevSourcemapInViteConfig(content) {
-	const sf = parseTsSourceFile(content, "vite.config.ts");
+function migrateDeprecatedCssDevSourcemapInViteConfig(content, fileName = "vite.config.ts") {
+	const sf = parseTsSourceFile(content, fileName);
 	const rootObj = findConfigRootObject(sf);
 	const detected = detectDeprecatedCssDevSourcemap(sf);
 	if (!rootObj || !detected) return {
@@ -2167,4 +2253,78 @@ function migrateDeprecatedCssDevSourcemapInViteConfig(content) {
 		modified: true
 	};
 }
-export { DEFAULT_CANONICAL_LINT_RULES as CANONICAL_LINT_RULES_MAP, applyViteConfigAstTransformations, areStringArraysEqual, astExpressionToValue, buildAllowedCoverageExcludes, buildCanonicalVitePlusAstSource, buildExpectedCoverageIncludeGlobs, buildFmtAstObject, buildIgnorePatternsAst, buildLintAstObject, buildLockedSkillsVariableStatement, buildPackAstObject, buildPackEntryGlobs, buildRunAstObject, buildStagedAstObject, buildTestAstObject, collectCanonicalConfiguredRules, createPropertyNameNode, createVitePluginsImportDeclaration, detachNodeFromSourceFile, detectDeprecatedCssDevSourcemap, detectInlineVitePlugins, extractAstPropertyBlock, extractEslintIgnoresFromAst, extractParsedConfigSummary, extractVitePluginsToModule, findConfigRootObject, findPropertyAssignment, getPropertyKeyName, hasVitePluginsImportDeclaration, isRuleValueCompliant, migrateDeprecatedCssDevSourcemapInViteConfig, parseLegacyTestPropertyNode, parseTsSourceFile, printAstNode, printTransformedSourceFile, resolveCanonicalLintRules, resolveDynamicTestExemptGlobs, resolveEffectiveLintOverrides, resolveKnownViteFunctionReturnType, resolveVitestRoots, rewriteModuleSpecifiersToVitePlusAst, sanitizeEmptyCatchClausesInViteConfig, synchronizeViteConfigAst, toCanonicalLintRuleName, valueToAstExpression };
+function buildBuildAstObject() {
+	return ts.factory.createObjectLiteralExpression([ts.factory.createPropertyAssignment("target", ts.factory.createStringLiteral(CANONICAL_ES_TARGET, true))], true);
+}
+function syncViteBuildSection(rootProps, sf, forceRequireWhenPackPresent) {
+	const buildIdx = rootProps.findIndex((p) => ts.isPropertyAssignment(p) && getPropertyKeyName(p.name, sf) === "build");
+	const hasPack = rootProps.some((p) => ts.isPropertyAssignment(p) && getPropertyKeyName(p.name, sf) === "pack");
+	if (buildIdx === -1) {
+		if (hasPack && !forceRequireWhenPackPresent) return {
+			props: [...rootProps],
+			modified: false
+		};
+		const next = [...rootProps];
+		const insertProp = ts.factory.createPropertyAssignment("build", buildBuildAstObject());
+		next.unshift(insertProp);
+		return {
+			props: next,
+			modified: true
+		};
+	}
+	const buildProp = rootProps[buildIdx];
+	if (!buildProp || !ts.isPropertyAssignment(buildProp)) return {
+		props: [...rootProps],
+		modified: false
+	};
+	if (!ts.isObjectLiteralExpression(buildProp.initializer)) return {
+		props: [...rootProps],
+		modified: false
+	};
+	const parsedTarget = extractTargetValueFromAst(buildProp.initializer, "target", sf);
+	if (parsedTarget.kind === "non-literal") return {
+		props: [...rootProps],
+		modified: false
+	};
+	if (parsedTarget.kind !== "missing" && isBuildTargetCompliant(parsedTarget.value)) return {
+		props: [...rootProps],
+		modified: false
+	};
+	const targetLit = ts.factory.createStringLiteral(CANONICAL_ES_TARGET, true);
+	const nextBuildProps = parsedTarget.kind === "missing" ? [...buildProp.initializer.properties, ts.factory.createPropertyAssignment("target", targetLit)] : buildProp.initializer.properties.map((prop) => ts.isPropertyAssignment(prop) && getPropertyKeyName(prop.name, sf) === "target" ? ts.factory.updatePropertyAssignment(prop, prop.name, targetLit) : prop);
+	const updatedBuildProp = ts.factory.updatePropertyAssignment(buildProp, buildProp.name, ts.factory.updateObjectLiteralExpression(buildProp.initializer, nextBuildProps));
+	return {
+		props: rootProps.map((prop, idx) => idx === buildIdx ? updatedBuildProp : prop),
+		modified: true
+	};
+}
+function syncAuxiliaryViteConfigAst(fileContent, fileName) {
+	const cssMigrated = migrateDeprecatedCssDevSourcemapInViteConfig(fileContent, fileName);
+	const currentContent = cssMigrated.content;
+	const sf = parseTsSourceFile(currentContent, fileName);
+	const rootObj = findConfigRootObject(sf);
+	if (!rootObj) return {
+		content: currentContent,
+		modified: cssMigrated.modified
+	};
+	const buildSynced = syncViteBuildSection(rootObj.properties, sf, true);
+	if (!buildSynced.modified) return {
+		content: currentContent,
+		modified: cssMigrated.modified
+	};
+	const updatedRootObj = ts.factory.updateObjectLiteralExpression(rootObj, buildSynced.props);
+	const transformer = (context) => {
+		return (source) => {
+			const visitor = (node) => {
+				if (node === rootObj) return updatedRootObj;
+				return ts.visitEachChild(node, visitor, context);
+			};
+			return ts.visitNode(source, visitor);
+		};
+	};
+	return {
+		content: printTransformedSourceFile(sf, transformer),
+		modified: true
+	};
+}
+export { DEFAULT_CANONICAL_LINT_RULES as CANONICAL_LINT_RULES_MAP, applyViteConfigAstTransformations, areStringArraysEqual, astExpressionToValue, buildAllowedCoverageExcludes, buildCanonicalVitePlusAstSource, buildExpectedCoverageIncludeGlobs, buildFmtAstObject, buildIgnorePatternsAst, buildLintAstObject, buildLockedSkillsVariableStatement, buildPackAstObject, buildPackEntryGlobs, buildRunAstObject, buildStagedAstObject, buildTestAstObject, collectCanonicalConfiguredRules, createPropertyNameNode, createVitePluginsImportDeclaration, detachNodeFromSourceFile, detectDeprecatedCssDevSourcemap, detectInlineVitePlugins, extractAstPropertyBlock, extractEslintIgnoresFromAst, extractParsedConfigSummary, extractVitePluginsToModule, findConfigRootObject, findPropertyAssignment, getPropertyKeyName, hasVitePluginsImportDeclaration, isBuildTargetCompliant, isPackTargetCompliant, isRuleValueCompliant, migrateDeprecatedCssDevSourcemapInViteConfig, parseLegacyTestPropertyNode, parseTsSourceFile, printAstNode, printTransformedSourceFile, resolveCanonicalLintRules, resolveDynamicTestExemptGlobs, resolveEffectiveLintOverrides, resolveKnownViteFunctionReturnType, resolveVitestRoots, rewriteModuleSpecifiersToVitePlusAst, sanitizeEmptyCatchClausesInViteConfig, syncAuxiliaryViteConfigAst, synchronizeViteConfigAst, toCanonicalLintRuleName, valueToAstExpression };

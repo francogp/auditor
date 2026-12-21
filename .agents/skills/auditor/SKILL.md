@@ -75,7 +75,7 @@ graph TD
 ### 4. Node.js 26+ Native Engine & Prohibition of NPX / Third-Party Runners
 
 - Executes strictly under Node.js 26+ native engine with native TypeScript (no `--experimental-strip-types` flag).
-- Compiles with baseline `compilerOptions.target: 'ES2025'` (or `'ESNext'`), enforced strictly by `validate_tsconfig` and auto-repaired via `auditor fix`. Outdated targets (`ES2022` or lower) fail loudly.
+- Compiles with stable baseline `compilerOptions.target >= 'ES2025'` and `build.target >= 'es2025'` (preview `'ESNext'`/`'esnext'` and targets below `ES2025` fail loudly), enforced by `validate_tsconfig` (including `tsconfig.*.json`) and `validate_vite_plus_config` (including `vite.*.config.{ts,mts,js,mjs}` and `pack.target` on `pack`-only configs), and auto-repaired via `auditor fix` where literal and safe.
 - Invoking or recommending npx runners (such as tsx, legacy auditor, or vitest via npx) or third-party runners is **STRICTLY PROHIBITED**. Use native Node.js or canonical npm scripts (`npm run <script>`, `npm test`).
 
 ### 5. Strict OOP Inheritance Mandate

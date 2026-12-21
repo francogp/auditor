@@ -6,13 +6,13 @@ import { Project, QuoteKind, SyntaxKind } from "ts-morph";
 import { executeNodeCli, resolvePackageBin } from "../cli/cliUtils.js";
 import "./auditConfig.js";
 import { getAuditConfig } from "./auditConfigLoader.js";
+import { AUXILIARY_VITE_CONFIG_EXTENSIONS, DEFAULT_CANONICAL_LINT_RULES } from "./auditConfigDefaults.js";
 import { getAuditorMinimumVersions, normalizeToCaretRange } from "./auditorMinimums.js";
 import { CANONICAL_SYSTEM_IGNORE_GLOBS, getLockedSkillsIgnoreGlobs } from "./canonicalIgnoreRegistry.js";
 import { getPackageJson, writePackageJson } from "./packageJson.js";
 import { toPosixRelative } from "./safePath.js";
 import { safeReadFileSync, safeRmSync, tryOrNull } from "./safeUtils.js";
-import { buildCanonicalVitePlusAstSource, extractAstPropertyBlock, extractEslintIgnoresFromAst, extractParsedConfigSummary, extractVitePluginsToModule, migrateDeprecatedCssDevSourcemapInViteConfig, parseLegacyTestPropertyNode, rewriteModuleSpecifiersToVitePlusAst, sanitizeEmptyCatchClausesInViteConfig, synchronizeViteConfigAst } from "./viteConfigAst.js";
-import { DEFAULT_CANONICAL_LINT_RULES } from "./auditConfigDefaults.js";
+import { buildCanonicalVitePlusAstSource, extractAstPropertyBlock, extractEslintIgnoresFromAst, extractParsedConfigSummary, extractVitePluginsToModule, migrateDeprecatedCssDevSourcemapInViteConfig, parseLegacyTestPropertyNode, rewriteModuleSpecifiersToVitePlusAst, sanitizeEmptyCatchClausesInViteConfig, syncAuxiliaryViteConfigAst, synchronizeViteConfigAst } from "./viteConfigAst.js";
 // src/core/vitePlusConfigSync.ts
 /**
 * packages/auditor/src/core/vitePlusConfigSync.ts
@@ -164,6 +164,23 @@ function formatWrittenViteFilesWithOxfmt(projectRoot, writtenFilePaths) {
 	const relFilePaths = writtenFilePaths.map((filePath) => path.relative(projectRoot, filePath));
 	executeNodeCli(vpBin, ["fmt", ...relFilePaths], { cwd: projectRoot });
 }
+const AUXILIARY_VITE_CONFIG_PATTERN = new RegExp(`^vite\\..+\\.config\\.(${AUXILIARY_VITE_CONFIG_EXTENSIONS.join("|")})$`);
+function discoverAuxiliaryViteConfigFiles(projectRoot) {
+	return (tryOrNull(() => fsSync.readdirSync(projectRoot, { withFileTypes: true })) ?? []).filter((entry) => entry.isFile() && AUXILIARY_VITE_CONFIG_PATTERN.test(entry.name)).map((entry) => entry.name).sort();
+}
+function syncAuxiliaryViteConfigFiles(projectRoot) {
+	const modifiedPaths = [];
+	for (const relFile of discoverAuxiliaryViteConfigFiles(projectRoot)) {
+		const fullPath = path.resolve(projectRoot, relFile);
+		const raw = safeReadFileSync(fullPath);
+		if (raw === null) continue;
+		const synced = syncAuxiliaryViteConfigAst(raw, relFile);
+		if (!synced.modified) continue;
+		fsSync.writeFileSync(fullPath, synced.content, "utf-8");
+		modifiedPaths.push(fullPath);
+	}
+	return modifiedPaths;
+}
 function syncViteConfigWithAuditConfig(projectRoot, auditConfig) {
 	const config = auditConfig ?? getAuditConfig(projectRoot);
 	const viteConfigPath = path.resolve(projectRoot, "vite.config.ts");
@@ -180,6 +197,7 @@ function syncViteConfigWithAuditConfig(projectRoot, auditConfig) {
 		const content = buildCanonicalVitePlusAstSource(config, lintIgnores, fmtIgnores, legacyTestProp, lockedSkillsIgnores, projectRoot);
 		fsSync.writeFileSync(viteConfigPath, content, "utf-8");
 		writtenFiles.add(viteConfigPath);
+		for (const auxPath of syncAuxiliaryViteConfigFiles(projectRoot)) writtenFiles.add(auxPath);
 		formatWrittenViteFilesWithOxfmt(projectRoot, [...writtenFiles]);
 		return {
 			modified: true,
@@ -213,9 +231,13 @@ function syncViteConfigWithAuditConfig(projectRoot, auditConfig) {
 		requiresConfigWrite = true;
 	}
 	const synced = synchronizeViteConfigAst(currentContent, config, lintIgnores, fmtIgnores, legacyTestProp, projectRoot);
-	if (synced.modified || requiresConfigWrite) {
-		fsSync.writeFileSync(viteConfigPath, synced.content, "utf-8");
-		writtenFiles.add(viteConfigPath);
+	const auxModifiedPaths = syncAuxiliaryViteConfigFiles(projectRoot);
+	for (const auxPath of auxModifiedPaths) writtenFiles.add(auxPath);
+	if (synced.modified || requiresConfigWrite || auxModifiedPaths.length > 0) {
+		if (synced.modified || requiresConfigWrite) {
+			fsSync.writeFileSync(viteConfigPath, synced.content, "utf-8");
+			writtenFiles.add(viteConfigPath);
+		}
 		formatWrittenViteFilesWithOxfmt(projectRoot, [...writtenFiles]);
 		return {
 			modified: true,
@@ -659,4 +681,4 @@ function repairVitePlusProject(projectRoot) {
 		vscodeSync
 	};
 }
-export { BANNED_COMPRESSION_MODULES, LEGACY_CONFIG_FILES, STRICT_RULE_CHECKS, buildCanonicalVitePlusConfig, cleanHomebrewCompressionFiles, cleanLegacyConfigFiles, detectHomebrewCompressionImports, ensureVitePluginsScaffolded, extractAstPropertyBlock as extractObjectPropertyBlock, findHomebrewCompressionFiles, findLegacyEslintIgnores, getVitePlusDefaultExcludeGlobs, isVueProject, migrateHomebrewCompressionInViteConfig, migrateNodeVersion, migrateViteCommandsToVp, repairVitePlusProject, resolveAuditConfigIgnoreGlobs, rewriteImportsToVitePlus, syncPackageJsonForVitePlus, syncVSCodeSettings, syncViteConfigWithAuditConfig };
+export { BANNED_COMPRESSION_MODULES, LEGACY_CONFIG_FILES, STRICT_RULE_CHECKS, buildCanonicalVitePlusConfig, cleanHomebrewCompressionFiles, cleanLegacyConfigFiles, detectHomebrewCompressionImports, discoverAuxiliaryViteConfigFiles, ensureVitePluginsScaffolded, extractAstPropertyBlock as extractObjectPropertyBlock, findHomebrewCompressionFiles, findLegacyEslintIgnores, getVitePlusDefaultExcludeGlobs, isVueProject, migrateHomebrewCompressionInViteConfig, migrateNodeVersion, migrateViteCommandsToVp, repairVitePlusProject, resolveAuditConfigIgnoreGlobs, rewriteImportsToVitePlus, syncAuxiliaryViteConfigFiles, syncPackageJsonForVitePlus, syncVSCodeSettings, syncViteConfigWithAuditConfig };

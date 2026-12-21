@@ -2470,4 +2470,181 @@ export default defineConfig({
       expect(synced.content).toContain('css: false');
     });
   });
+
+  describe('Stable ES2025 Build Target & Auxiliary vite.*.config.* Governance', () => {
+    it('flags missing build.target in non-pack vite.config.ts and auto-fixes to es2025', () => {
+      const cfg = defineAuditConfig({ name: 'app-host', packageDistribution: { enabled: false } });
+      const raw = buildCanonicalVitePlusConfig(cfg, tempDir).replace(
+        /build:\s*\{[^}]*\},?\s*/su,
+        ''
+      );
+      fs.writeFileSync(path.join(tempDir, 'vite.config.ts'), raw, 'utf-8');
+
+      const findings = auditVitePlusConfigContent(raw, 'vite.config.ts', cfg, tempDir);
+      expect(
+        findings.some((f) => f.ruleId === 'vite-plus-config-core' && f.context === 'build.target')
+      ).toBe(true);
+
+      const synced = syncViteConfigWithAuditConfig(tempDir, cfg);
+      expect(synced.modified).toBe(true);
+      expect(synced.content).toContain("target: 'es2025'");
+    });
+
+    it('accepts pack-only vite.config.ts with node26 target and rejects node22 or esnext', () => {
+      const cfg = defineAuditConfig({ name: 'lib-host', packageDistribution: { enabled: true } });
+      const validPack = `
+        import { defineConfig } from 'vite-plus';
+        export default defineConfig({
+          pack: { target: 'node26', entry: ['src/index.ts'] },
+          lint: {},
+          fmt: { sortImports: true, sortPackageJson: true },
+          test: { environment: 'node' },
+          staged: { '*': 'vp check' }
+        });
+      `;
+      const okFindings = auditVitePlusConfigContent(validPack, 'vite.config.ts', cfg, tempDir);
+      expect(
+        okFindings.some((f) => f.context === 'build.target' || f.context === 'pack.target')
+      ).toBe(false);
+
+      const badNodePack = validPack.replace("target: 'node26'", "target: 'node22'");
+      const badNodeFindings = auditVitePlusConfigContent(
+        badNodePack,
+        'vite.config.ts',
+        cfg,
+        tempDir
+      );
+      expect(badNodeFindings.some((f) => f.context === 'pack.target')).toBe(true);
+
+      const badEsNextPack = validPack.replace("target: 'node26'", "target: 'esnext'");
+      const badEsNextFindings = auditVitePlusConfigContent(
+        badEsNextPack,
+        'vite.config.ts',
+        cfg,
+        tempDir
+      );
+      expect(badEsNextFindings.some((f) => f.context === 'pack.target')).toBe(true);
+    });
+
+    it('validates string and array build.target compliance and preserves sibling props on fix', () => {
+      const cfg = defineAuditConfig({ name: 'app-host', packageDistribution: { enabled: false } });
+      const makeCfg = (targetExpr: string) => `
+        import { defineConfig } from 'vite-plus';
+        export default defineConfig({
+          build: { outDir: 'dist/ui', sourcemap: true, target: ${targetExpr} },
+          lint: {},
+          fmt: { sortImports: true, sortPackageJson: true },
+          test: { environment: 'node' },
+          staged: { '*': 'vp check' }
+        });
+      `;
+
+      // Valid
+      for (const expr of ["'es2025'", "'es2026'", "['es2025', 'chrome130']"]) {
+        const f = auditVitePlusConfigContent(makeCfg(expr), 'vite.config.ts', cfg, tempDir);
+        expect(f.some((x) => x.context?.startsWith('build.target'))).toBe(false);
+      }
+
+      // Invalid literals
+      for (const expr of [
+        "'esnext'",
+        "'es2022'",
+        "['es2022', 'chrome130']",
+        "['esnext']",
+        "['es2025', 'node18']"
+      ]) {
+        const f = auditVitePlusConfigContent(makeCfg(expr), 'vite.config.ts', cfg, tempDir);
+        expect(f.some((x) => x.context === 'build.target')).toBe(true);
+      }
+
+      // Auto-fix preserves outDir & sourcemap
+      fs.writeFileSync(path.join(tempDir, 'vite.config.ts'), makeCfg("'es2022'"), 'utf-8');
+      const synced = syncViteConfigWithAuditConfig(tempDir, cfg);
+      expect(synced.content).toContain("outDir: 'dist/ui'");
+      expect(synced.content).toContain('sourcemap: true');
+      expect(synced.content).toContain("target: 'es2025'");
+    });
+
+    it('reports non-literal build.target as non-fixable and does not overwrite it on fix', async () => {
+      const cfg = defineAuditConfig({ name: 'app-host', packageDistribution: { enabled: false } });
+      const dynamicCfg = `
+        import { defineConfig } from 'vite-plus';
+        const resolveTarget = () => 'es2025';
+        export default defineConfig({
+          build: { outDir: 'dist/ui', target: resolveTarget() },
+          lint: {},
+          fmt: { sortImports: true, sortPackageJson: true },
+          test: { environment: 'node' },
+          staged: { '*': 'vp check' }
+        });
+      `;
+      fs.writeFileSync(path.join(tempDir, 'vite.config.ts'), dynamicCfg, 'utf-8');
+
+      const checkRes = await new ValidateVitePlusConfigAuditor({ projectRoot: tempDir }).audit();
+      const nonLit = checkRes.findings.filter((f) => f.context === 'build.target-non-literal');
+      expect(nonLit).toHaveLength(1);
+      expect(nonLit[0]?.fixable).toBe(false);
+
+      syncViteConfigWithAuditConfig(tempDir, cfg);
+      const after = fs.readFileSync(path.join(tempDir, 'vite.config.ts'), 'utf-8');
+      expect(after).toContain('target: resolveTarget()');
+    });
+
+    it('discovers, audits (even without vite.config.ts), and fixes auxiliary vite.*.config.* files without injecting root blocks', async () => {
+      const uiCfg = `
+        import { defineConfig } from 'vite-plus';
+        export default defineConfig({
+          build: { outDir: 'dist/ui', target: 'es2022' }
+        });
+      `;
+      const pluginCfg = `
+        import { defineConfig } from 'vite-plus';
+        export default defineConfig({
+          build: { outDir: 'dist/plugin', target: 'esnext' },
+          css: { devSourcemap: true }
+        });
+      `;
+      const legacyMjsCfg = `
+        import { defineConfig } from 'vite-plus';
+        export default defineConfig({
+          build: { outDir: 'dist/legacy' }
+        });
+      `;
+      fs.writeFileSync(path.join(tempDir, 'vite.ui.config.ts'), uiCfg, 'utf-8');
+      fs.writeFileSync(path.join(tempDir, 'vite.plugin.config.ts'), pluginCfg, 'utf-8');
+      fs.writeFileSync(path.join(tempDir, 'vite.legacy.config.mjs'), legacyMjsCfg, 'utf-8');
+
+      // Audit WITHOUT root vite.config.ts — auxiliary files must still be scanned and attributed
+      const checkRes = await new ValidateVitePlusConfigAuditor({ projectRoot: tempDir }).audit();
+      expect(checkRes.status).toBe('failed');
+      expect(checkRes.findings.some((f) => f.file === 'vite.ui.config.ts')).toBe(true);
+      expect(checkRes.findings.some((f) => f.file === 'vite.plugin.config.ts')).toBe(true);
+      expect(checkRes.findings.some((f) => f.file === 'vite.legacy.config.mjs')).toBe(true);
+      expect(
+        checkRes.findings.some(
+          (f) => f.file === 'vite.plugin.config.ts' && f.message.includes('css.devSourcemap')
+        )
+      ).toBe(true);
+
+      // Fix repairs auxiliary configs without injecting root lint/fmt/test/staged
+      await new ValidateVitePlusConfigAuditor({ projectRoot: tempDir }).fix();
+
+      const repairedUi = fs.readFileSync(path.join(tempDir, 'vite.ui.config.ts'), 'utf-8');
+      expect(repairedUi).toContain("target: 'es2025'");
+      expect(repairedUi).toContain("outDir: 'dist/ui'");
+      expect(repairedUi).not.toContain('lint:');
+      expect(repairedUi).not.toContain('fmt:');
+      expect(repairedUi).not.toContain('test:');
+      expect(repairedUi).not.toContain('staged:');
+
+      const repairedPlugin = fs.readFileSync(path.join(tempDir, 'vite.plugin.config.ts'), 'utf-8');
+      expect(repairedPlugin).toContain("target: 'es2025'");
+      expect(repairedPlugin).not.toContain('devSourcemap');
+      expect(repairedPlugin).toContain('css: true');
+
+      const repairedMjs = fs.readFileSync(path.join(tempDir, 'vite.legacy.config.mjs'), 'utf-8');
+      expect(repairedMjs).toContain("target: 'es2025'");
+      expect(repairedMjs).toContain("outDir: 'dist/legacy'");
+    });
+  });
 });

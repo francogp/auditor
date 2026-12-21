@@ -93,7 +93,7 @@ describe('ValidateTsconfigAuditor', () => {
       const tsconfigPath = path.join(tmpDir, 'tsconfig.json');
       const degraded: TsConfigShape = {
         compilerOptions: {
-          target: 'ESNext',
+          target: 'ES2025',
           strict: false,
           noImplicitAny: false,
           noUncheckedIndexedAccess: false,
@@ -378,6 +378,237 @@ describe('ValidateTsconfigAuditor', () => {
 
       const repairedNode = JSON.parse(fs.readFileSync(tsconfigNodePath, 'utf8')) as TsConfigShape;
       expect(repairedNode.include).toStrictEqual(['vite.config.ts']);
+      expect(repairedNode.compilerOptions?.target).toBe('ES2025');
+      expect(repairedNode.compilerOptions?.noImplicitAny).toBe(true);
+    });
+
+    it('Canary 12 (Preview ESNext Rejected & ES2026+ Accepted): rejects ESNext, omitted target, and ES2024; accepts ES2025 and ES2026', async () => {
+      const tsconfigPath = path.join(tmpDir, 'tsconfig.json');
+      const withEsNext: TsConfigShape = {
+        compilerOptions: {
+          target: 'ESNext',
+          strict: true,
+          noImplicitAny: true,
+          noUncheckedIndexedAccess: true,
+          verbatimModuleSyntax: true,
+          useUnknownInCatchVariables: true,
+          moduleResolution: 'bundler'
+        },
+        include: ['src/**/*']
+      };
+      fs.writeFileSync(tsconfigPath, JSON.stringify(withEsNext, null, 2), 'utf8');
+
+      const esNextCheck = await new ValidateTsconfigAuditor({ projectRoot: tmpDir }).audit();
+      expect(esNextCheck.status).toBe('failed');
+      expect(
+        esNextCheck.findings.some(
+          (f) =>
+            f.ruleId === 'tsconfig-missing-strict-compiler-option' &&
+            f.message.includes('compilerOptions.target')
+        )
+      ).toBe(true);
+
+      const fixResult = await new ValidateTsconfigAuditor({ projectRoot: tmpDir }).fix();
+      expect(fixResult.status).toBe('passed');
+      const repaired = JSON.parse(fs.readFileSync(tsconfigPath, 'utf8')) as TsConfigShape;
+      expect(repaired.compilerOptions?.target).toBe('ES2025');
+
+      const withEs2026: TsConfigShape = {
+        ...withEsNext,
+        compilerOptions: { ...withEsNext.compilerOptions, target: 'ES2026' }
+      };
+      fs.writeFileSync(tsconfigPath, JSON.stringify(withEs2026, null, 2), 'utf8');
+      const es2026Check = await new ValidateTsconfigAuditor({ projectRoot: tmpDir }).audit();
+      expect(es2026Check.status).toBe('passed');
+      expect(es2026Check.findings).toHaveLength(0);
+
+      for (const badTarget of [undefined, 'ES2022', 'ES2024']) {
+        const opts = { ...withEsNext.compilerOptions };
+        if (badTarget === undefined) {
+          delete opts.target;
+        } else {
+          opts.target = badTarget;
+        }
+        fs.writeFileSync(
+          tsconfigPath,
+          JSON.stringify({ ...withEsNext, compilerOptions: opts }, null, 2),
+          'utf8'
+        );
+        const badCheck = await new ValidateTsconfigAuditor({ projectRoot: tmpDir }).audit();
+        expect(badCheck.status).toBe('failed');
+        expect(
+          badCheck.findings.some(
+            (f) =>
+              f.ruleId === 'tsconfig-missing-strict-compiler-option' &&
+              f.message.includes('compilerOptions.target')
+          )
+        ).toBe(true);
+      }
+    });
+
+    it('Canary 13 (Solution-Style tsconfig.json Exempt): skips target and strict options when files is [] and references is non-empty', async () => {
+      const tsconfigPath = path.join(tmpDir, 'tsconfig.json');
+      const solutionCfg: TsConfigShape = {
+        files: [],
+        references: [{ path: './tsconfig.app.json' }]
+      };
+      fs.writeFileSync(tsconfigPath, JSON.stringify(solutionCfg, null, 2), 'utf8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'tsconfig.app.json'),
+        JSON.stringify(
+          {
+            compilerOptions: {
+              target: 'ES2025',
+              strict: true,
+              noImplicitAny: true,
+              noUncheckedIndexedAccess: true,
+              verbatimModuleSyntax: true,
+              useUnknownInCatchVariables: true,
+              moduleResolution: 'bundler'
+            },
+            include: ['src/**/*']
+          },
+          null,
+          2
+        ),
+        'utf8'
+      );
+
+      const result = await new ValidateTsconfigAuditor({ projectRoot: tmpDir }).audit();
+      expect(result.status).toBe('passed');
+      expect(result.findings).toHaveLength(0);
+    });
+
+    it('Canary 14 (Secondary tsconfig.*.json with extends vs without extends): validates target, strict overrides, and noImplicitThis without forcing Vite+ bundler options', async () => {
+      const tsconfigPath = path.join(tmpDir, 'tsconfig.json');
+      fs.writeFileSync(
+        tsconfigPath,
+        JSON.stringify(
+          {
+            ...CANONICAL_TSCONFIG,
+            compilerOptions: { ...CANONICAL_TSCONFIG.compilerOptions, target: 'ES2025' }
+          },
+          null,
+          2
+        ),
+        'utf8'
+      );
+
+      // Child WITH extends inheriting target cleanly
+      fs.writeFileSync(
+        path.join(tmpDir, 'tsconfig.inherited.json'),
+        JSON.stringify({ extends: './tsconfig.json', compilerOptions: { noEmit: false } }, null, 2),
+        'utf8'
+      );
+      // Child WITH extends overriding target with ESNext and strict: false
+      fs.writeFileSync(
+        path.join(tmpDir, 'tsconfig.badext.json'),
+        JSON.stringify(
+          {
+            extends: './tsconfig.json',
+            compilerOptions: { target: 'ESNext', strict: false }
+          },
+          null,
+          2
+        ),
+        'utf8'
+      );
+      // Standalone secondary configs WITHOUT extends (emitting NodeNext)
+      fs.writeFileSync(
+        path.join(tmpDir, 'tsconfig.server.json'),
+        JSON.stringify(
+          {
+            compilerOptions: {
+              target: 'ES2024',
+              moduleResolution: 'NodeNext',
+              noImplicitThis: false
+            },
+            include: ['src/**/*']
+          },
+          null,
+          2
+        ),
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, 'tsconfig.plugin.json'),
+        JSON.stringify(
+          {
+            compilerOptions: {
+              target: 'ES2022',
+              strict: true,
+              noImplicitAny: true,
+              noUncheckedIndexedAccess: true,
+              verbatimModuleSyntax: true,
+              useUnknownInCatchVariables: true
+            },
+            include: ['src/**/*']
+          },
+          null,
+          2
+        ),
+        'utf8'
+      );
+
+      const checkResult = await new ValidateTsconfigAuditor({ projectRoot: tmpDir }).audit();
+      expect(checkResult.status).toBe('failed');
+      expect(checkResult.findings.some((f) => f.file === 'tsconfig.inherited.json')).toBe(false);
+      expect(
+        checkResult.findings.some(
+          (f) =>
+            f.file === 'tsconfig.badext.json' &&
+            f.ruleId === 'tsconfig-missing-strict-compiler-option' &&
+            f.message.includes('compilerOptions.target')
+        )
+      ).toBe(true);
+      expect(
+        checkResult.findings.some(
+          (f) =>
+            f.file === 'tsconfig.badext.json' &&
+            f.ruleId === 'tsconfig-missing-strict-compiler-option' &&
+            f.message.includes('compilerOptions.strict')
+        )
+      ).toBe(true);
+      expect(
+        checkResult.findings.some(
+          (f) =>
+            f.file === 'tsconfig.server.json' &&
+            f.ruleId === 'tsconfig-missing-strict-compiler-option' &&
+            f.message.includes('compilerOptions.target')
+        )
+      ).toBe(true);
+      expect(
+        checkResult.findings.some(
+          (f) => f.file === 'tsconfig.server.json' && f.ruleId === 'tsconfig-banned-option'
+        )
+      ).toBe(true);
+      expect(
+        checkResult.findings.some(
+          (f) =>
+            f.file === 'tsconfig.plugin.json' &&
+            f.ruleId === 'tsconfig-missing-strict-compiler-option' &&
+            f.message.includes('compilerOptions.target')
+        )
+      ).toBe(true);
+
+      const fixResult = await new ValidateTsconfigAuditor({ projectRoot: tmpDir }).fix();
+      expect(fixResult.status).toBe('passed');
+
+      const repairedServer = JSON.parse(
+        fs.readFileSync(path.join(tmpDir, 'tsconfig.server.json'), 'utf8')
+      ) as TsConfigShape;
+      expect(repairedServer.compilerOptions?.target).toBe('ES2025');
+      expect(repairedServer.compilerOptions?.noImplicitThis).toBeUndefined();
+      // Must NOT force bundler/allowImportingTsExtensions/noEmit onto secondary emitting configs
+      expect(repairedServer.compilerOptions?.moduleResolution).toBe('NodeNext');
+      expect(repairedServer.compilerOptions?.allowImportingTsExtensions).toBeUndefined();
+      expect(repairedServer.compilerOptions?.noEmit).toBeUndefined();
+
+      const repairedBadExt = JSON.parse(
+        fs.readFileSync(path.join(tmpDir, 'tsconfig.badext.json'), 'utf8')
+      ) as TsConfigShape;
+      expect(repairedBadExt.compilerOptions?.target).toBe('ES2025');
+      expect(repairedBadExt.compilerOptions?.strict).toBe(true);
     });
   });
 });
