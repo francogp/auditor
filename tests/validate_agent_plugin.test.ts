@@ -11,7 +11,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
 
 import { syncGitSafetyHook } from '../src/core/gitSafetyHook.ts';
 import {
@@ -883,6 +883,67 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         { encoding: 'utf8' }
       );
       expect(readRes.status).toBe(0);
+    });
+
+    it('marks agent-skills-links-out-of-sync as notApplicable in CI or production deploy environments when gitignored skill links are absent', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({
+          name: 'ci-deploy-consumer',
+          devDependencies: { '@francogp/auditor': '^10.24.7' }
+        }),
+        'utf8'
+      );
+      await fs.mkdir(path.join(tempDir, '.agents/skills'), { recursive: true });
+      await fs.mkdir(path.join(tempDir, 'node_modules/@francogp/auditor/.agents/skills/auditor'), {
+        recursive: true
+      });
+      await fs.writeFile(
+        path.join(tempDir, '.agents/plugins.json'),
+        JSON.stringify({ entries: [{ path: 'node_modules/@francogp/auditor' }] }),
+        'utf8'
+      );
+      await fs.writeFile(
+        path.join(tempDir, 'node_modules/@francogp/auditor/.agents/skills/auditor/SKILL.md'),
+        '---\nname: auditor\ndescription: >-\n  Test skill.\n---\n',
+        'utf8'
+      );
+      syncGitSafetyHook(tempDir, '.agents', 'origin/main');
+
+      const prevCi = process.env.CI;
+      const prevEnv = process.env.AUDITOR_ENV;
+      try {
+        delete process.env.AUDITOR_ENV;
+        process.env.CI = 'true';
+        const ciAuditor = new AgentPluginAuditor({ projectRoot: tempDir });
+        const ciSpy = vi.spyOn(ciAuditor, 'markRuleNotApplicable');
+        const ciRes = await ciAuditor.audit();
+        expect(ciRes.findings.some((f) => f.ruleId === 'agent-skills-links-out-of-sync')).toBe(
+          false
+        );
+        expect(ciSpy).toHaveBeenCalledWith(
+          'agent-skills-links-out-of-sync',
+          'Skipped in CI / production deploy environment'
+        );
+
+        delete process.env.CI;
+        process.env.AUDITOR_ENV = 'production';
+        const prodAuditor = new AgentPluginAuditor({ projectRoot: tempDir });
+        const prodSpy = vi.spyOn(prodAuditor, 'markRuleNotApplicable');
+        const prodRes = await prodAuditor.audit();
+        expect(prodRes.findings.some((f) => f.ruleId === 'agent-skills-links-out-of-sync')).toBe(
+          false
+        );
+        expect(prodSpy).toHaveBeenCalledWith(
+          'agent-skills-links-out-of-sync',
+          'Skipped in CI / production deploy environment'
+        );
+      } finally {
+        if (prevCi === undefined) delete process.env.CI;
+        else process.env.CI = prevCi;
+        if (prevEnv === undefined) delete process.env.AUDITOR_ENV;
+        else process.env.AUDITOR_ENV = prevEnv;
+      }
     });
   });
 });

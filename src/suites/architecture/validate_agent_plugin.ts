@@ -27,6 +27,7 @@ import {
   type AuditorOptions,
   createRuleCapabilities
 } from '../../core/auditorBase.ts';
+import { isProductionEnvironment } from '../../core/auditorEnvironment.ts';
 import {
   inspectGitSafetyHook,
   isGitSafetyHookActive,
@@ -1054,6 +1055,13 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
         'agent-skills-links-out-of-sync',
         'claudeCode = false on provider repository'
       );
+    } else if (isProductionEnvironment() && !this.isFixActive()) {
+      this.runSubAuditorSync('agent-skills-links-out-of-sync', () => {
+        this.markRuleNotApplicable(
+          'agent-skills-links-out-of-sync',
+          'Skipped in CI / production deploy environment'
+        );
+      });
     } else {
       this.runSubAuditorSync('agent-skills-links-out-of-sync', () => {
         if (alreadySyncedInPass) return;

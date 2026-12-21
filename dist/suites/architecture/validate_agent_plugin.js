@@ -12,6 +12,7 @@ import "../../core/auditConfig.js";
 import { DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities } from "../../core/auditorBase.js";
+import { isProductionEnvironment } from "../../core/auditorEnvironment.js";
 import { inspectGitSafetyHook, isGitSafetyHookActive, normalizePrimaryBranchName, syncGitSafetyHook } from "../../core/gitSafetyHook.js";
 import { SKILLS_LOCK_CANDIDATE_PATHS, isLockedSkillPath, loadAuditorOwnedSkills } from "../../core/lockedSkills.js";
 import { isPathContained, toPosixRelative } from "../../core/safePath.js";
@@ -716,6 +717,9 @@ var AgentPluginAuditor = class extends BaseAuditor {
 			});
 		}
 		if (isProvider && config.agentPlugin?.claudeCode === false) this.markRuleNotApplicable("agent-skills-links-out-of-sync", "claudeCode = false on provider repository");
+		else if (isProductionEnvironment() && !this.isFixActive()) this.runSubAuditorSync("agent-skills-links-out-of-sync", () => {
+			this.markRuleNotApplicable("agent-skills-links-out-of-sync", "Skipped in CI / production deploy environment");
+		});
 		else this.runSubAuditorSync("agent-skills-links-out-of-sync", () => {
 			if (alreadySyncedInPass) return;
 			const syncResult = syncAllAgentSkills({
