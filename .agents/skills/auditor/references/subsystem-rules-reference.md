@@ -74,7 +74,7 @@ The `validate_magic_numbers` suite inspects the TypeScript Compiler AST using `S
 
 All audit findings in `latest_audit.json` (`allFindings`) are stably sorted by relative file path (case-insensitive ASC) and line number ascending (`f.line ?? 0`), with structured index `findingsByFile` and an ephemeral lightweight index in `scratch/audits/by_file.json`.
 
-The framework exposes `npm run auditor:by-file` (binary `auditor-by-file`), rendering a Box-Drawing tree:
+The framework exposes `npm run auditor:by-file` (`auditor-findings by-file`), rendering a Box-Drawing tree:
 
 ```text
 src/example.ts (3 findings)

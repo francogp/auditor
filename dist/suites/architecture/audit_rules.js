@@ -369,7 +369,7 @@ const functionCallsInTemplates = {
 	fixable: false
 };
 const forbiddenFallbacks = {
-	regex: /\b\w*Provider\.\w+\([^)]*\)\s*(?:\|\||\?\?)|\b([\w$]+)\.(?:\w*[iI]d|name)\s*(?:\|\||\?\?)\s*\1\.(?:name|description|title|id)\b|\b(?:\w+\??\.)*\w*[uU]id\s*(?:\|\||\?\?)\s*(?:\w+\??\.)*\w*[uU]id\b/g,
+	regex: /\b\w*Provider\.\w+\([^)]*\)\s*(?:\|\||\?\?)|\b(?:\w+\??\.)*\w*[uU]id\s*(?:\|\||\?\?)\s*(?:\w+\??\.)*\w*[uU]id\b/g,
 	message: (match) => `Silent fallback or forbidden lookup pattern detected: '${match}'. Under (/domain-type-first Zero-Fallback Mandate), chaining fallbacks on domain IDs or using descriptions as ID fallback is STRICTLY PROHIBITED. Fail loud with throw new Error().`,
 	severity: "error",
 	check: (_content, _match, filePath) => {

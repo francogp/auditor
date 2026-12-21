@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -105,7 +106,101 @@ describe('ValidatePlaywrightConfigAuditor', () => {
 
       const content = fs.readFileSync(configPath, 'utf8');
       expect(content).toContain('defineConfig');
+      expect(content).not.toContain('devices');
       expect(content).toContain('timeout: 30000');
+
+      const oxlintBin = path.resolve(process.cwd(), 'node_modules', 'oxlint', 'bin', 'oxlint');
+      expect(fs.existsSync(oxlintBin)).toBe(true);
+      const lintOutput = execFileSync(
+        process.execPath,
+        [oxlintBin, '-D', 'no-unused-vars', 'playwright.config.ts'],
+        { cwd: tmpDir, encoding: 'utf8' }
+      );
+      expect(lintOutput).not.toContain('no-unused-vars');
+    });
+
+    it('detects and auto-removes unused "devices" import while preserving used "devices"', async () => {
+      fs.writeFileSync(
+        path.join(tmpDir, 'package.json'),
+        JSON.stringify({ devDependencies: { '@playwright/test': '^1.50.0' } }),
+        'utf8'
+      );
+      const configPath = path.join(tmpDir, 'playwright.config.ts');
+      const withUnusedDevices = [
+        "import { defineConfig, devices } from '@playwright/test';",
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        '  timeout: 30000,',
+        "  reporter: [['list']],",
+        "  use: { trace: 'on-first-retry' }",
+        '});',
+        ''
+      ].join('\n');
+      fs.writeFileSync(configPath, withUnusedDevices, 'utf8');
+
+      const checkAuditor = new ValidatePlaywrightConfigAuditor({
+        projectRoot: tmpDir,
+        browserExecutableResolver: () => process.execPath
+      });
+      const checkResult = await checkAuditor.audit();
+      expect(checkResult.status).toBe('failed');
+      expect(
+        checkResult.findings.some(
+          (f) => f.ruleId === 'playwright-config-missing-setting' && f.message.includes('devices')
+        )
+      ).toBe(true);
+
+      const fixAuditor = new ValidatePlaywrightConfigAuditor({
+        projectRoot: tmpDir,
+        browserExecutableResolver: () => process.execPath
+      });
+      const fixResult = await fixAuditor.fix();
+      expect(fixResult.status).toBe('passed');
+      const repaired = fs.readFileSync(configPath, 'utf8');
+      expect(repaired).not.toContain('devices');
+      expect(repaired).toContain("import { defineConfig } from '@playwright/test';");
+
+      // Preserve devices when actually referenced
+      const withUsedDevices = [
+        "import { defineConfig, devices } from '@playwright/test';",
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        '  timeout: 30000,',
+        "  reporter: [['list']],",
+        "  use: { trace: 'on-first-retry' },",
+        "  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }]",
+        '});',
+        ''
+      ].join('\n');
+      fs.writeFileSync(configPath, withUsedDevices, 'utf8');
+      const usedAuditor = new ValidatePlaywrightConfigAuditor({
+        projectRoot: tmpDir,
+        browserExecutableResolver: () => process.execPath
+      });
+      const usedResult = await usedAuditor.audit();
+      expect(usedResult.status).toBe('passed');
+      expect(usedResult.summary.errors).toBe(0);
+
+      // Remove entire import declaration when devices is the sole named import
+      const soleDevicesImport = [
+        "import { devices } from '@playwright/test';",
+        'export default {',
+        "  testDir: './e2e',",
+        '  timeout: 30000,',
+        "  reporter: [['list']],",
+        "  use: { trace: 'on-first-retry' }",
+        '};',
+        ''
+      ].join('\n');
+      fs.writeFileSync(configPath, soleDevicesImport, 'utf8');
+      const soleFixAuditor = new ValidatePlaywrightConfigAuditor({
+        projectRoot: tmpDir,
+        browserExecutableResolver: () => process.execPath
+      });
+      await soleFixAuditor.fix();
+      const soleRepaired = fs.readFileSync(configPath, 'utf8');
+      expect(soleRepaired).not.toContain('devices');
+      expect(soleRepaired).not.toContain("from '@playwright/test'");
     });
 
     it('Canary 2 (Anti-Castration Mandate): detects missing timeout or reporter and repairs in fix mode', async () => {

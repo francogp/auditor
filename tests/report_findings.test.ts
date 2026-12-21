@@ -5,7 +5,10 @@
  * Uses hermetic mocks to avoid race conditions with parallel audit test workers.
  */
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 
@@ -599,6 +602,184 @@ describe('report_findings CLI Tool', () => {
 
       const allLogs = consoleLogSpy.mock.calls.map((c: unknown[]) => String(c[0])).join('\n');
       expect(allLogs).toContain('[OK] All 7 remediation phases are clean');
+    });
+
+    it('filters detail sample strictly by phase=setup and displays phase=setup in header', () => {
+      fsReadSpy.mockImplementationOnce(() =>
+        JSON.stringify({
+          ...mockReport,
+          allFindings: [
+            {
+              severity: 'error',
+              message: 'Setup phase error item',
+              file: 'src/server/main.ts',
+              line: 10,
+              ruleId: 'cli-contracts-direct-argv-access',
+              remediationPhase: 'setup'
+            },
+            {
+              severity: 'error',
+              message: 'Dedup phase error item',
+              file: 'src/ui/renderer.ts',
+              line: 425,
+              ruleId: 'fallow-duplicate-code',
+              remediationPhase: 'dedup'
+            }
+          ],
+          families: {
+            architecture: {
+              title: 'Architecture',
+              suites: [
+                {
+                  id: 'validate_cli_contracts',
+                  name: 'CLI Contracts',
+                  findings: [
+                    {
+                      severity: 'error',
+                      message: 'Setup phase error item',
+                      file: 'src/server/main.ts',
+                      line: 10,
+                      ruleId: 'cli-contracts-direct-argv-access',
+                      remediationPhase: 'setup'
+                    }
+                  ],
+                  summary: { errors: 1, warnings: 0, info: 0 }
+                },
+                {
+                  id: 'validate_fallow',
+                  name: 'Fallow',
+                  findings: [
+                    {
+                      severity: 'error',
+                      message: 'Dedup phase error item',
+                      file: 'src/ui/renderer.ts',
+                      line: 425,
+                      ruleId: 'fallow-duplicate-code',
+                      remediationPhase: 'dedup'
+                    }
+                  ],
+                  summary: { errors: 1, warnings: 0, info: 0 }
+                }
+              ]
+            }
+          }
+        })
+      );
+
+      process.argv = ['node', 'report_findings.ts', 'phase=setup', 'allow-stale'];
+      runReport();
+
+      const allLogs = consoleLogSpy.mock.calls.map((c: unknown[]) => String(c[0])).join('\n');
+      expect(allLogs).toContain('phase=setup');
+      expect(allLogs).toContain('Setup phase error item');
+      expect(allLogs).not.toContain('Dedup phase error item');
+    });
+
+    it('canary: real node --permission subprocess filters phase=setup and renders by-file', () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-report-canary-'));
+      try {
+        const auditsDir = path.join(tmpDir, 'scratch', 'audits');
+        fs.mkdirSync(auditsDir, { recursive: true });
+        const reportData = {
+          ...mockReport,
+          meta: {
+            ...mockReport.meta,
+            timestamp: Temporal.Now.instant().toString()
+          },
+          summary: {
+            ...mockReport.summary,
+            totalViolations: 2,
+            errors: 2,
+            warnings: 0
+          },
+          families: {
+            architecture: {
+              title: 'Architecture',
+              suites: [
+                {
+                  id: 'validate_cli_contracts',
+                  name: 'CLI Contracts',
+                  description: 'CLI Contracts',
+                  family: 'architecture',
+                  status: 'failed',
+                  durationMs: 5,
+                  metrics: {},
+                  findings: [
+                    {
+                      severity: 'error',
+                      message: 'Canary setup finding',
+                      file: 'src/server/main.ts',
+                      line: 12,
+                      ruleId: 'cli-contracts-direct-argv-access',
+                      remediationPhase: 'setup'
+                    }
+                  ],
+                  summary: { errors: 1, warnings: 0, info: 0 }
+                },
+                {
+                  id: 'validate_fallow',
+                  name: 'Fallow',
+                  description: 'Fallow',
+                  family: 'architecture',
+                  status: 'failed',
+                  durationMs: 5,
+                  metrics: {},
+                  findings: [
+                    {
+                      severity: 'error',
+                      message: 'Canary dedup finding',
+                      file: 'src/ui/renderer.ts',
+                      line: 425,
+                      ruleId: 'fallow-duplicate-code',
+                      remediationPhase: 'dedup'
+                    }
+                  ],
+                  summary: { errors: 1, warnings: 0, info: 0 }
+                }
+              ]
+            }
+          }
+        };
+        fs.writeFileSync(
+          path.join(auditsDir, 'latest_audit.json'),
+          JSON.stringify(reportData),
+          'utf8'
+        );
+
+        const cliScript = path.resolve(process.cwd(), 'src', 'cli', 'report_findings.ts');
+        const phaseOutput = execFileSync(
+          process.execPath,
+          [
+            '--permission',
+            '--allow-fs-read=*',
+            '--allow-fs-write=*',
+            cliScript,
+            'phase=setup',
+            'allow-stale'
+          ],
+          { cwd: tmpDir, encoding: 'utf8' }
+        );
+        expect(phaseOutput).toContain('phase=setup');
+        expect(phaseOutput).toContain('Canary setup finding');
+        expect(phaseOutput).not.toContain('Canary dedup finding');
+
+        const byFileOutput = execFileSync(
+          process.execPath,
+          [
+            '--permission',
+            '--allow-fs-read=*',
+            '--allow-fs-write=*',
+            cliScript,
+            'by-file',
+            'allow-stale'
+          ],
+          { cwd: tmpDir, encoding: 'utf8' }
+        );
+        expect(byFileOutput).toContain('[ByFile]');
+        expect(byFileOutput).toContain('src/server/main.ts');
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
     });
   });
 });

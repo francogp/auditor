@@ -613,6 +613,7 @@ function renderCategoryDetailSample(target, categoryArg, sortedCategories, args)
 function renderFilteredDetailSample(matchingFindings, args) {
 	const limit = args.flat || args.top === "all" ? matchingFindings.length : args.top;
 	const filterInfo = [
+		args.phase !== "all" ? `phase=${args.phase}` : null,
 		args.suitePattern ? `suite="${args.suitePattern}"` : null,
 		args.severity !== "all" ? `severity=${args.severity}` : null,
 		args.dirPattern ? `dir="${args.dirPattern}"` : null,
@@ -632,7 +633,7 @@ function renderFilteredDetailSample(matchingFindings, args) {
 	console.log("");
 }
 function renderFindingsDetailSample(matchingFindings, sortedCategories, allFindings, args) {
-	if (args.flat || args.suitePattern || args.rulePattern || args.search || args.filePattern || args.dirPattern || args.scope !== "all" || args.severity !== "all") renderFilteredDetailSample(matchingFindings, args);
+	if (args.flat || args.phase !== "all" || args.suitePattern || args.rulePattern || args.search || args.filePattern || args.dirPattern || args.scope !== "all" || args.severity !== "all") renderFilteredDetailSample(matchingFindings, args);
 	else if (args.category !== "all") {
 		const cleanArg = args.category.replace(/[-_]/g, " ").toLowerCase();
 		renderCategoryDetailSample(sortedCategories.find(([name]) => name.toLowerCase().replace(/[-_]/g, " ").includes(cleanArg)), args.category, sortedCategories, args);

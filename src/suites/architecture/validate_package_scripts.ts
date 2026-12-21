@@ -741,6 +741,7 @@ export class ValidatePackageScriptsAuditor extends BaseAuditor<PackageScriptsRul
   private isScriptCommandOutdated(scriptName: string, existingCmd: string): boolean {
     if (scriptName === 'check' && existingCmd === 'vp check') return true;
     if (scriptName === 'check:fix' && existingCmd === 'vp check --fix') return true;
+    if (scriptName === 'auditor:by-file' && existingCmd === 'auditor-by-file') return true;
     if (
       (scriptName === 'typecheck' || scriptName === 'type-check') &&
       (existingCmd === 'vp check' || /\b(?:vue-tsc|tsc)\b/.test(existingCmd))

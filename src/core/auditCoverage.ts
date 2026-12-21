@@ -55,7 +55,9 @@ export function matchesAnyGlob(relPosixPath: string, globs: readonly string[]): 
 const CANONICAL_AUXILIARY_NON_CODE_BASENAMES: ReadonlySet<string> = new Set([
   '.gitkeep',
   '.node-version',
-  '.env.example'
+  '.env.example',
+  'LICENSE',
+  'LICENSE.txt'
 ]);
 
 /** Whether a file is part of the auditable codebase (excluding binary assets, environment auxiliaries, and explicitly configured exemptions). */

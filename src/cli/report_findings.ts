@@ -887,6 +887,7 @@ function renderCategoryDetailSample(
 function renderFilteredDetailSample(matchingFindings: Finding[], args: ReportOptions): void {
   const limit = args.flat || args.top === 'all' ? matchingFindings.length : args.top;
   const filterInfo = [
+    args.phase !== 'all' ? `phase=${args.phase}` : null,
     args.suitePattern ? `suite="${args.suitePattern}"` : null,
     args.severity !== 'all' ? `severity=${args.severity}` : null,
     args.dirPattern ? `dir="${args.dirPattern}"` : null,
@@ -923,6 +924,7 @@ function renderFindingsDetailSample(
 ): void {
   if (
     args.flat ||
+    args.phase !== 'all' ||
     args.suitePattern ||
     args.rulePattern ||
     args.search ||

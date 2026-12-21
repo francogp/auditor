@@ -69,7 +69,7 @@ const CORE_PACKAGE_SCRIPT_REQUIREMENTS = [
 	},
 	{
 		name: "auditor:by-file",
-		command: "auditor-by-file",
+		command: "auditor-findings by-file",
 		description: "Detailed breakdown of findings sorted by file and line",
 		category: "reporting"
 	},

@@ -20,6 +20,7 @@ import {
   COVERAGE_RUN_ID_ENV,
   CoverageRecorder,
   deriveCoverageFromRoots,
+  isAuditableCodebaseFile,
   isDeclaredByCoverage,
   readCoverageLedgers,
   validateCoverageDeclaration
@@ -292,5 +293,11 @@ describe('exemption policy registry', () => {
     expect(getMatchingExemptionPolicies('src/core/run.ts', config).map((p) => p.id)).not.toContain(
       'cli'
     );
+  });
+
+  it('excludes LICENSE and LICENSE.txt but keeps LICENSE.md as auditable', () => {
+    expect(isAuditableCodebaseFile('LICENSE')).toBe(false);
+    expect(isAuditableCodebaseFile('LICENSE.txt')).toBe(false);
+    expect(isAuditableCodebaseFile('LICENSE.md')).toBe(true);
   });
 });

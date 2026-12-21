@@ -47,7 +47,7 @@ export const PLAYWRIGHT_CONFIG_RULES = [
 export type PlaywrightConfigRuleId = (typeof PLAYWRIGHT_CONFIG_RULES)[number];
 
 export const CANONICAL_PLAYWRIGHT_CONFIG_LINES = [
-  "import { defineConfig, devices } from '@playwright/test';",
+  "import { defineConfig } from '@playwright/test';",
   '',
   'export default defineConfig({',
   "  testDir: './e2e',",
@@ -134,6 +134,137 @@ function resolvePlaywrightCliBin(projectRoot: string): string | null {
   return (
     resolvePackageBin('playwright', { projectRoot }) ??
     resolvePackageBin('playwright-core', { projectRoot })
+  );
+}
+
+function ensureTraceProperty(
+  rootProps: ts.ObjectLiteralElementLike[],
+  useProp: ts.PropertyAssignment | null,
+  sf: ts.SourceFile
+): ts.ObjectLiteralElementLike[] {
+  if (useProp && ts.isObjectLiteralExpression(useProp.initializer)) {
+    const nextUseProps = [
+      ...useProp.initializer.properties,
+      ts.factory.createPropertyAssignment('trace', valueToAstExpression('on-first-retry'))
+    ];
+    return rootProps.map((p) =>
+      ts.isPropertyAssignment(p) && getPropertyKeyName(p.name, sf) === 'use'
+        ? ts.factory.createPropertyAssignment(
+            'use',
+            ts.factory.createObjectLiteralExpression(nextUseProps, true)
+          )
+        : p
+    );
+  }
+  return [
+    ...rootProps,
+    ts.factory.createPropertyAssignment('use', valueToAstExpression({ trace: 'on-first-retry' }))
+  ];
+}
+
+function hasLegacyNpxViteLiteral(sf: ts.SourceFile): boolean {
+  let found = false;
+  const scan = (node: ts.Node): void => {
+    if (found) return;
+    if (
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /\bnpx\s+vite\b/.test(node.text)
+    ) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, scan);
+  };
+  scan(sf);
+  return found;
+}
+
+function getPlaywrightNamedImports(node: ts.Node): ts.NamedImports | null {
+  if (
+    !ts.isImportDeclaration(node) ||
+    !ts.isStringLiteral(node.moduleSpecifier) ||
+    node.moduleSpecifier.text !== '@playwright/test'
+  ) {
+    return null;
+  }
+  const bindings = node.importClause?.namedBindings;
+  return bindings && ts.isNamedImports(bindings) ? bindings : null;
+}
+
+function isValueReference(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  if (!parent) return true;
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) return false;
+  if (ts.isPropertyAssignment(parent) && parent.name === node) return false;
+  if (ts.isImportSpecifier(parent)) return false;
+  return true;
+}
+
+function findUnusedDevicesImport(sf: ts.SourceFile): ts.ImportSpecifier | null {
+  let specifier: ts.ImportSpecifier | null = null;
+  for (const stmt of sf.statements) {
+    const namedImports = getPlaywrightNamedImports(stmt);
+    if (!namedImports) continue;
+    const match = namedImports.elements.find(
+      (el) => (el.propertyName ?? el.name).text === 'devices'
+    );
+    if (match) {
+      specifier = match;
+      break;
+    }
+  }
+  if (!specifier) return null;
+
+  const localName = specifier.name.text;
+  let referenced = false;
+  const scan = (node: ts.Node): void => {
+    if (referenced) return;
+    if (ts.isIdentifier(node) && node.text === localName && isValueReference(node)) {
+      referenced = true;
+      return;
+    }
+    ts.forEachChild(node, scan);
+  };
+  scan(sf);
+  return referenced ? null : specifier;
+}
+
+function removeDevicesFromImportDecl(node: ts.ImportDeclaration): ts.ImportDeclaration | undefined {
+  const namedImports = getPlaywrightNamedImports(node);
+  if (!namedImports || !node.importClause) return node;
+  const remaining = namedImports.elements.filter(
+    (el) => (el.propertyName ?? el.name).text !== 'devices'
+  );
+  if (remaining.length === namedImports.elements.length) return node;
+  if (remaining.length === 0) {
+    if (!node.importClause.name) return undefined;
+    const updatedClause = ts.factory.updateImportClause(
+      node.importClause,
+      node.importClause.phaseModifier,
+      node.importClause.name,
+      undefined
+    );
+    return ts.factory.updateImportDeclaration(
+      node,
+      node.modifiers,
+      updatedClause,
+      node.moduleSpecifier,
+      node.attributes
+    );
+  }
+  const updatedBindings = ts.factory.updateNamedImports(namedImports, remaining);
+  const updatedClause = ts.factory.updateImportClause(
+    node.importClause,
+    node.importClause.phaseModifier,
+    node.importClause.name,
+    updatedBindings
+  );
+  return ts.factory.updateImportDeclaration(
+    node,
+    node.modifiers,
+    updatedClause,
+    node.moduleSpecifier,
+    node.attributes
   );
 }
 
@@ -273,7 +404,7 @@ export class ValidatePlaywrightConfigAuditor extends BaseAuditor<PlaywrightConfi
           severity: 'error',
           file: relPath,
           line: 1,
-          message: `No se pudo leer ${relPath}.`
+          message: `Could not read ${relPath}.`
         });
       });
       return;
@@ -284,6 +415,7 @@ export class ValidatePlaywrightConfigAuditor extends BaseAuditor<PlaywrightConfi
     let modified = false;
     let rootProps: ts.ObjectLiteralElementLike[] = rootObj ? [...rootObj.properties] : [];
     let replaceNpxVite = false;
+    let removeUnusedDevicesImport = false;
 
     const DEFAULT_PLAYWRIGHT_TIMEOUT_MS = 30000;
     const currentRoot = (): ts.ObjectLiteralExpression =>
@@ -346,27 +478,7 @@ export class ValidatePlaywrightConfigAuditor extends BaseAuditor<PlaywrightConfi
           : false;
       if (!hasTrace) {
         if (isFix && rootObj) {
-          if (useProp && ts.isObjectLiteralExpression(useProp.initializer)) {
-            const nextUseProps = [
-              ...useProp.initializer.properties,
-              ts.factory.createPropertyAssignment('trace', valueToAstExpression('on-first-retry'))
-            ];
-            rootProps = rootProps.map((p) =>
-              ts.isPropertyAssignment(p) && getPropertyKeyName(p.name, sf) === 'use'
-                ? ts.factory.createPropertyAssignment(
-                    'use',
-                    ts.factory.createObjectLiteralExpression(nextUseProps, true)
-                  )
-                : p
-            );
-          } else {
-            rootProps.push(
-              ts.factory.createPropertyAssignment(
-                'use',
-                valueToAstExpression({ trace: 'on-first-retry' })
-              )
-            );
-          }
+          rootProps = ensureTraceProperty(rootProps, useProp, sf);
           modified = true;
         } else {
           this.addViolation({
@@ -380,18 +492,7 @@ export class ValidatePlaywrightConfigAuditor extends BaseAuditor<PlaywrightConfi
       }
 
       // 4. Check legacy npx vite in string literals (e.g. webServer.command)
-      let foundNpxVite = false;
-      function scanStrings(node: ts.Node): void {
-        if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-          if (/\bnpx\s+vite\b/.test(node.text)) {
-            foundNpxVite = true;
-          }
-        }
-        ts.forEachChild(node, scanStrings);
-      }
-      scanStrings(sf);
-
-      if (foundNpxVite) {
+      if (hasLegacyNpxViteLiteral(sf)) {
         if (isFix) {
           replaceNpxVite = true;
           modified = true;
@@ -405,6 +506,26 @@ export class ValidatePlaywrightConfigAuditor extends BaseAuditor<PlaywrightConfi
           });
         }
       }
+
+      // 5. Check unused "devices" named import from '@playwright/test'
+      const unusedDevicesImport = findUnusedDevicesImport(sf);
+      if (unusedDevicesImport) {
+        if (isFix) {
+          removeUnusedDevicesImport = true;
+          modified = true;
+        } else {
+          const importLine =
+            sf.getLineAndCharacterOfPosition(unusedDevicesImport.getStart(sf)).line + 1;
+          this.addViolation({
+            ruleId: 'playwright-config-missing-setting',
+            severity: 'error',
+            file: relPath,
+            line: importLine,
+            message:
+              'Unused "devices" import in playwright.config.ts causes no-unused-vars failure. Run "npm run auditor:fix" to remove it.'
+          });
+        }
+      }
     });
 
     if (isFix && modified) {
@@ -414,10 +535,12 @@ export class ValidatePlaywrightConfigAuditor extends BaseAuditor<PlaywrightConfi
       }
       const updatedRootObj = ts.factory.createObjectLiteralExpression(rootProps, true);
       const transformer: ts.TransformerFactory<ts.SourceFile> = (context) => {
-        const visit: ts.Visitor = (node): ts.Node => {
+        const visit: ts.Visitor = (node): ts.Node | undefined => {
+          if (removeUnusedDevicesImport && ts.isImportDeclaration(node)) {
+            return removeDevicesFromImportDecl(node);
+          }
           if (node === rootObj) {
-            const replacedRoot = ts.visitEachChild(updatedRootObj, visit, context);
-            return replacedRoot;
+            return ts.visitEachChild(updatedRootObj, visit, context);
           }
           if (
             replaceNpxVite &&

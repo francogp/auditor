@@ -578,5 +578,47 @@ describe('ValidatePackageScriptsAuditor', () => {
       const repaired = JSON.parse(await fs.readFile(pkgPath, 'utf-8'));
       expect(repaired.scripts['custom:run']).toBe('node --permission src/cli/custom.ts');
     });
+
+    it('flags outdated "auditor:by-file": "auditor-by-file" and repairs to "auditor-findings by-file"', async () => {
+      await writeConfig({
+        name: 'test-app',
+        paths: { srcRoots: ['src'] },
+        packageScripts: { recommendedScripts: true },
+        ratchet: { enabled: false }
+      });
+
+      const pkgPath = path.join(tempDir, 'package.json');
+      await fs.writeFile(
+        pkgPath,
+        JSON.stringify(
+          {
+            name: 'test-app',
+            scripts: {
+              build: 'npm run auditor:full && vite build && npm run auditor:post-build',
+              'auditor:by-file': 'auditor-by-file'
+            }
+          },
+          null,
+          2
+        ),
+        'utf-8'
+      );
+
+      const checkAuditor = new ValidatePackageScriptsAuditor({ projectRoot: tempDir });
+      const checkResult = await checkAuditor.audit();
+      expect(
+        checkResult.findings.some(
+          (f) =>
+            f.ruleId === 'package-scripts-missing-recommended' &&
+            f.message.includes('auditor:by-file') &&
+            f.message.includes('auditor-findings by-file')
+        )
+      ).toBe(true);
+
+      const fixAuditor = new ValidatePackageScriptsAuditor({ projectRoot: tempDir });
+      await fixAuditor.fix();
+      const repaired = JSON.parse(await fs.readFile(pkgPath, 'utf-8'));
+      expect(repaired.scripts['auditor:by-file']).toBe('auditor-findings by-file');
+    });
   });
 });

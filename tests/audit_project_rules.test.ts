@@ -6,7 +6,7 @@
 
 import { describe, it, expect } from 'vite-plus/test';
 
-import { ProjectArchitectureAuditor } from '../src/suites/architecture/audit_project.ts';
+import { ProjectArchitectureAuditor, runRules } from '../src/suites/architecture/audit_project.ts';
 import {
   matchesRule,
   forbiddenTypeCasts,
@@ -41,7 +41,8 @@ import {
   zIndexAudit,
   zIndexConstantDeclaration,
   CANONICAL_Z_LAYERS,
-  Z_LAYERS
+  Z_LAYERS,
+  type Violation
 } from '../src/suites/architecture/audit_rules.ts';
 
 describe('Project Architecture Rules & Auditor', () => {
@@ -184,14 +185,33 @@ describe('Project Architecture Rules & Auditor', () => {
 
     it('forbiddenFallbacks, strictDomainParamTypes, and type import rules detect domain defects', () => {
       forbiddenFallbacks.regex.lastIndex = 0;
-      expect(forbiddenFallbacks.regex.test('const x = user.id || user.name;')).toBe(true);
-      forbiddenFallbacks.regex.lastIndex = 0;
       expect(forbiddenFallbacks.regex.test('const p = dataProvider.getUser() || fallback;')).toBe(
         true
       );
+      forbiddenFallbacks.regex.lastIndex = 0;
+      expect(forbiddenFallbacks.regex.test('const u = primary.uid || fallback.uid;')).toBe(true);
+      forbiddenFallbacks.regex.lastIndex = 0;
+      expect(forbiddenFallbacks.regex.test('const x = user.id || user.name;')).toBe(false);
 
       noDomainIdFallbacks.regex.lastIndex = 0;
       expect(noDomainIdFallbacks.regex.test("const targetId = userId ?? ''")).toBe(true);
+      noDomainIdFallbacks.regex.lastIndex = 0;
+      expect(noDomainIdFallbacks.regex.test('const label = node.name || node.id;')).toBe(true);
+
+      const dedupeViolations: Violation[] = [];
+      runRules(
+        'src/ui/panel.ts',
+        'const label = node.name || node.id;',
+        [
+          { ...forbiddenFallbacks, id: 'forbiddenFallbacks' },
+          { ...noDomainIdFallbacks, id: 'noDomainIdFallbacks' }
+        ],
+        dedupeViolations,
+        false,
+        0
+      );
+      expect(dedupeViolations).toHaveLength(1);
+      expect(dedupeViolations[0]?.ruleId).toBe('noDomainIdFallbacks');
 
       strictDomainParamTypes.regex.lastIndex = 0;
       expect(strictDomainParamTypes.regex.test('function getUser(userId: string) {}')).toBe(true);
