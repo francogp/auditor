@@ -1,6 +1,6 @@
 {
   "name": "@francogp/auditor",
-  "version": "10.24.10-build.20261221-181846",
+  "version": "10.24.11-build.20261221-183421",
   "description": "High-performance, generic static analysis and architecture audit engine with Antigravity AI skills and environment governance",
   "homepage": "https://github.com/francogp/auditor#readme",
   "bugs": {

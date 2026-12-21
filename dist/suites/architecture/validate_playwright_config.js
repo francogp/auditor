@@ -119,12 +119,15 @@ function isValueReference(node) {
 	if (ts.isImportSpecifier(parent)) return false;
 	return true;
 }
+function isDevicesSpecifier(el) {
+	return (el.propertyName ?? el.name).text === "devices";
+}
 function findUnusedDevicesImport(sf) {
 	let specifier = null;
 	for (const stmt of sf.statements) {
 		const namedImports = getPlaywrightNamedImports(stmt);
 		if (!namedImports) continue;
-		const match = namedImports.elements.find((el) => (el.propertyName ?? el.name).text === "devices");
+		const match = namedImports.elements.find(isDevicesSpecifier);
 		if (match) {
 			specifier = match;
 			break;
@@ -147,14 +150,10 @@ function findUnusedDevicesImport(sf) {
 function removeDevicesFromImportDecl(node) {
 	const namedImports = getPlaywrightNamedImports(node);
 	if (!namedImports || !node.importClause) return node;
-	const remaining = namedImports.elements.filter((el) => (el.propertyName ?? el.name).text !== "devices");
+	const remaining = namedImports.elements.filter((el) => !isDevicesSpecifier(el));
 	if (remaining.length === namedImports.elements.length) return node;
-	if (remaining.length === 0) {
-		if (!node.importClause.name) return void 0;
-		const updatedClause = ts.factory.updateImportClause(node.importClause, node.importClause.phaseModifier, node.importClause.name, void 0);
-		return ts.factory.updateImportDeclaration(node, node.modifiers, updatedClause, node.moduleSpecifier, node.attributes);
-	}
-	const updatedBindings = ts.factory.updateNamedImports(namedImports, remaining);
+	if (remaining.length === 0 && !node.importClause.name) return void 0;
+	const updatedBindings = remaining.length === 0 ? void 0 : ts.factory.updateNamedImports(namedImports, remaining);
 	const updatedClause = ts.factory.updateImportClause(node.importClause, node.importClause.phaseModifier, node.importClause.name, updatedBindings);
 	return ts.factory.updateImportDeclaration(node, node.modifiers, updatedClause, node.moduleSpecifier, node.attributes);
 }
@@ -326,7 +325,7 @@ var ValidatePlaywrightConfigAuditor = class extends BaseAuditor {
 						severity: "error",
 						file: relPath,
 						line: importLine,
-						message: "Unused \"devices\" import in playwright.config.ts causes no-unused-vars failure. Run \"npm run auditor:fix\" to remove it."
+						message: `Unused "devices" import in ${relPath} causes no-unused-vars failure. Run "npm run auditor:fix" to remove it.`
 					});
 				}
 			}
