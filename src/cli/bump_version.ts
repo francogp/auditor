@@ -20,6 +20,7 @@ import {
   type AuditEngineConfig,
   type AuditVersionTargetConfig
 } from '../core/auditConfig.ts';
+import { isSelfProviderProject } from '../core/auditProjectIdentity.ts';
 import {
   COMMON_CLI_ARGS,
   getProcessCliArgs,
@@ -27,6 +28,7 @@ import {
   resolveHumanModeFromArgs,
   type CittyArgsDef
 } from '../core/cli/cittyHarness.ts';
+import { readCompiledDistVersion } from '../core/distVersionCheck.ts';
 import { syncDocumentationVersionReferences } from '../core/markdownVersionValidator.ts';
 import { safeReadFileSync, safeJsonParse, tryCatchSync, tryOrNull } from '../core/safeUtils.ts';
 import { renderBanner, renderBoxTable, type TableColumn } from '../core/unifiedTheme.ts';
@@ -75,6 +77,7 @@ export interface ApplyBumpResult {
   packageJsonPath: string;
   versionTsPath: string;
   syncedFiles: string[];
+  readonly staleDistVersion?: string;
 }
 
 function updatePackageJsonVersion(
@@ -316,6 +319,14 @@ export function applyVersionBump(options: ApplyBumpOptions = {}): ApplyBumpResul
     }
   }
 
+  let staleDistVersion: string | undefined;
+  if (isSelfProviderProject(cwd)) {
+    const compiledVersion = readCompiledDistVersion(cwd);
+    if (compiledVersion && compiledVersion !== newVersion) {
+      staleDistVersion = compiledVersion;
+    }
+  }
+
   return {
     previousVersion,
     newVersion,
@@ -324,7 +335,8 @@ export function applyVersionBump(options: ApplyBumpOptions = {}): ApplyBumpResul
     buildDate,
     packageJsonPath: pkgPath,
     versionTsPath: syncedVersionTs ?? '',
-    syncedFiles
+    syncedFiles,
+    ...(staleDistVersion ? { staleDistVersion } : {})
   };
 }
 
@@ -529,6 +541,14 @@ function handleBumpCommand(
     const effectiveCwd = cwd ?? process.cwd();
     const relFiles = result.syncedFiles.map((f) => path.relative(effectiveCwd, f) || f);
     console.log(`  Synchronized files: ${relFiles.join(', ')}\n`);
+    if (result.staleDistVersion) {
+      console.warn(
+        styleText(
+          'yellow',
+          `[WARN] dist/ is now stale (${result.staleDistVersion} !== ${result.newVersion}). Run "npm run build" before committing or tagging.`
+        )
+      );
+    }
   }
 }
 

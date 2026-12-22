@@ -34,6 +34,7 @@ import {
   toPosixRelative,
   normalizePosixPath
 } from '../../core/auditorBase.ts';
+import { checkSelfProviderDistVersion } from '../../core/distVersionCheck.ts';
 import type { SqlAntiPatternsAuditor } from '../persistence/validate_sql_anti_patterns.ts';
 
 export type PeerAuditorBudget = SqlAntiPatternsAuditor;
@@ -43,7 +44,8 @@ enableCompileCache();
 export const BUNDLE_BUDGET_RULES = [
   'bundle-runtime-leak',
   'bundle-heavy-import',
-  'bundle-chunk-size'
+  'bundle-chunk-size',
+  'bundle-dist-version-mismatch'
 ] as const;
 export type BundleBudgetRuleId = (typeof BUNDLE_BUDGET_RULES)[number];
 
@@ -320,7 +322,8 @@ export class BundleBudgetAuditor extends BaseAuditor<BundleBudgetRuleId> {
       ruleDescriptions: {
         'bundle-runtime-leak': 'Test/script leak into production',
         'bundle-heavy-import': 'Heavy library imported in UI layer',
-        'bundle-chunk-size': 'Chunk exceeds size limit'
+        'bundle-chunk-size': 'Chunk exceeds size limit',
+        'bundle-dist-version-mismatch': 'Stale dist version vs package.json'
       },
       ruleRemediations: {
         'bundle-runtime-leak':
@@ -354,7 +357,16 @@ export class BundleBudgetAuditor extends BaseAuditor<BundleBudgetRuleId> {
           '   b) Apply lazy loading (`defineAsyncComponent`) for Vue Router routes and heavy views.\n' +
           '   c) Inspect bundle sizes using `rollup-plugin-visualizer` and replace non-tree-shakeable packages.\n' +
           '4. Example / Auto-fix command:\n' +
-          '   - Load routes with: `component: () => import("@/views/DashboardView.vue")`'
+          '   - Load routes with: `component: () => import("@/views/DashboardView.vue")`',
+        'bundle-dist-version-mismatch':
+          '📖 REMEDIATION GUIDE: bundle-dist-version-mismatch\n' +
+          '1. Root Cause: In `@francogp/auditor`, compiled artifacts in `dist/` inline `AUDITOR_VERSION` from `src/core/version.ts`. If `version:bump` ran without rebuilding `dist/`, consumers installing that tag receive a stale version.\n' +
+          '2. Diagnosis: Compare `package.json#version` against `dist/core/version.js` and `dist/core/auditBootstrap.js` (or run `node src/cli/check_dist_version.ts`).\n' +
+          '3. Canonical Solution:\n' +
+          '   a) Rebuild distribution artifacts with `npm run build` before committing or tagging.\n' +
+          '   b) Re-verify parity with `node src/cli/check_dist_version.ts`.\n' +
+          '4. Example / Auto-fix command:\n' +
+          '   - Rebuild & verify: `npm run build`'
       },
       requiresAst: true,
       projectRoot
@@ -434,6 +446,30 @@ export class BundleBudgetAuditor extends BaseAuditor<BundleBudgetRuleId> {
     if (chunksAudited === 0) {
       this.markRuleNotApplicable('bundle-chunk-size', 'No compiled artifacts found in dist');
     }
+
+    this.runSubAuditorSync('bundle-dist-version-mismatch', () => {
+      const distVersionCheck = checkSelfProviderDistVersion(this.projectRoot);
+      if (!distVersionCheck.applicable) {
+        this.markRuleNotApplicable(
+          'bundle-dist-version-mismatch',
+          'Not the @francogp/auditor provider repository'
+        );
+        return;
+      }
+      for (const relFile of distVersionCheck.scannedFiles) {
+        this.recordScanned(relFile);
+      }
+      for (const issue of distVersionCheck.issues) {
+        this.addViolation({
+          ruleId: 'bundle-dist-version-mismatch',
+          severity: 'error',
+          file: issue.file,
+          line: issue.line,
+          message: issue.message
+        });
+      }
+      this.markRuleEvaluated('bundle-dist-version-mismatch');
+    });
 
     this.context.setMetric('Files Audited', this.filesScannedCount);
     this.context.setMetric('Compiled Chunks', chunksAudited);

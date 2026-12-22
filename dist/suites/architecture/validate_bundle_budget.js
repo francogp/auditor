@@ -10,6 +10,7 @@ import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { isTestPath } from "../../core/auditTestPredicates.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
+import { checkSelfProviderDistVersion } from "../../core/distVersionCheck.js";
 // src/suites/architecture/validate_bundle_budget.ts
 /**
 * scripts/auditors/architecture/validate_bundle_budget.ts
@@ -30,7 +31,8 @@ enableCompileCache();
 const BUNDLE_BUDGET_RULES = [
 	"bundle-runtime-leak",
 	"bundle-heavy-import",
-	"bundle-chunk-size"
+	"bundle-chunk-size",
+	"bundle-dist-version-mismatch"
 ];
 const DEFAULT_FORBIDDEN_VALUE_IMPORTS_UI = [
 	{
@@ -211,12 +213,14 @@ var BundleBudgetAuditor = class BundleBudgetAuditor extends BaseAuditor {
 			ruleDescriptions: {
 				"bundle-runtime-leak": "Test/script leak into production",
 				"bundle-heavy-import": "Heavy library imported in UI layer",
-				"bundle-chunk-size": "Chunk exceeds size limit"
+				"bundle-chunk-size": "Chunk exceeds size limit",
+				"bundle-dist-version-mismatch": "Stale dist version vs package.json"
 			},
 			ruleRemediations: {
 				"bundle-runtime-leak": "📖 REMEDIATION GUIDE: bundle-runtime-leak\n1. Root Cause: Values (functions, objects, classes) were imported from test folders (`tests/`, `__tests__/`) or dev utilities (`scripts/`) into production code (`src/`). This leaks development dependencies and fixtures into final production bundles.\n2. Diagnosis: Locate the `import ... from \"...tests/...\"` statement in the reported production file.\n3. Canonical Solution:\n   a) If only types or interfaces are needed, use type-only imports: `import type { ... } from \"...\"`.\n   b) If common utilities are needed, move them to `src/utils/` or a shared domain package.\n   c) Ensure production files never import runtime values or fixtures from test directories.\n4. Example / Auto-fix command:\n   ❌ Insecure: `import { mockUser } from \"../../tests/fixtures/user\";`\n   ✅ Secure:   `import type { UserProfile } from \"@/domain/types\";`",
 				"bundle-heavy-import": "📖 REMEDIATION GUIDE: bundle-heavy-import\n1. Root Cause: A heavy backend or Node.js library (e.g. `node:fs`, `jsdom`, `typescript`, `fallow`, `exceljs`) was imported directly into a UI component, view, or store.\n2. Diagnosis: Inspect the import statement in the reported component or store.\n3. Canonical Solution:\n   a) If the library is only needed for user-initiated actions, use dynamic imports (`await import(\"...\")`) inside the specific handler for code-splitting.\n   b) Move heavy processing to a Web Worker or backend API endpoint.\n   c) Use lightweight browser-optimized alternatives.\n4. Example / Auto-fix command:\n   ❌ Heavy static:  `import { HeavyParser } from \"heavy-parser\";` in component.\n   ✅ Code-splitting: `const { HeavyParser } = await import(\"heavy-parser\");` inside handler.",
-				"bundle-chunk-size": "📖 REMEDIATION GUIDE: bundle-chunk-size\n1. Root Cause: A compiled client chunk in `dist/` exceeds the maximum configured size limit in `.auditor/audit.config.ts` (`config.bundle.maxChunkSizeKB`). Giant chunks hurt First Contentful Paint (FCP) and mobile interaction speeds.\n2. Diagnosis: Check the chunk name and size reported in the finding.\n3. Canonical Solution:\n   a) Configure manual code-splitting (`manualChunks` in Vite / Rollup) to isolate vendor dependencies.\n   b) Apply lazy loading (`defineAsyncComponent`) for Vue Router routes and heavy views.\n   c) Inspect bundle sizes using `rollup-plugin-visualizer` and replace non-tree-shakeable packages.\n4. Example / Auto-fix command:\n   - Load routes with: `component: () => import(\"@/views/DashboardView.vue\")`"
+				"bundle-chunk-size": "📖 REMEDIATION GUIDE: bundle-chunk-size\n1. Root Cause: A compiled client chunk in `dist/` exceeds the maximum configured size limit in `.auditor/audit.config.ts` (`config.bundle.maxChunkSizeKB`). Giant chunks hurt First Contentful Paint (FCP) and mobile interaction speeds.\n2. Diagnosis: Check the chunk name and size reported in the finding.\n3. Canonical Solution:\n   a) Configure manual code-splitting (`manualChunks` in Vite / Rollup) to isolate vendor dependencies.\n   b) Apply lazy loading (`defineAsyncComponent`) for Vue Router routes and heavy views.\n   c) Inspect bundle sizes using `rollup-plugin-visualizer` and replace non-tree-shakeable packages.\n4. Example / Auto-fix command:\n   - Load routes with: `component: () => import(\"@/views/DashboardView.vue\")`",
+				"bundle-dist-version-mismatch": "📖 REMEDIATION GUIDE: bundle-dist-version-mismatch\n1. Root Cause: In `@francogp/auditor`, compiled artifacts in `dist/` inline `AUDITOR_VERSION` from `src/core/version.ts`. If `version:bump` ran without rebuilding `dist/`, consumers installing that tag receive a stale version.\n2. Diagnosis: Compare `package.json#version` against `dist/core/version.js` and `dist/core/auditBootstrap.js` (or run `node src/cli/check_dist_version.ts`).\n3. Canonical Solution:\n   a) Rebuild distribution artifacts with `npm run build` before committing or tagging.\n   b) Re-verify parity with `node src/cli/check_dist_version.ts`.\n4. Example / Auto-fix command:\n   - Rebuild & verify: `npm run build`"
 			},
 			requiresAst: true,
 			projectRoot
@@ -272,6 +276,22 @@ var BundleBudgetAuditor = class BundleBudgetAuditor extends BaseAuditor {
 			chunksAudited = auditCompiledChunks(distDir, config.bundle, this.projectRoot, this);
 		});
 		if (chunksAudited === 0) this.markRuleNotApplicable("bundle-chunk-size", "No compiled artifacts found in dist");
+		this.runSubAuditorSync("bundle-dist-version-mismatch", () => {
+			const distVersionCheck = checkSelfProviderDistVersion(this.projectRoot);
+			if (!distVersionCheck.applicable) {
+				this.markRuleNotApplicable("bundle-dist-version-mismatch", "Not the @francogp/auditor provider repository");
+				return;
+			}
+			for (const relFile of distVersionCheck.scannedFiles) this.recordScanned(relFile);
+			for (const issue of distVersionCheck.issues) this.addViolation({
+				ruleId: "bundle-dist-version-mismatch",
+				severity: "error",
+				file: issue.file,
+				line: issue.line,
+				message: issue.message
+			});
+			this.markRuleEvaluated("bundle-dist-version-mismatch");
+		});
 		this.context.setMetric("Files Audited", this.filesScannedCount);
 		this.context.setMetric("Compiled Chunks", chunksAudited);
 	}

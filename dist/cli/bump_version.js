@@ -3,8 +3,10 @@ import fsSync from "node:fs";
 import path from "node:path";
 import { styleText } from "node:util";
 import "../core/auditConfig.js";
-import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
+import { isSelfProviderProject } from "../core/auditProjectIdentity.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
+import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
+import { readCompiledDistVersion } from "../core/distVersionCheck.js";
 import { syncDocumentationVersionReferences } from "../core/markdownVersionValidator.js";
 import { safeJsonParse, safeReadFileSync, tryCatchSync, tryOrNull } from "../core/safeUtils.js";
 import { renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
@@ -146,6 +148,11 @@ function applyVersionBump(options = {}) {
 	syncedFiles.push(...additionalSynced);
 	const syncedDocs = syncDocumentationVersionReferences(cwd);
 	for (const docPath of syncedDocs) if (!syncedFiles.includes(docPath)) syncedFiles.push(docPath);
+	let staleDistVersion;
+	if (isSelfProviderProject(cwd)) {
+		const compiledVersion = readCompiledDistVersion(cwd);
+		if (compiledVersion && compiledVersion !== newVersion) staleDistVersion = compiledVersion;
+	}
 	return {
 		previousVersion,
 		newVersion,
@@ -154,7 +161,8 @@ function applyVersionBump(options = {}) {
 		buildDate,
 		packageJsonPath: pkgPath,
 		versionTsPath: syncedVersionTs ?? "",
-		syncedFiles
+		syncedFiles,
+		...staleDistVersion ? { staleDistVersion } : {}
 	};
 }
 function renderAnalysisTable(analysis) {
@@ -333,6 +341,7 @@ function handleBumpCommand(parsed, positionalType, isJson, cwd) {
 		const effectiveCwd = cwd ?? process.cwd();
 		const relFiles = result.syncedFiles.map((f) => path.relative(effectiveCwd, f) || f);
 		console.log(`  Synchronized files: ${relFiles.join(", ")}\n`);
+		if (result.staleDistVersion) console.warn(styleText("yellow", `[WARN] dist/ is now stale (${result.staleDistVersion} !== ${result.newVersion}). Run "npm run build" before committing or tagging.`));
 	}
 }
 function resolveCliCommand(parsed) {

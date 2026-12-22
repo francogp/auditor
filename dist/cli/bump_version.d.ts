@@ -37,6 +37,7 @@ export interface ApplyBumpResult {
   packageJsonPath: string;
   versionTsPath: string;
   syncedFiles: string[];
+  readonly staleDistVersion?: string;
 }
 /**
  * Applies a SemVer bump and persists it to package.json, version.ts, and configured sync targets.

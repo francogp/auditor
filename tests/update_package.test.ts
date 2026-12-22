@@ -140,10 +140,10 @@ describe('update_package CLI', () => {
       });
 
       const result = updateAuditorPackage({ cwd: sandboxDir, silent: true });
+      const expectedTag = resolveLatestAuditorTag();
       spy.mockRestore();
 
       expect(result.success).toBe(true);
-      const expectedTag = resolveLatestAuditorTag();
       expect(spawnCalls[0]).toEqual(['install', '-D', `github:francogp/auditor#${expectedTag}`]);
       expect(result.previousVersion).toBe('1.2.0-build.20261002-152514');
       expect(result.newVersion).toBe('1.2.0-build.20261002-152514');

@@ -642,5 +642,32 @@ describe('Version Analyzer & SemVer Heuristics', () => {
       updated = JSON.parse(fs.readFileSync(path.join(tempDir, 'package.json'), 'utf-8'));
       expect(updated.version).toMatch(/^1\.1\.0-build\.\d{8}-\d{6}$/);
     });
+
+    it('reports staleDistVersion without modifying dist/ when bumping the self-provider @francogp/auditor repo', () => {
+      fs.mkdirSync(path.join(tempDir, '.agents', 'skills', 'auditor'), { recursive: true });
+      fs.mkdirSync(path.join(tempDir, 'dist', 'core'), { recursive: true });
+      fs.writeFileSync(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: '@francogp/auditor', version: '10.24.13-build.20261222-104223' }),
+        'utf-8'
+      );
+      fs.writeFileSync(path.join(tempDir, 'plugin.json'), '{}', 'utf-8');
+      fs.writeFileSync(
+        path.join(tempDir, '.agents', 'skills', 'auditor', 'SKILL.md'),
+        '# Auditor\n',
+        'utf-8'
+      );
+      const originalDist = `const AUDITOR_VERSION = "10.24.13-build.20261222-104223";\nexport { AUDITOR_VERSION };\n`;
+      const distVersionPath = path.join(tempDir, 'dist', 'core', 'version.js');
+      fs.writeFileSync(distVersionPath, originalDist, 'utf-8');
+
+      const result = applyVersionBump({
+        cwd: tempDir,
+        bumpType: 'patch'
+      });
+
+      expect(result.staleDistVersion).toBe('10.24.13-build.20261222-104223');
+      expect(fs.readFileSync(distVersionPath, 'utf-8')).toBe(originalDist);
+    });
   });
 });

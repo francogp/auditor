@@ -13,7 +13,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
 
 import {
   BundleBudgetAuditor,
@@ -38,6 +38,7 @@ describe('BundleBudgetAuditor', () => {
       expect(BUNDLE_BUDGET_RULES).toContain('bundle-runtime-leak');
       expect(BUNDLE_BUDGET_RULES).toContain('bundle-heavy-import');
       expect(BUNDLE_BUDGET_RULES).toContain('bundle-chunk-size');
+      expect(BUNDLE_BUDGET_RULES).toContain('bundle-dist-version-mismatch');
     });
 
     it('initializes with correct id and family', () => {
@@ -112,6 +113,127 @@ describe('BundleBudgetAuditor', () => {
 
       const leak = result.findings.find((f) => f.ruleId === 'bundle-runtime-leak');
       expect(leak).toBeDefined();
+    });
+
+    it('detects stale dist/core/version.js in self-provider repo (bundle-dist-version-mismatch)', async () => {
+      await fs.mkdir(path.join(tempDir, '.agents', 'skills', 'auditor'), { recursive: true });
+      await fs.mkdir(path.join(tempDir, 'dist', 'core'), { recursive: true });
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: '@francogp/auditor', version: '10.24.14-build.20261222-110000' }),
+        'utf-8'
+      );
+      await fs.writeFile(path.join(tempDir, 'plugin.json'), '{}', 'utf-8');
+      await fs.writeFile(
+        path.join(tempDir, '.agents', 'skills', 'auditor', 'SKILL.md'),
+        '# Auditor\n',
+        'utf-8'
+      );
+      await fs.writeFile(
+        path.join(tempDir, 'dist', 'core', 'version.js'),
+        `const AUDITOR_VERSION = "10.24.12-build.20261222-094745";\nexport { AUDITOR_VERSION };\n`,
+        'utf-8'
+      );
+      await fs.writeFile(
+        path.join(tempDir, 'dist', 'core', 'auditBootstrap.js'),
+        `if (syncAuditorVersionInConfigFile(targetConfigPath, "10.24.14-build.20261222-110000")) {}\n`,
+        'utf-8'
+      );
+
+      const auditor = new BundleBudgetAuditor({ projectRoot: tempDir });
+      const result = await auditor.audit();
+
+      const mismatch = result.findings.find((f) => f.ruleId === 'bundle-dist-version-mismatch');
+      expect(mismatch).toBeDefined();
+      expect(mismatch?.severity).toBe('error');
+      expect(mismatch?.file).toBe('dist/core/version.js');
+    });
+
+    it('detects stale inlined version in dist/core/auditBootstrap.js (bundle-dist-version-mismatch)', async () => {
+      const currentVersion = '10.24.14-build.20261222-110000';
+      await fs.mkdir(path.join(tempDir, '.agents', 'skills', 'auditor'), { recursive: true });
+      await fs.mkdir(path.join(tempDir, 'dist', 'core'), { recursive: true });
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: '@francogp/auditor', version: currentVersion }),
+        'utf-8'
+      );
+      await fs.writeFile(path.join(tempDir, 'plugin.json'), '{}', 'utf-8');
+      await fs.writeFile(
+        path.join(tempDir, '.agents', 'skills', 'auditor', 'SKILL.md'),
+        '# Auditor\n',
+        'utf-8'
+      );
+      await fs.writeFile(
+        path.join(tempDir, 'dist', 'core', 'version.js'),
+        `const AUDITOR_VERSION = "${currentVersion}";\nexport { AUDITOR_VERSION };\n`,
+        'utf-8'
+      );
+      await fs.writeFile(
+        path.join(tempDir, 'dist', 'core', 'auditBootstrap.js'),
+        `if (syncAuditorVersionInConfigFile(targetConfigPath, "10.24.12-build.20261222-094745")) {}\n`,
+        'utf-8'
+      );
+
+      const auditor = new BundleBudgetAuditor({ projectRoot: tempDir });
+      const result = await auditor.audit();
+
+      const mismatch = result.findings.find((f) => f.ruleId === 'bundle-dist-version-mismatch');
+      expect(mismatch).toBeDefined();
+      expect(mismatch?.severity).toBe('error');
+      expect(mismatch?.file).toBe('dist/core/auditBootstrap.js');
+    });
+
+    it('passes clean when dist/core/version.js and auditBootstrap.js match package.json', async () => {
+      const currentVersion = '10.24.14-build.20261222-110000';
+      await fs.mkdir(path.join(tempDir, '.agents', 'skills', 'auditor'), { recursive: true });
+      await fs.mkdir(path.join(tempDir, 'dist', 'core'), { recursive: true });
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: '@francogp/auditor', version: currentVersion }),
+        'utf-8'
+      );
+      await fs.writeFile(path.join(tempDir, 'plugin.json'), '{}', 'utf-8');
+      await fs.writeFile(
+        path.join(tempDir, '.agents', 'skills', 'auditor', 'SKILL.md'),
+        '# Auditor\n',
+        'utf-8'
+      );
+      await fs.writeFile(
+        path.join(tempDir, 'dist', 'core', 'version.js'),
+        `const AUDITOR_VERSION = "${currentVersion}";\nexport { AUDITOR_VERSION };\n`,
+        'utf-8'
+      );
+      await fs.writeFile(
+        path.join(tempDir, 'dist', 'core', 'auditBootstrap.js'),
+        `if (syncAuditorVersionInConfigFile(targetConfigPath, "${currentVersion}")) {}\n`,
+        'utf-8'
+      );
+
+      const auditor = new BundleBudgetAuditor({ projectRoot: tempDir });
+      const result = await auditor.audit();
+
+      const mismatch = result.findings.find((f) => f.ruleId === 'bundle-dist-version-mismatch');
+      expect(mismatch).toBeUndefined();
+    });
+
+    it('marks bundle-dist-version-mismatch notApplicable for consumer repos', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: 'consumer-app', version: '1.0.0' }),
+        'utf-8'
+      );
+
+      const auditor = new BundleBudgetAuditor({ projectRoot: tempDir });
+      const spy = vi.spyOn(auditor, 'markRuleNotApplicable');
+      const result = await auditor.audit();
+
+      const mismatch = result.findings.find((f) => f.ruleId === 'bundle-dist-version-mismatch');
+      expect(mismatch).toBeUndefined();
+      expect(spy).toHaveBeenCalledWith(
+        'bundle-dist-version-mismatch',
+        'Not the @francogp/auditor provider repository'
+      );
     });
   });
 

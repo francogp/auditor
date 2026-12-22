@@ -202,7 +202,7 @@ This phase audits test coverage for modified logic and captures a zero-commit sa
        # npm run version:bump -- build
        ```
 
-       _(This ensures that `package.json` has the definitive release version BEFORE Phase 2 runs, allowing Gate 2.2 (`npm run build`) to compile the final stamped version in a single pass without needing a redundant second build!)_
+       _(This ensures that `package.json` has the definitive release version BEFORE Phase 2 runs, allowing Gate 2.2 (`npm run build`) to compile the final stamped version in a single pass without needing a redundant second build! `version:bump` does NOT run a build in Step 1.4.)_
 
 **Step 1.5** — Pre-Draft Commit Message
 
@@ -321,6 +321,7 @@ Once the user approves:
 - **Step 4.2**: Run pre-commit sanity checks:
   1. Documentation hygiene: **only if Step 4.1 modified any `.md` files**, run `npm run auditor:md` (otherwise skip, as Gate 2.2 `npm run build` -> `auditor:full` already verified 100% of Markdown suites).
   2. Staged secret leak check: `git diff --cached -i -G'password|secret|api_key|token' --name-only` (prints exclusively matching file names without leaking raw secrets or tokens into terminal logs or agent histories; if any file name is printed, inspect and unstage/clean before committing).
+  3. **Self-provider `dist/` version parity check (`@francogp/auditor` only)**: run `node src/cli/check_dist_version.ts` (read-only, `<10 ms`, no AST). If it exits with code `1`, **DO NOT execute `git commit` or `git tag`** until `npm run build` has been run to synchronize `dist/`. (On consumer repositories it exits `0` immediately.)
 - **Step 4.3**: Synthesize the final commit message following [commit-standards.md](./references/commit-standards.md).
 - **Step 4.4**: **Single Atomic Commit & Tag**:
   - Prefer **One command per turn** across verification and release steps; when atomic chaining is explicitly required on Windows PowerShell, guard every step with `; if ($LASTEXITCODE -eq 0) { ... }`.

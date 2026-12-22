@@ -50,6 +50,7 @@ Architecture & Tooling Engineers.
 - [`auditorMetadata.ts`](./auditorMetadata.ts): Static and runtime auditor metadata extraction (capabilities, gitignore, icons).
 - [`audit_full.ts`](./audit_full.ts): Master auditor orchestrator executing discovered suites.
 - [`bump_version.ts`](./bump_version.ts): CLI for `auditor-version` (`analyze`, `bump`, `-v`, `--json`, `--help`, `--type=`, `--target-version=`).
+- [`check_dist_version.ts`](./check_dist_version.ts): Fast, read-only CLI verifying compiled `dist/` artifacts match `package.json#version` in `@francogp/auditor` before committing or tagging.
 - [`check_environment.ts`](./check_environment.ts): Runtime and tooling environment validator.
 - [`cliUtils.ts`](./cliUtils.ts): Shared utilities for CLI tools and entrypoint detection.
 - [`guideRenderer.ts`](./guideRenderer.ts): Box-drawing terminal renderer for on-demand diagnostic and remediation guides (`auditor guide <id>`).
