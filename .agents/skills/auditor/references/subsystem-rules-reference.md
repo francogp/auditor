@@ -22,7 +22,7 @@ This reference documents the detailed technical specifications, edge-case handli
 14. [Documented Commands Governance & Dual Resolution Protocol](#14-documented-commands-governance--dual-resolution-protocol)
 15. [Dynamic Sub-Auditor Conformance Testing Mandate](#15-dynamic-sub-auditor-conformance-testing-mandate)
 16. [Markdown Project SemVer Reference Synchronization Mandate](#16-markdown-project-semver-reference-synchronization-mandate)
-17. [TypeScript Compiler Baseline & ES2025 Standard Mandate (`validate_tsconfig`)](#17-typescript-compiler-baseline--es2025-standard-mandate-validate_tsconfig)
+17. [TypeScript Compiler Baseline & ESNext Standard Mandate (`validate_tsconfig`)](#17-typescript-compiler-baseline--esnext-standard-mandate-validate_tsconfig)
 18. [Serial Fix Execution & Pure TypeScript Compiler AST Configuration Sync](#18-serial-fix-execution-concurrency--1--pure-typescript-compiler-ast-configuration-sync)
 19. [Canonical CLI Contracts & Citty Governance Mandate (`validate_cli_contracts`)](#19-canonical-cli-contracts--citty-governance-mandate-validate_cli_contracts)
 20. [Canonical Domain Governance & Zero Escape Hatches (`validate_oxlint`)](#20-canonical-domain-governance--zero-escape-hatches-validate_oxlint)
@@ -293,15 +293,15 @@ Governed by `validate_markdown_code_references` and `src/core/markdownVersionVal
 
 ---
 
-## 17. TypeScript Compiler Baseline & ES2025 Standard Mandate (`validate_tsconfig`)
+## 17. TypeScript Compiler Baseline & ESNext Standard Mandate (`validate_tsconfig`)
 
 Governed by `src/suites/architecture/validate_tsconfig.ts`:
 
-- **Node.js 26+ Native Standard**: In modern Node 26+ and TypeScript 6.0+ environments, `compilerOptions.target` must be explicit stable `>= 'ES2025'` (preview `'ESNext'` is strictly prohibited; canonical constant `CANONICAL_TS_TARGET` in `src/core/auditConfigDefaults.ts`).
-- **Secondary Configs (`tsconfig.*.json`)**: Standalone secondary configs without `extends` must declare explicit `target >= 'ES2025'` and all 5 `MANDATORY_STRICT_OPTIONS`; configs with `extends` reject non-compliant explicit overrides. `verifyVitePlusCompilerOptions` applies only to root `tsconfig.json`. Solution-style root configs (`files: []`, non-empty `references`) are exempt.
-- **Violation Detection (`tsconfig-missing-strict-compiler-option`)**: Omitting `target` (when required), specifying `'ESNext'`, or using a target below `'ES2025'` (e.g. `'ES2024'`, `'ES2022'`, `'ES6'`) triggers a blocking violation (`severity: 'error'`).
+- **Node.js 26+ Native Standard**: In modern Node 26+ and TypeScript 6.0+ environments, `compilerOptions.target` must be explicit `'ESNext'` (canonical constant `CANONICAL_TS_TARGET` in `src/core/auditConfigDefaults.ts`), ensuring the latest ECMAScript standard and libs (including `Temporal`) are always available while Vite+ bundle targets (`build.target`) remain stable `>= 'es2025'`.
+- **Secondary Configs (`tsconfig.*.json`)**: Standalone secondary configs without `extends` must declare explicit `target: 'ESNext'` and all 5 `MANDATORY_STRICT_OPTIONS`; configs with `extends` reject non-compliant explicit overrides. `verifyVitePlusCompilerOptions` applies only to root `tsconfig.json`. Solution-style root configs (`files: []`, non-empty `references`) are exempt.
+- **Violation Detection (`tsconfig-missing-strict-compiler-option`)**: Omitting `target` (when required) or using any target other than `'ESNext'` (e.g. `'ES2025'`, `'ES2024'`, `'ES2022'`, `'ES6'`) triggers a blocking violation (`severity: 'error'`).
 - **Anti-Castration Mandate**: Enforces `strict: true`, `noImplicitAny: true`, `noUncheckedIndexedAccess: true`, `verbatimModuleSyntax: true`, `useUnknownInCatchVariables: true`, and `moduleResolution: "bundler" | "node16" | "nodenext"` (root only).
-- **Automated Repair (`auditor fix`)**: Automatically sets missing/non-compliant `target` values to `'ES2025'` and re-injects missing strict compiler options (note: `JSON.stringify` strips JSONC comments on write).
+- **Automated Repair (`auditor fix`)**: Automatically sets missing/non-compliant `target` values to `'ESNext'` and re-injects missing strict compiler options (note: `JSON.stringify` strips JSONC comments on write).
 
 ---
 
