@@ -19,12 +19,7 @@ import path from 'node:path';
 import ts from 'typescript';
 
 import { getAuditConfig } from '../../core/auditConfig.ts';
-import {
-  CANONICAL_ES_TARGET,
-  CANONICAL_TS_TARGET,
-  DEFAULT_AUDIT_CONFIG,
-  isEsTargetYearCompliant
-} from '../../core/auditConfigDefaults.ts';
+import { CANONICAL_TS_TARGET, DEFAULT_AUDIT_CONFIG } from '../../core/auditConfigDefaults.ts';
 import type { AuditorConfigFileRequirement } from '../../core/auditContract.ts';
 import {
   BaseAuditor,
@@ -120,10 +115,10 @@ export const MANDATORY_STRICT_OPTIONS: readonly (keyof TsCompilerOptionsShape)[]
 
 export const VALID_MODULE_RESOLUTIONS = ['bundler', 'node16', 'nodenext'] as const;
 
-export const VALID_TARGETS = [CANONICAL_ES_TARGET] as const;
+export const VALID_TARGETS = ['esnext'] as const;
 
 export function isTsTargetCompliant(target: unknown): boolean {
-  return typeof target === 'string' && isEsTargetYearCompliant(target);
+  return typeof target === 'string' && target.trim().toLowerCase() === 'esnext';
 }
 
 export function isSolutionStyleTsconfig(cfg: TsConfigShape): boolean {
@@ -221,7 +216,7 @@ export class ValidateTsconfigAuditor extends BaseAuditor<TsConfigRuleId> {
           '   Validate syntax with JSON parser or `npm run fmt`.',
         'tsconfig-missing-strict-compiler-option':
           '📖 REMEDIATION GUIDE: tsconfig-missing-strict-compiler-option\n' +
-          '1. Root Cause: Mandatory strict options are omitted or downgraded (`strict`, `noImplicitAny`, `noUncheckedIndexedAccess`, `target >= ES2025`, and `ESNext` preview target is prohibited).\n' +
+          '1. Root Cause: Mandatory strict options are omitted or downgraded (`strict`, `noImplicitAny`, `noUncheckedIndexedAccess`, and `target: "ESNext"`).\n' +
           '2. Diagnosis: Check `compilerOptions` in `tsconfig.json` against required strict settings.\n' +
           '3. Canonical Solution: Run `npm run auditor:fix` to re-inject strict compiler defaults, or configure them manually.\n' +
           '4. Example / Auto-fix command:\n' +
@@ -646,7 +641,7 @@ export class ValidateTsconfigAuditor extends BaseAuditor<TsConfigRuleId> {
       severity: 'error',
       file: relFile,
       line: 1,
-      message: `compilerOptions.target must be explicit stable >= "${CANONICAL_TS_TARGET}" (found ${found}; "ESNext" preview and targets below ${CANONICAL_TS_TARGET} are prohibited).`
+      message: `compilerOptions.target must be explicit "${CANONICAL_TS_TARGET}" (found ${found}) so the latest ECMAScript standard and libs (including Temporal) are always available.`
     });
     return false;
   }

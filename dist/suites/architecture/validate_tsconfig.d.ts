@@ -50,7 +50,7 @@ export interface TsConfigShape {
 export declare const CANONICAL_TSCONFIG: TsConfigShape;
 export declare const MANDATORY_STRICT_OPTIONS: readonly (keyof TsCompilerOptionsShape)[];
 export declare const VALID_MODULE_RESOLUTIONS: readonly ["bundler", "node16", "nodenext"];
-export declare const VALID_TARGETS: readonly ["es2025"];
+export declare const VALID_TARGETS: readonly ["esnext"];
 export declare function isTsTargetCompliant(target: unknown): boolean;
 export declare function isSolutionStyleTsconfig(cfg: TsConfigShape): boolean;
 export declare const BANNED_COMPILER_OPTIONS: readonly ["suppressImplicitAnyIndexErrors"];

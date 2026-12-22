@@ -41,7 +41,7 @@ export const DEFAULT_TYPE_COVERAGE_AT_LEAST = 95;
 export const DEFAULT_PRECOMPRESS_THRESHOLD_BYTES = 512;
 export const CANONICAL_ES_TARGET_YEAR = 2025;
 export const CANONICAL_ES_TARGET = 'es2025' as const;
-export const CANONICAL_TS_TARGET = 'ES2025' as const;
+export const CANONICAL_TS_TARGET = 'ESNext' as const;
 export const CANONICAL_NODE_TARGET_MAJOR = 26;
 export const AUXILIARY_VITE_CONFIG_EXTENSIONS = ['ts', 'mts', 'js', 'mjs'] as const;
 

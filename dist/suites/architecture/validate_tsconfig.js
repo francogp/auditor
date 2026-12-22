@@ -3,7 +3,7 @@ import { enableCompileCache } from "node:module";
 import path from "node:path";
 import ts from "typescript";
 import "../../core/auditConfig.js";
-import { CANONICAL_ES_TARGET, CANONICAL_TS_TARGET, DEFAULT_AUDIT_CONFIG, isEsTargetYearCompliant } from "../../core/auditConfigDefaults.js";
+import { CANONICAL_TS_TARGET, DEFAULT_AUDIT_CONFIG } from "../../core/auditConfigDefaults.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { getEffectiveIgnoreGlobs } from "../../core/canonicalIgnoreRegistry.js";
@@ -71,9 +71,9 @@ const VALID_MODULE_RESOLUTIONS = [
 	"node16",
 	"nodenext"
 ];
-const VALID_TARGETS = [CANONICAL_ES_TARGET];
+const VALID_TARGETS = ["esnext"];
 function isTsTargetCompliant(target) {
-	return typeof target === "string" && isEsTargetYearCompliant(target);
+	return typeof target === "string" && target.trim().toLowerCase() === "esnext";
 }
 function isSolutionStyleTsconfig(cfg) {
 	return Array.isArray(cfg.files) && cfg.files.length === 0 && Array.isArray(cfg.references) && cfg.references.length > 0;
@@ -139,7 +139,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 			ruleRemediations: {
 				"tsconfig-missing": "📖 REMEDIATION GUIDE: tsconfig-missing\n1. Root Cause: The `tsconfig.json` file is missing from the root of the project.\n2. Diagnosis: Check project root for `tsconfig.json`.\n3. Canonical Solution: Run `npm run auditor:fix` or `auditor fix` to auto-scaffold the strict canonical TypeScript configuration.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"tsconfig-syntax": "📖 REMEDIATION GUIDE: tsconfig-syntax\n1. Root Cause: `tsconfig.json` contains JSON syntax errors or invalid characters.\n2. Diagnosis: Inspect `tsconfig.json`, checking for trailing commas or mismatched quotes.\n3. Canonical Solution: Fix JSON syntax errors in `tsconfig.json` or run `npm run fmt`.\n4. Example / Auto-fix command:\n   Validate syntax with JSON parser or `npm run fmt`.",
-				"tsconfig-missing-strict-compiler-option": "📖 REMEDIATION GUIDE: tsconfig-missing-strict-compiler-option\n1. Root Cause: Mandatory strict options are omitted or downgraded (`strict`, `noImplicitAny`, `noUncheckedIndexedAccess`, `target >= ES2025`, and `ESNext` preview target is prohibited).\n2. Diagnosis: Check `compilerOptions` in `tsconfig.json` against required strict settings.\n3. Canonical Solution: Run `npm run auditor:fix` to re-inject strict compiler defaults, or configure them manually.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
+				"tsconfig-missing-strict-compiler-option": "📖 REMEDIATION GUIDE: tsconfig-missing-strict-compiler-option\n1. Root Cause: Mandatory strict options are omitted or downgraded (`strict`, `noImplicitAny`, `noUncheckedIndexedAccess`, and `target: \"ESNext\"`).\n2. Diagnosis: Check `compilerOptions` in `tsconfig.json` against required strict settings.\n3. Canonical Solution: Run `npm run auditor:fix` to re-inject strict compiler defaults, or configure them manually.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"tsconfig-banned-option": "📖 REMEDIATION GUIDE: tsconfig-banned-option\n1. Root Cause: A banned permissive option was detected (e.g., `suppressImplicitAnyIndexErrors`, `noImplicitThis: false`).\n2. Diagnosis: Look for permissive overrides in `compilerOptions`.\n3. Canonical Solution: Run `npm run auditor:fix` to remove banned options and resolve underlying type errors properly.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"tsconfig-missing-source-include": "📖 REMEDIATION GUIDE: tsconfig-missing-source-include\n1. Root Cause: The `include` array in `tsconfig.json` does not cover primary source directories (`src/**/*`).\n2. Diagnosis: Check the `include` glob patterns in `tsconfig.json`.\n3. Canonical Solution: Add `\"src/**/*\"` to `include` in `tsconfig.json` or run `npm run auditor:fix`.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
 				"tsconfig-dead-include-entry": "📖 REMEDIATION GUIDE: tsconfig-dead-include-entry\n1. Root Cause: `tsconfig.json` (or `tsconfig.*.json`) references a literal file/path in `include` or `files` that no longer exists on disk.\n2. Diagnosis: Inspect the reported path in `include` or `files`.\n3. Canonical Solution: Run `npm run auditor:fix` to prune dead literal paths automatically.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
@@ -412,7 +412,7 @@ var ValidateTsconfigAuditor = class extends BaseAuditor {
 			severity: "error",
 			file: relFile,
 			line: 1,
-			message: `compilerOptions.target must be explicit stable >= "${CANONICAL_TS_TARGET}" (found ${found}; "ESNext" preview and targets below ${CANONICAL_TS_TARGET} are prohibited).`
+			message: `compilerOptions.target must be explicit "${CANONICAL_TS_TARGET}" (found ${found}) so the latest ECMAScript standard and libs (including Temporal) are always available.`
 		});
 		return false;
 	}
