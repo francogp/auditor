@@ -14,7 +14,7 @@ Detects feature flag patterns in the codebase. Identifies environment variable f
 | `--min-age` | `string` | - | Keep only retirement rows for flags at least this many days old |
 | `--flag-state` | `string` | - | Path to an offline vendor flag export JSON file, enabling `fully-rolled-out`, `archived-in-vendor`, `missing-in-vendor`, and `vendor-only` reasons |
 | `--top` | `string` | - | Show only the top N flags |
-| `--max-flag-age` | `string` | - | Exit with code 1 if any flag in scope is older than this many days. Requires flag age to be enabled |
+| `--max-flag-age` | `string` | - | Exit with code 1 if any flag in scope is older than this many days. Requires `--retirement`, and a `--flag-age` other than `off` |
 
 Common global flags for this command: [`--format`](global-flags.md), [`--quiet`](global-flags.md), [`--changed-since`](global-flags.md), [`--workspace`](global-flags.md).
 <!-- generated:flags:flags:end -->
@@ -40,8 +40,10 @@ fallow flags --format json --quiet --workspace my-package
 ```json
 {
   "kind": "feature-flags",
-  "schema_version": 8,
-  "version": "3.59.1",
+  "protocol_version": 1,
+  "schema_version": 1,
+  "type_aware": { "enabled": false, "version": null },
+  "version": "4.0.0",
   "elapsed_ms": 116,
   "feature_flags": [],
   "total_flags": 0

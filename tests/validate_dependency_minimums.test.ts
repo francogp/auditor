@@ -450,7 +450,7 @@ describe('validate_dependency_minimums', () => {
         JSON.stringify({
           name: 'with-existing-overrides',
           version: '1.0.0',
-          devDependencies: { sass: '^2.2.0' },
+          devDependencies: { sass: '^2.3.0' },
           overrides: { foo: '^1.0.0' }
         })
       );
@@ -497,7 +497,7 @@ describe('validate_dependency_minimums', () => {
         JSON.stringify({
           name: 'with-dollar-override',
           version: '1.0.0',
-          devDependencies: { sass: '^2.2.0' },
+          devDependencies: { sass: '^2.3.0' },
           overrides: { sass: '$sass' }
         })
       );

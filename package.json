@@ -1,6 +1,6 @@
 {
   "name": "@francogp/auditor",
-  "version": "10.24.14-build.20261222-112637",
+  "version": "10.25.0-build.20261222-222127",
   "description": "High-performance, generic static analysis and architecture audit engine with Antigravity AI skills and environment governance",
   "homepage": "https://github.com/francogp/auditor#readme",
   "bugs": {
@@ -335,7 +335,7 @@
     "stylelint-declaration-strict-value": "^1.13.0",
     "stylelint-order": "^9.0.0",
     "stylelint-scss": "^7.5.0",
-    "ts-morph": "^28.0.0",
+    "ts-morph": "^29.1.0",
     "type-coverage": "^2.31.3",
     "typescript": "^6.0.3",
     "unbash": "^6.0.6",
@@ -363,7 +363,7 @@
     "html-validate": "^11.30.0",
     "markdownlint-cli": "^0.50.1",
     "pinia": "^4.1.1",
-    "sass": "^2.2.0",
+    "sass": "^2.3.0",
     "typescript": "^6.0.3",
     "valibot": "^1.6.0",
     "vite-plus": "^1.11.1",
