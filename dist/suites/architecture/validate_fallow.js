@@ -276,14 +276,19 @@ function mapCircularDepFindings(circulars, projectRoot) {
 	});
 }
 function mapBoundaryFindings(boundaries, projectRoot) {
-	return (boundaries || []).map((b) => ({
-		file: path.resolve(projectRoot, b.path),
-		line: b.line || 1,
-		message: `Architectural boundary violation (Fallow): ${b.message}`,
-		context: b.message,
-		ruleId: "fallow-boundary-violations",
-		severity: "error"
-	}));
+	return (boundaries || []).map((b) => {
+		const viaSuffix = b.via_path ? ` via ${b.via_path}` : "";
+		const reasonSuffix = b.reason ? ` [${b.reason}]` : "";
+		const summary = `${b.from_zone} -> ${b.to_zone} (${b.import_specifier}${viaSuffix}${reasonSuffix})`;
+		return {
+			file: path.resolve(projectRoot, b.from_path),
+			line: b.line || 1,
+			message: `Architectural boundary violation (Fallow): ${summary}`,
+			context: summary,
+			ruleId: "fallow-boundary-violations",
+			severity: "error"
+		};
+	});
 }
 function mapStaleSuppressions(suppressions, projectRoot) {
 	const findings = [];
@@ -345,7 +350,7 @@ function mapDeadCodeFindings(data, projectRoot) {
 		...mapUnusedExportFindings(dc.unused_exports, projectRoot),
 		...mapUnusedDepFindings(allDeps, projectRoot),
 		...mapCircularDepFindings(dc.circular_dependencies, projectRoot),
-		...mapBoundaryFindings(data.boundary_violations, projectRoot),
+		...mapBoundaryFindings(dc.boundary_violations, projectRoot),
 		...mapStaleSuppressions(dc.stale_suppressions, projectRoot),
 		...mapWorkspaceDiagFindings(mergeWorkspaceDiagnostics(data.workspace_diagnostics, data.dead_code?.workspace_diagnostics), projectRoot)
 	];

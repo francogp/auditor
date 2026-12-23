@@ -14,7 +14,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { AuditFindingAttribution } from 'fallow/types';
+import type { AuditFindingAttribution, BoundaryViolationFinding } from 'fallow/types';
 
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES } from '../../cli/cliUtils.ts';
 import { ensureMandatoryDirectoriesExist } from '../../core/auditBootstrap.ts';
@@ -436,13 +436,13 @@ export interface FallowDeadCodeData {
   readonly workspace_diagnostics?: Array<{ kind?: string; message?: string; path?: string }>;
   readonly unlisted_dependencies?: Array<{ path: string; package_name: string; line: number }>;
   readonly unresolved_imports?: Array<{ path: string; specifier: string; line: number }>;
+  readonly boundary_violations?: readonly BoundaryViolationFinding[];
 }
 
 export interface FallowAuditData extends FallowDeadCodeData {
   readonly clone_groups?: FallowCloneGroup[];
   readonly findings?: FallowComplexityFinding[];
   readonly dead_code?: FallowDeadCodeData;
-  readonly boundary_violations?: Array<{ path: string; line: number; message: string }>;
   readonly targets?: FallowTarget[];
   readonly complexity?: { findings?: FallowComplexityFinding[] };
 }
@@ -579,17 +579,22 @@ function mapCircularDepFindings(
 }
 
 function mapBoundaryFindings(
-  boundaries: readonly { path: string; line: number; message: string }[] | undefined,
+  boundaries: readonly BoundaryViolationFinding[] | undefined,
   projectRoot: string
 ): FallowFindingItem[] {
-  return (boundaries || []).map((b) => ({
-    file: path.resolve(projectRoot, b.path),
-    line: b.line || 1,
-    message: `Architectural boundary violation (Fallow): ${b.message}`,
-    context: b.message,
-    ruleId: 'fallow-boundary-violations',
-    severity: 'error'
-  }));
+  return (boundaries || []).map((b) => {
+    const viaSuffix = b.via_path ? ` via ${b.via_path}` : '';
+    const reasonSuffix = b.reason ? ` [${b.reason}]` : '';
+    const summary = `${b.from_zone} -> ${b.to_zone} (${b.import_specifier}${viaSuffix}${reasonSuffix})`;
+    return {
+      file: path.resolve(projectRoot, b.from_path),
+      line: b.line || 1,
+      message: `Architectural boundary violation (Fallow): ${summary}`,
+      context: summary,
+      ruleId: 'fallow-boundary-violations',
+      severity: 'error'
+    };
+  });
 }
 
 function mapStaleSuppressions(
@@ -681,7 +686,7 @@ function mapDeadCodeFindings(data: FallowAuditData, projectRoot: string): Fallow
     ...mapUnusedExportFindings(dc.unused_exports, projectRoot),
     ...mapUnusedDepFindings(allDeps, projectRoot),
     ...mapCircularDepFindings(dc.circular_dependencies, projectRoot),
-    ...mapBoundaryFindings(data.boundary_violations, projectRoot),
+    ...mapBoundaryFindings(dc.boundary_violations, projectRoot),
     ...mapStaleSuppressions(dc.stale_suppressions, projectRoot),
     ...mapWorkspaceDiagFindings(
       mergeWorkspaceDiagnostics(data.workspace_diagnostics, data.dead_code?.workspace_diagnostics),

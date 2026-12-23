@@ -9,7 +9,7 @@
  *   3. Dead code, unused exports, files, dependencies, and circular dependencies.
  *   4. Structural complexity and refactoring targets enforcement.
  */
-import { AuditFindingAttribution } from "fallow/types";
+import { AuditFindingAttribution, BoundaryViolationFinding } from "fallow/types";
 import { AuditFallowDuplicatesConfig, FallowTargetPriority, FallowTargetPriorityNamed } from "../../core/auditConfigTypes.js";
 import { RemediationPhaseId } from "../../core/remediationPhases.js";
 import { AuditorRuleCapabilities, FindingSeverity } from "../../core/auditContract.js";
@@ -123,16 +123,12 @@ export interface FallowDeadCodeData {
     specifier: string;
     line: number;
   }>;
+  readonly boundary_violations?: readonly BoundaryViolationFinding[];
 }
 export interface FallowAuditData extends FallowDeadCodeData {
   readonly clone_groups?: FallowCloneGroup[];
   readonly findings?: FallowComplexityFinding[];
   readonly dead_code?: FallowDeadCodeData;
-  readonly boundary_violations?: Array<{
-    path: string;
-    line: number;
-    message: string;
-  }>;
   readonly targets?: FallowTarget[];
   readonly complexity?: {
     findings?: FallowComplexityFinding[];

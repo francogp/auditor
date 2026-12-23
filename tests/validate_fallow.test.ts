@@ -196,13 +196,34 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
     });
 
     it('maps circular dependencies and boundary violations', () => {
-      const data = {
+      const data: FallowAuditData = {
         circular_dependencies: [{ cycle: ['src/a.ts', 'src/b.ts', 'src/a.ts'], line: 1 }],
-        boundary_violations: [{ path: 'src/core/a.ts', line: 10, message: 'Cross-boundary import' }]
+        boundary_violations: [
+          {
+            from_path: 'src/core/a.ts',
+            to_path: 'src/ui/panel.ts',
+            from_zone: 'core',
+            to_zone: 'ui',
+            import_specifier: 'src/ui/panel.ts',
+            via_path: 'src/ui/index.ts',
+            line: 10,
+            col: 0,
+            reason: 'disallowed_zone',
+            actions: []
+          }
+        ]
       };
       const violations = mapFallowJson('dead-code', data, tempDir);
       expect(violations.some((v) => v.ruleId === 'fallow-circular-dependencies')).toBe(true);
-      expect(violations.some((v) => v.ruleId === 'fallow-boundary-violations')).toBe(true);
+      const boundary = violations.find((v) => v.ruleId === 'fallow-boundary-violations');
+      expect(boundary).toBeDefined();
+      expect(boundary?.file).toBe(path.resolve(tempDir, 'src/core/a.ts'));
+      expect(boundary?.line).toBe(10);
+      expect(boundary?.message).toContain('core');
+      expect(boundary?.message).toContain('ui');
+      expect(boundary?.message).toContain('src/ui/panel.ts');
+      expect(boundary?.message).toContain('via src/ui/index.ts');
+      expect(boundary?.message).toContain('[disallowed_zone]');
     });
 
     it('maps unused package dependencies and workspace diagnostics', () => {
@@ -806,6 +827,120 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       expect(toFallowCliDuplicationMode('loose')).toBe('semantic');
       expect(toFallowCliDuplicationMode('strict')).toBe('strict');
       expect(toFallowCliDuplicationMode('weak')).toBe('weak');
+    });
+
+    it('CANARY: maps real fallow boundary_violations from dead-code without crashing and passes when resolved', async () => {
+      const prevPreset = process.env.AUDITOR_PRESET;
+      const prevHome = process.env.AUDITOR_HOME_DIR;
+      process.env.AUDITOR_PRESET = 'lint';
+      process.env.AUDITOR_HOME_DIR = process.cwd();
+      try {
+        await fs.symlink(
+          path.join(process.cwd(), 'node_modules'),
+          path.join(tempDir, 'node_modules'),
+          process.platform === 'win32' ? 'junction' : 'dir'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'package.json'),
+          JSON.stringify({
+            name: 'fallow-boundary-canary',
+            version: '1.0.0',
+            type: 'module',
+            main: 'src/index.ts',
+            exports: { '.': './src/index.ts' }
+          }),
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'tsconfig.json'),
+          JSON.stringify({
+            compilerOptions: { target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext' },
+            include: ['src/**/*']
+          }),
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, '.fallowrc.json'),
+          JSON.stringify({
+            boundaries: {
+              zones: [
+                { name: 'core', patterns: ['src/core/**'] },
+                { name: 'ui', patterns: ['src/ui/**'] }
+              ],
+              rules: [{ from: 'core', allow: [] }]
+            }
+          }),
+          'utf-8'
+        );
+        await fs.mkdir(path.join(tempDir, 'src/core'), { recursive: true });
+        await fs.mkdir(path.join(tempDir, 'src/ui'), { recursive: true });
+        await fs.writeFile(
+          path.join(tempDir, 'src/ui/panel.ts'),
+          'export const PANEL_TITLE = "HUD";\n',
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'src/core/logic.ts'),
+          'import { PANEL_TITLE } from "../ui/panel.ts";\nexport const label = PANEL_TITLE;\n',
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'src/index.ts'),
+          'import { label } from "./core/logic.ts";\nconsole.log(label);\n',
+          'utf-8'
+        );
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'fallow-boundary-canary',
+            paths: { codeRoots: ['src'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false }
+          })
+        );
+
+        const badAuditor = new FallowArchitectureAuditor({ projectRoot: tempDir });
+        const badResult = await badAuditor.audit();
+        expect(badResult.status).toBe('failed');
+        const boundaryFinding = badResult.findings.find(
+          (f) => f.ruleId === 'fallow-boundary-violations'
+        );
+        expect(boundaryFinding).toBeDefined();
+        expect(boundaryFinding?.file).toBe('src/core/logic.ts');
+        expect(boundaryFinding?.line).toBe(1);
+        expect(boundaryFinding?.message).toContain('core -> ui');
+
+        // Remove forbidden cross-boundary import -> clean project should pass
+        await fs.writeFile(
+          path.join(tempDir, 'src/core/logic.ts'),
+          'export const label = "CORE";\n',
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'src/index.ts'),
+          'import { label } from "./core/logic.ts";\nimport { PANEL_TITLE } from "./ui/panel.ts";\nconsole.log(label, PANEL_TITLE);\n',
+          'utf-8'
+        );
+        const cleanAuditor = new FallowArchitectureAuditor({ projectRoot: tempDir });
+        const cleanResult = await cleanAuditor.audit();
+        expect(cleanResult.findings).toEqual([]);
+        expect(cleanResult.status).toBe('passed');
+      } finally {
+        if (prevHome !== undefined) {
+          process.env.AUDITOR_HOME_DIR = prevHome;
+        } else {
+          delete process.env.AUDITOR_HOME_DIR;
+        }
+        if (prevPreset !== undefined) {
+          process.env.AUDITOR_PRESET = prevPreset;
+        } else {
+          delete process.env.AUDITOR_PRESET;
+        }
+      }
     });
   });
 });
