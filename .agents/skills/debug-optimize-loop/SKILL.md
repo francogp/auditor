@@ -2,14 +2,15 @@
 name: debug-optimize-loop
 description: >-
   Run an active, iterative web performance debugging and optimization loop using
-  Chrome DevTools MCP. Orchestrates /chrome-devtools, /debug-optimize-lcp,
-  /performance-optimization, and /modern-web-guidance (plus specialist skills
-  for GSAP, SCSS, memory, or a11y) to measure both initial load (reload: true,
-  CWV, LCP, CLS, INP, Lighthouse, network waterfall) and live interactive
-  graphics (reload: false traces, FPS, dropped frames, jank, stutter,
-  pan/zoom/scroll, SVG/Canvas/DOM animations, Layout, Paint, Composite, GPU
-  layers, flicker). Enforces strict visual and functional parity—only real
-  optimizations with zero lost features or visual drift—until budgets pass or
+  the full Chrome DevTools MCP server. Orchestrates /chrome-devtools,
+  /debug-optimize-lcp, /performance-optimization, and /modern-web-guidance (plus
+  specialist skills for GSAP, SCSS, memory, a11y, or connection troubleshooting)
+  using native MCP tools first—minimizing evaluate_script and omitting filePath
+  when sandboxed. Measures both initial load (reload: true, CWV, LCP, CLS, INP,
+  Lighthouse, network waterfall, console issues) and live interactive graphics
+  (reload: false traces, native DevTools insights, pure untraced rAF frame
+  pacing adapted to monitor refresh rate, GPU/CSS layers, flicker, and
+  screenshots). Enforces 100% visual and functional parity until budgets pass or
   plateau. Use when invoking /debug-optimize-loop or optimizing load or runtime
   smoothness in a measure-fix-remeasure cycle.
 ---
@@ -17,34 +18,87 @@ description: >-
 # Debug & Optimize Loop
 
 Thin **orchestrator** for an evidence-based, iterative performance optimization
-loop powered by **Chrome DevTools** MCP. This skill **does not duplicate**
-other skills' rules, tables, or optimization recipes—instead, it **actively
-reads and invokes** the authoritative skills below and coordinates them across
-every iteration.
+loop powered by the full **Chrome DevTools** MCP server. This skill **does not
+duplicate** other skills' rules, tables, or optimization recipes—instead, it
+**actively reads and invokes** the authoritative skills below and prioritizes
+native MCP tools across every iteration.
+
+## Priority #1: Full Chrome DevTools MCP Compatibility
+
+Running on the **full `chrome-devtools` MCP server** (all native tools) is the
+#1 non-negotiable requirement of this skill:
+
+- **Always execute against the full `chrome-devtools` MCP server** exposing
+  `list_pages`, `navigate_page`, `click`, `hover`, `drag`, `press_key`,
+  `performance_start_trace`, `performance_stop_trace`,
+  `performance_analyze_insight`, `performance_analyze_custom_track`,
+  `take_screenshot`, `take_snapshot`, `get_css_styles`, `evaluate_script`,
+  `emulate`, `list_network_requests`, `get_network_request`,
+  `list_console_messages`, and `lighthouse_audit`.
+- **Never downgrade to an incomplete toolset**: Never route this loop through a
+  trimmed internal `browser` subagent that strips tracing, insight analysis,
+  evaluation, network, or screenshot tools, and never substitute Playwright,
+  `curl`, or ad-hoc scripts for MCP DevTools profiling. If delegating to a
+  subagent, verify it has full MCP access (`EnableMCPTools: true`) to the
+  complete `chrome-devtools` server.
+- **On connection/timeout failure**: If `list_pages` times out or collides with
+  an existing `--autoConnect` session, invoke `/troubleshooting` and switch to a
+  dedicated `chrome-devtools` MCP instance (without `--autoConnect`) rather than
+  falling back to a degraded browser tool.
 
 ## Skill Orchestration (Mandatory Active Invocation)
 
 Before measuring or editing code, **actively read and follow** every core
-skill, plus any conditional specialist skill triggered by the trace findings.
-Never improvise rules that belong to these skills.
+skill, plus any conditional specialist skill triggered by the trace findings or
+connection errors. Never improvise rules that belong to these skills.
 
 ### Core Skills (Invoke in Every Session)
 
 | Skill | Role in the Loop |
 | --- | --- |
-| `/chrome-devtools` | Live browser control, `reload: true` / `reload: false` traces, `performance_analyze_insight`, `performance_analyze_custom_track`, `take_screenshot`, `get_css_styles`, `evaluate_script`, `emulate`, `lighthouse_audit`, network, and console. |
+| `/chrome-devtools` | Live browser control, `reload: true` / `reload: false` traces, `performance_analyze_insight`, `performance_analyze_custom_track`, `take_screenshot`, `take_snapshot`, `get_css_styles`, `emulate`, `lighthouse_audit`, network, and console issues. |
 | `/debug-optimize-lcp` | Track A (initial load) workflow: LCP subparts breakdown, insights, element/HTML audit snippets, waterfall checks, and load-optimization strategy order. |
 | [`/performance-optimization`](../performance-optimization/SKILL.md) | CWV budgets, bottleneck triage, strict `Measure -> Identify -> Fix -> Verify` discipline, noise/revert rule ("neutral is a revert"), and the Attempt Ledger. |
-| `/modern-web-guidance` | Mandatory consultation (`search` + `retrieve`) before editing any HTML, CSS, or client-side JS (containment, `content-visibility`, images, fonts, animations, Baseline fallbacks). |
+| `/modern-web-guidance` | Mandatory consultation (`search` + `retrieve`) before editing any HTML, CSS, or client-side JS (containment, `content-visibility`, images, fonts, animations, complex interactions, Baseline fallbacks). |
 
 ### Conditional Specialist Skills (Invoke When Trace Findings Match)
 
-| Symptom / Domain in Trace | Skill to Invoke Actively |
+| Symptom / Domain | Skill to Invoke Actively |
 | --- | --- |
 | GSAP tweens, timelines, `ScrollTrigger`, SVG/DOM motion jank | [`/gsap-performance`](../gsap-performance/SKILL.md) |
 | SCSS/CSS rules, GPU layer promotion, `will-change`, transition vs. animation conflicts | [`/scss-best-practices`](../scss-best-practices/SKILL.md) |
 | GC pauses, growing heap, detached DOM nodes hurting FPS | `/memory-leak-debugging` |
 | Focus, ARIA, contrast, or `prefers-reduced-motion` impacted by a fix | `/a11y-debugging` |
+| `list_pages` timeout, `--autoConnect` collision, or MCP connection failure | `/troubleshooting` |
+
+### Native MCP Tools First (Minimize `evaluate_script`)
+
+Prefer built-in `/chrome-devtools` MCP tools over handwritten DOM/JS probes so
+measurements reflect the real browser compositor, hit-testing, and DevTools
+analyzers:
+
+- **Emulation & viewport**: Use `emulate` (`viewport`, `networkConditions`,
+  `cpuThrottlingRate`, `colorScheme`) instead of repeated `resize_page` calls or
+  JS overrides.
+- **Gestures**: Use `take_snapshot` + `click` / `hover` / `drag` / `press_key`
+  to drive real browser input. Reserve `evaluate_script` only for gestures with
+  no native tool (e.g., `wheel` zoom or continuous pixel pan on SVG/Canvas),
+  the frame-pacing sampler, or `/debug-optimize-lcp` snippets.
+- **Styles & layers**: Use `take_snapshot` (`uid`) + `get_css_styles`
+  (`pageId`, `uid`, `computedProperties`) as the authoritative source for
+  cascade rules and computed styles—never manual `getComputedStyle()` loops in
+  `evaluate_script`.
+- **Omit disk-output path params by default**: Passing `filePath`
+  (`performance_start_trace`, `performance_stop_trace`, `take_screenshot`,
+  `take_snapshot`, `evaluate_script`), `requestFilePath`/`responseFilePath`
+  (`get_network_request`), or `outputDirPath` (`lighthouse_audit`) often fails
+  under MCP workspace-root sandboxing (`Access denied: path ... is not within
+  any of the configured workspace roots`). Omit them so MCP returns in-memory
+  trace summaries/insights and auto-offloads screenshots cleanly. Pass them only
+  if the user explicitly configures an allowed output root.
+- **Console & browser issues**: Check `list_console_messages` for errors,
+  warnings, **and** browser DevTools Issues (e.g., form-field `id`/`name`,
+  cookie, or deprecation issues).
 
 ## Visual & Functional Fidelity Invariant (Non-Negotiable)
 
@@ -68,8 +122,8 @@ feature, **do not apply it**: halt, explain the trade-off, and ask the user.
 
 ## Prerequisites
 
-- The **Chrome DevTools** MCP server (`/chrome-devtools`) is connected and its
-  tools are available. If missing or broken, stop and notify the user.
+- The full `chrome-devtools` MCP server verified reachable per
+  [Priority #1](#priority-1-full-chrome-devtools-mcp-compatibility).
 - A reachable target URL. Rebuild and restart the local server whenever fixes
   change served assets so the next iteration measures the updated bundle.
 
@@ -83,68 +137,88 @@ Ledger (format from [`/performance-optimization`](../performance-optimization/SK
 Lock identical conditions for every iteration so deltas reflect code changes,
 not environment noise:
 
-- **Target URL & Emulation**: Exact route, `emulate` settings (`viewport`,
-  `networkConditions`, `cpuThrottlingRate`, `colorScheme`), and cache state.
+- **Target URL & Emulation**: Exact route, pinned `emulate` settings
+  (`viewport`, `networkConditions`, `cpuThrottlingRate`, `colorScheme`), and
+  cache state.
 - **Interactive Scenario Matrix (`reload: false`)**: Deterministic gestures
   repeated identically each iteration (e.g., pan/zoom sweep, continuous scroll,
   dense hover, panel/modal toggle, active animation playback) using fixed
-  coordinates, distances, and step counts.
+  targets, coordinates, distances, and step counts.
 - **Budgets**:
   - **Track A (Load / CWV)**: Use the thresholds defined in
     [`/performance-optimization`](../performance-optimization/SKILL.md) and
     `/debug-optimize-lcp`.
-  - **Track B (Interactive / Graphics)**: Smooth frame pacing for the target
-    refresh rate (e.g., `avgFps >= 60`, `p95FrameMs <= 16.67ms`,
-    `jankFrames (> 50ms) = 0`), zero forced synchronous layouts inside
-    continuous gestures, bounded paint/GPU layers, zero flicker, and 100%
+  - **Track B (Interactive / Graphics)**: Smooth frame pacing matched to the
+    detected display refresh rate (`p95FrameMs <= targetFrameMs`, e.g.,
+    `<= 16.67ms` at 60 Hz or `<= 8.33ms` at 120 Hz; `jankFrames (> 50ms) = 0`),
+    zero `ForcedReflow` insights inside load or continuous gestures, bounded
+    paint/GPU layers, zero flicker, zero browser console issues, and 100%
     visual/feature parity against Iteration 1 baseline screenshots.
 
 ### Step 2: Generate Dual-Track Performance Report (Iteration N)
 
-Actively execute `/chrome-devtools` on every iteration—never guess metrics.
-Measure **both** tracks because a page can score 100/100 on initial load and
-still stutter during live interaction.
+Actively execute `/chrome-devtools` native tools on every iteration—never guess
+metrics. Measure **both** tracks because a page can score 100/100 on initial
+load and still stutter during live interaction.
 
-#### Track A — Initial Load & CWV (`reload: true`)
+#### Track A — Initial Load & CWV (`reload: true`, Full `/debug-optimize-lcp`)
 
-Invoke and execute the `/debug-optimize-lcp` workflow end to end using
-`/chrome-devtools` (`navigate_page`, pinned `emulate`, `performance_start_trace`
-with `reload: true`, `performance_analyze_insight`, `/debug-optimize-lcp`
-`evaluate_script` snippets, `list_network_requests` / `get_network_request`,
-`list_console_messages`, and `lighthouse_audit` when helpful).
+Invoke and execute **all 5 phases of `/debug-optimize-lcp`** end to end using
+native `/chrome-devtools` tools:
+
+1. **Reload trace**: `navigate_page` + pinned `emulate` +
+   `performance_start_trace` (`pageId`, `reload: true`, `autoStop: true`).
+2. **Analyze every insight**: Call `performance_analyze_insight` (`pageId`,
+   `insightSetId`, `insightName`) for **all** returned insights
+   (`LCPBreakdown`, `DocumentLatency`, `RenderBlocking`, `LCPDiscovery`,
+   `ForcedReflow`, `NetworkDependencyTree`, etc.).
+3. **Official LCP element & HTML audit snippets**: Run **both** snippets from
+   `/debug-optimize-lcp` (`references/lcp-snippets.md` — *"Identify LCP
+   Element"* and *"Audit Common Issues"*) via `evaluate_script` (`pageId`).
+4. **Network waterfall, console & Lighthouse**: Call `list_network_requests` +
+   `get_network_request` on the LCP resource and critical assets,
+   `list_console_messages` (including browser Issues), and `lighthouse_audit`.
+5. **Constrained emulation check**: When desktop traces mask network or CPU
+   bottlenecks, also verify under `/debug-optimize-lcp`'s constrained `emulate`
+   profile (`networkConditions: "Fast 3G"`, `cpuThrottlingRate: 4`).
 
 #### Track B — Interactive & Graphics Rendering (`reload: false`)
 
-Execute via `/chrome-devtools`:
+Execute via native `/chrome-devtools` tools, keeping **trace recording** and
+**pure frame-timing** separate so profiler overhead and MCP round-trips do not
+distort FPS:
 
-1. **Screenshots**: Call `take_screenshot` (`pageId`, `filePath`) for the
-   initial view and each key interactive state. Iteration 1 is the immutable
-   visual baseline; Iteration `N >= 2` is compared directly against it.
-2. **Gesture trace + frame timing**: For each scenario in the pinned matrix:
-   - Install the start snippet from
-     [references/frame-sampler-snippet.md](references/frame-sampler-snippet.md)
-     via `evaluate_script` (`waitForStableDom: false`).
+1. **Screenshots**: Call `take_screenshot` (`pageId`) for the initial view and
+   each key interactive state. Iteration 1 is the immutable visual baseline;
+   Iteration `N >= 2` is compared directly against it.
+2. **Native DevTools interaction trace (`reload: false`)**: For each scenario:
    - Call `performance_start_trace` (`pageId`, `reload: false`,
-     `autoStop: false`, `filePath`).
-   - Execute the deterministic gesture (`drag`, `hover`, `click`, `press_key`,
-     or repeatable `evaluate_script`).
-   - Call `performance_stop_trace` (`pageId`, `filePath`), then run the stop
-     snippet from
-     [references/frame-sampler-snippet.md](references/frame-sampler-snippet.md).
-3. **Pipeline & CSS layer inspection**:
-   - Run `performance_analyze_insight` on any interactive insights returned
-     (`INPBreakdown`, `ForcedReflow`, `CLSCulprits`, `LongTasks`).
-   - Run `performance_analyze_custom_track` if custom tracks appear.
-   - Aggregate `RecalculateStyle` / `UpdateLayoutTree`, `Layout`,
-     `UpdateLayerTree`, `Paint`, `CompositeLayers`, and `RasterTask` durations
-     from the saved trace JSON.
-   - Call `take_snapshot` to obtain the element `uid`, then call
-     `get_css_styles` (`pageId`, `uid`, `computedProperties` for `transform`,
-     `opacity`, `will-change`, `contain`, `content-visibility`, `filter`,
-     `backdrop-filter`, `isolation`, `position`) on hot/janky elements.
+     `autoStop: false`).
+   - Execute the deterministic gesture with native input tools (`click`,
+     `hover`, `drag`, `press_key`; use `evaluate_script` only for gestures like
+     `wheel` zoom or continuous pixel pan).
+   - Call `performance_stop_trace` (`pageId`).
+   - Call `performance_analyze_insight` (`pageId`, `insightSetId`,
+     `insightName`) on every returned insight (`INPBreakdown`, `ForcedReflow`,
+     `CLSCulprits`, `LongTasks`, etc.) and `performance_analyze_custom_track`
+     if custom tracks appear.
+3. **Pure untraced gesture frame sample**: With **no active trace running**,
+   run the start snippet from
+   [references/frame-sampler-snippet.md](references/frame-sampler-snippet.md)
+   via `evaluate_script` (`waitForStableDom: false`), execute the tight
+   deterministic gesture, and run the stop snippet to capture clean
+   `estimatedRefreshHz`, `targetFrameMs`, `avgFps`, `p95FrameMs`, `maxFrameMs`,
+   `droppedFramesNative`, `droppedFrames60Hz`, `jankFrames`, and
+   `longAnimationFrames` without profiler distortion. (Pass the known display
+   refresh rate when testing under sustained severe jank.)
+4. **CSS & compositor layer inspection**: Call `take_snapshot` to obtain the
+   element `uid`, then call `get_css_styles` (`pageId`, `uid`,
+   `computedProperties` for `transform`, `opacity`, `will-change`, `contain`,
+   `content-visibility`, `filter`, `backdrop-filter`, `isolation`, `position`)
+   on hot/janky elements.
 
 Record raw metrics, deltas vs. Iteration `N - 1` (and vs. Baseline `1`), and
-visual parity status in the report. Repeat a trace if results look noisy.
+visual parity status in the report. Repeat a measurement if results look noisy.
 
 ### Step 3: Evaluate Exit Condition
 
@@ -153,13 +227,14 @@ Apply the keep/stop criteria from
 **both** tracks plus the fidelity invariant:
 
 - **STOP — Budgets clean**: Track A and Track B meet their budgets, visual and
-  feature parity pass, and no actionable bottlenecks or console errors remain.
+  feature parity pass, and no actionable insights, forced reflows, console
+  issues, or bottlenecks remain.
 - **STOP — Plateau**: For `N >= 2`, neither track shows measurable gain beyond
   run-to-run noise vs. Iteration `N - 1`, and no untested high-confidence
   bottleneck remains. Revert neutral/regressive edits from Iteration `N - 1`.
-- **HALT — Blocker or fidelity conflict**: URL unreachable, Chrome DevTools
-  MCP unavailable, or the only remaining fix would alter visual output or drop
-  a feature. Report clearly to the user.
+- **HALT — Blocker or fidelity conflict**: URL unreachable, full
+  `chrome-devtools` MCP unavailable, or the only remaining fix would alter
+  visual output or drop a feature. Report clearly to the user.
 - **CONTINUE**: Actionable, fidelity-preserving improvements remain. Go to
   Step 4.
 
@@ -169,11 +244,11 @@ Before modifying any code:
 
 1. Actively invoke `/modern-web-guidance` (`search` + `retrieve`) for every
    HTML, CSS, or client-JS capability touched by the findings.
-2. Follow the optimization guidance of `/debug-optimize-lcp` (Track A),
-   [`/performance-optimization`](../performance-optimization/SKILL.md)
-   (bottleneck ranking, one isolated attribution at a time when needed, ledger
-   discipline), and every triggered **Conditional Specialist Skill** from the
-   orchestration table above.
+2. Follow the strict subpart priority order of `/debug-optimize-lcp` for Track
+   A (eliminate Resource Load Delay and Element Render Delay before shrinking
+   Resource Load Duration or TTFB), [`/performance-optimization`](../performance-optimization/SKILL.md)
+   (bottleneck ranking, attribution, ledger discipline), and every triggered
+   **Conditional Specialist Skill** from the orchestration table above.
 3. Build a prioritized Optimization Plan listing each target file, the owning
    skill guiding the fix, the expected metric delta, and confirmation that
    visual and functional output stays 100% identical. Skip ideas already marked
@@ -216,14 +291,14 @@ Repeat until a Step 3 exit condition is met.
 | LCP | ... | ... | ... | ... | Good / Needs Imp. / Poor |
 | INP | ... | ... | ... | ... | ... |
 | CLS | ... | ... | ... | ... | ... |
-| Long Tasks | ... | ... | ... | ... | ... |
-| Console Errors | ... | ... | ... | ... | ... |
+| ForcedReflow | ... | ... | ... | ... | ... |
+| Console Errors / Issues | ... | ... | ... | ... | ... |
 
 ### Track B — Interactive & Graphics Rendering (`reload: false`)
 
-| Scenario | Avg FPS | p95 Frame (ms) | Dropped (>20ms) | Jank (>50ms) | Style / Layout / Paint / Composite (ms) | Visual Parity vs Baseline |
-| --- | --- | --- | --- | --- | --- | --- |
-| `<gesture>` | ... | ... | ... | ... | `... / ... / ... / ...` | Pass / Fail (`<file>`) |
+| Scenario | Target (Hz / ms) | Avg FPS (pure) | p95 Frame (ms) | Max Frame (pure) | Dropped (native / 60Hz) | Jank (>50ms) | Native Insights | Visual Parity vs Baseline |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `<gesture>` | `... Hz / ... ms` | ... | ... | ... | `... / ...` | ... | ... | Pass / Fail |
 
 ### Findings & Bottlenecks
 
@@ -246,8 +321,15 @@ Repeat until a Step 3 exit condition is met.
 
 ## Rules
 
-- **Orchestrate—never duplicate**: Actively read and invoke the core and
-  triggered specialist skills instead of inventing or copying their rules here.
+- **Priority #1 — 100% full `chrome-devtools` MCP always**: Never downgrade to
+  a trimmed `browser` subagent or non-MCP substitute; invoke native MCP tools
+  first before `evaluate_script`.
+- **Orchestrate—never duplicate**: Actively read and invoke the core (including
+  all 5 phases of `/debug-optimize-lcp`) and triggered specialist skills
+  instead of inventing or copying their rules here.
+- **Separate trace from pure frame sampling**: Never wrap `rAF` sampling across
+  `performance_start_trace`/`stop_trace` round-trips as your primary FPS
+  reading; measure FPS in a tight untraced window alongside the DevTools trace.
 - **Measure both load (`reload: true`) and interaction (`reload: false`)**:
   Never declare an app fast from initial-load metrics alone, and always re-run
   fresh traces each iteration.
