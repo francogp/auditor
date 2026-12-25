@@ -2,168 +2,214 @@
 name: debug-optimize-loop
 description: >-
   Run an active, iterative web performance debugging and optimization loop using
-  the Chrome DevTools MCP plugin. Orchestrates /chrome-devtools,
-  /debug-optimize-lcp, and /performance-optimization to capture real performance
-  reports, build an optimization plan, execute every fix in the report while
-  always complying with /modern-web-guidance, and re-run the full report loop
-  until no actionable improvements remain or no measurable gain is observed
-  relative to the previous iteration. Use whenever the user invokes
-  /debug-optimize-loop, asks for an iterative performance optimization loop,
-  wants repeated Chrome DevTools trace/LCP/CWV audits and fixes until maxed out,
-  or mentions optimizing a web app in a measure-fix-remeasure cycle.
+  Chrome DevTools MCP. Orchestrates /chrome-devtools, /debug-optimize-lcp,
+  /performance-optimization, and /modern-web-guidance (plus specialist skills
+  for GSAP, SCSS, memory, or a11y) to measure both initial load (reload: true,
+  CWV, LCP, CLS, INP, Lighthouse, network waterfall) and live interactive
+  graphics (reload: false traces, FPS, dropped frames, jank, stutter,
+  pan/zoom/scroll, SVG/Canvas/DOM animations, Layout, Paint, Composite, GPU
+  layers, flicker). Enforces strict visual and functional parity—only real
+  optimizations with zero lost features or visual drift—until budgets pass or
+  plateau. Use when invoking /debug-optimize-loop or optimizing load or runtime
+  smoothness in a measure-fix-remeasure cycle.
 ---
 
 # Debug & Optimize Loop
 
-Orchestrates an evidence-based, iterative performance optimization loop powered
-by the **Chrome DevTools** MCP plugin. Every iteration coordinates:
+Thin **orchestrator** for an evidence-based, iterative performance optimization
+loop powered by **Chrome DevTools** MCP. This skill **does not duplicate**
+other skills' rules, tables, or optimization recipes—instead, it **actively
+reads and invokes** the authoritative skills below and coordinates them across
+every iteration.
 
-- `/chrome-devtools` (live browser control, traces, network, console, CSS, DOM, emulation, Lighthouse)
-- `/debug-optimize-lcp` (LCP subpart breakdown, insights, element identification, waterfall checks)
-- [`/performance-optimization`](../performance-optimization/SKILL.md) (baseline discipline, bottleneck triage, keep-or-revert verification, attempt ledger)
-- `/modern-web-guidance` (mandatory modern HTML/CSS/client-JS standards and Baseline fallbacks before editing UI code)
+## Skill Orchestration (Mandatory Active Invocation)
 
-The loop **only stops** when there is nothing left to improve or when no
-measurable performance improvement is observed compared to the previous loop
-iteration.
+Before measuring or editing code, **actively read and follow** every core
+skill, plus any conditional specialist skill triggered by the trace findings.
+Never improvise rules that belong to these skills.
+
+### Core Skills (Invoke in Every Session)
+
+| Skill | Role in the Loop |
+| --- | --- |
+| `/chrome-devtools` | Live browser control, `reload: true` / `reload: false` traces, `performance_analyze_insight`, `performance_analyze_custom_track`, `take_screenshot`, `get_css_styles`, `evaluate_script`, `emulate`, `lighthouse_audit`, network, and console. |
+| `/debug-optimize-lcp` | Track A (initial load) workflow: LCP subparts breakdown, insights, element/HTML audit snippets, waterfall checks, and load-optimization strategy order. |
+| [`/performance-optimization`](../performance-optimization/SKILL.md) | CWV budgets, bottleneck triage, strict `Measure -> Identify -> Fix -> Verify` discipline, noise/revert rule ("neutral is a revert"), and the Attempt Ledger. |
+| `/modern-web-guidance` | Mandatory consultation (`search` + `retrieve`) before editing any HTML, CSS, or client-side JS (containment, `content-visibility`, images, fonts, animations, Baseline fallbacks). |
+
+### Conditional Specialist Skills (Invoke When Trace Findings Match)
+
+| Symptom / Domain in Trace | Skill to Invoke Actively |
+| --- | --- |
+| GSAP tweens, timelines, `ScrollTrigger`, SVG/DOM motion jank | [`/gsap-performance`](../gsap-performance/SKILL.md) |
+| SCSS/CSS rules, GPU layer promotion, `will-change`, transition vs. animation conflicts | [`/scss-best-practices`](../scss-best-practices/SKILL.md) |
+| GC pauses, growing heap, detached DOM nodes hurting FPS | `/memory-leak-debugging` |
+| Focus, ARIA, contrast, or `prefers-reduced-motion` impacted by a fix | `/a11y-debugging` |
+
+## Visual & Functional Fidelity Invariant (Non-Negotiable)
+
+An optimization that improves metrics by stripping visual quality or dropping
+functionality is a **regression**, not a win. Every change kept by this loop
+must preserve:
+
+- **100% visual parity**: Rendered layout, shadows, glows, blurs, gradients,
+  borders, colors, typography, SVG/Canvas sharpness, and motion match the
+  Iteration 1 baseline screenshots (`take_screenshot`).
+- **100% functional & feature parity**: Every control, panel, tooltip, hover
+  highlight, pan/zoom/scroll interaction, keyboard shortcut, real-time update,
+  and automated test continues to work identically.
+- **Real pipeline optimizations only**: Improve *how* the browser computes and
+  composites the exact same output—never remove effects, disable or shorten
+  animations, lower rendering resolution/DPR, or hide features to chase a
+  number.
+
+If the only remaining option would alter the final visual result or drop a
+feature, **do not apply it**: halt, explain the trade-off, and ask the user.
 
 ## Prerequisites
 
 - The **Chrome DevTools** MCP server (`/chrome-devtools`) is connected and its
-  tools are available. If the plugin tools are missing or fail to initialize,
-  stop and notify the user before proceeding.
-- A reachable target URL (e.g., local dev/preview server or production/staging
-  URL). If a local build or server must be started or restarted so fixes take
-  effect, do so before recording the next iteration's trace.
+  tools are available. If missing or broken, stop and notify the user.
+- A reachable target URL. Rebuild and restart the local server whenever fixes
+  change served assets so the next iteration measures the updated bundle.
 
 ## Core Loop Workflow
 
-Keep a running iteration counter `N` (starting at `1`) and a persistent ledger
-of every attempted optimization (both kept and reverted) so dead ideas are never
-retried.
+Maintain an iteration counter `N` (starting at `1`) and a persistent Attempt
+Ledger (format from [`/performance-optimization`](../performance-optimization/SKILL.md)).
 
-### Step 1: Pin Target & Measurement Conditions
+### Step 1: Pin Target, Conditions & Interactive Scenarios
 
-Lock identical conditions for every iteration so deltas measure your code
-changes, not environment noise:
+Lock identical conditions for every iteration so deltas reflect code changes,
+not environment noise:
 
-- **Target URL**: Exact URL and route under test.
-- **Emulation**: Optional but consistent (e.g., `emulate` with
-  `networkConditions: "Fast 3G"` and `cpuThrottlingRate: 4` when testing
-  constrained mobile performance, or unthrottled desktop if requested).
-- **Navigation state**: Fresh reload (`reload: true`) and consistent cache/data
-  state across all iterations.
-- **Metric budgets** (from [`/performance-optimization`](../performance-optimization/SKILL.md)):
-  - LCP: `<= 2.5s` (subparts: TTFB ~40%, resource load delay `<10%`, resource load duration ~40%, element render delay `<10%`)
-  - INP: `<= 200ms`
-  - CLS: `<= 0.1`
-  - Long tasks (`> 50ms`), render-blocking assets, oversized payloads, and runtime console errors minimized or eliminated.
+- **Target URL & Emulation**: Exact route, `emulate` settings (`viewport`,
+  `networkConditions`, `cpuThrottlingRate`, `colorScheme`), and cache state.
+- **Interactive Scenario Matrix (`reload: false`)**: Deterministic gestures
+  repeated identically each iteration (e.g., pan/zoom sweep, continuous scroll,
+  dense hover, panel/modal toggle, active animation playback) using fixed
+  coordinates, distances, and step counts.
+- **Budgets**:
+  - **Track A (Load / CWV)**: Use the thresholds defined in
+    [`/performance-optimization`](../performance-optimization/SKILL.md) and
+    `/debug-optimize-lcp`.
+  - **Track B (Interactive / Graphics)**: Smooth frame pacing for the target
+    refresh rate (e.g., `avgFps >= 60`, `p95FrameMs <= 16.67ms`,
+    `jankFrames (> 50ms) = 0`), zero forced synchronous layouts inside
+    continuous gestures, bounded paint/GPU layers, zero flicker, and 100%
+    visual/feature parity against Iteration 1 baseline screenshots.
 
-### Step 2: Generate Performance Report (Iteration N)
+### Step 2: Generate Dual-Track Performance Report (Iteration N)
 
-Actively execute the **Chrome DevTools** MCP tools for every iteration—never
-guess metrics or skip re-measuring:
+Actively execute `/chrome-devtools` on every iteration—never guess metrics.
+Measure **both** tracks because a page can score 100/100 on initial load and
+still stutter during live interaction.
 
-1. **Navigate & capture trace** (`/chrome-devtools` + `/debug-optimize-lcp`):
-   - Call `list_pages` or `new_page` / `navigate_page` to target the page with `pageId`.
-   - Apply the pinned `emulate` settings if used in Step 1.
-   - Run `performance_start_trace` with `pageId`, `reload: true`, and `autoStop: true`.
-   - Run `lighthouse_audit` when broad Core Web Vitals, SEO, or best-practice diagnostics help surface non-trace issues.
-2. **Analyze insights** (`/debug-optimize-lcp`):
-   - Call `performance_analyze_insight` for every relevant insight set returned by the trace:
-     - `LCPBreakdown` (the 4 sequential LCP subparts)
-     - `DocumentLatency` (TTFB / server latency)
-     - `RenderBlocking` (blocking CSS/JS)
-     - `LCPDiscovery` (early discoverability of the LCP resource)
-     - Any additional high-impact insights reported by the trace (layout shifts, forced reflows, long tasks, image delivery, etc.).
-3. **Inspect LCP element, waterfall & runtime**:
-   - Call `evaluate_script` with `pageId` using the `/debug-optimize-lcp` snippets to identify the LCP element tag/URL/timing and audit common HTML issues (`loading="lazy"` on LCP, missing `fetchpriority="high"`, render-blocking scripts).
-   - Call `list_network_requests` (filtered by relevant `resourceTypes` such as `image`, `font`, `stylesheet`, `script`, `fetch`/`xhr`) and `get_network_request` for the critical resources.
-   - Call `list_console_messages` to verify no runtime errors or warnings degraded rendering.
-   - When layout/CSS/jank issues appear, use `get_css_styles` to inspect computed rules and cascade rather than assuming.
-4. **Produce the Iteration N Report** using the template in [Report Structure](#report-structure).
-   - Record raw metrics, LCP subparts, and exact deltas vs Iteration `N - 1` (and vs Baseline `1`).
-   - Separate real bottlenecks from noise (repeat a trace if a measurement looks flaky or borderline).
+#### Track A — Initial Load & CWV (`reload: true`)
+
+Invoke and execute the `/debug-optimize-lcp` workflow end to end using
+`/chrome-devtools` (`navigate_page`, pinned `emulate`, `performance_start_trace`
+with `reload: true`, `performance_analyze_insight`, `/debug-optimize-lcp`
+`evaluate_script` snippets, `list_network_requests` / `get_network_request`,
+`list_console_messages`, and `lighthouse_audit` when helpful).
+
+#### Track B — Interactive & Graphics Rendering (`reload: false`)
+
+Execute via `/chrome-devtools`:
+
+1. **Screenshots**: Call `take_screenshot` (`pageId`, `filePath`) for the
+   initial view and each key interactive state. Iteration 1 is the immutable
+   visual baseline; Iteration `N >= 2` is compared directly against it.
+2. **Gesture trace + frame timing**: For each scenario in the pinned matrix:
+   - Install the start snippet from
+     [references/frame-sampler-snippet.md](references/frame-sampler-snippet.md)
+     via `evaluate_script` (`waitForStableDom: false`).
+   - Call `performance_start_trace` (`pageId`, `reload: false`,
+     `autoStop: false`, `filePath`).
+   - Execute the deterministic gesture (`drag`, `hover`, `click`, `press_key`,
+     or repeatable `evaluate_script`).
+   - Call `performance_stop_trace` (`pageId`, `filePath`), then run the stop
+     snippet from
+     [references/frame-sampler-snippet.md](references/frame-sampler-snippet.md).
+3. **Pipeline & CSS layer inspection**:
+   - Run `performance_analyze_insight` on any interactive insights returned
+     (`INPBreakdown`, `ForcedReflow`, `CLSCulprits`, `LongTasks`).
+   - Run `performance_analyze_custom_track` if custom tracks appear.
+   - Aggregate `RecalculateStyle` / `UpdateLayoutTree`, `Layout`,
+     `UpdateLayerTree`, `Paint`, `CompositeLayers`, and `RasterTask` durations
+     from the saved trace JSON.
+   - Call `take_snapshot` to obtain the element `uid`, then call
+     `get_css_styles` (`pageId`, `uid`, `computedProperties` for `transform`,
+     `opacity`, `will-change`, `contain`, `content-visibility`, `filter`,
+     `backdrop-filter`, `isolation`, `position`) on hot/janky elements.
+
+Record raw metrics, deltas vs. Iteration `N - 1` (and vs. Baseline `1`), and
+visual parity status in the report. Repeat a trace if results look noisy.
 
 ### Step 3: Evaluate Exit Condition
 
-Evaluate strictly after comparing Iteration `N` against Iteration `N - 1`:
+Apply the keep/stop criteria from
+[`/performance-optimization`](../performance-optimization/SKILL.md) across
+**both** tracks plus the fidelity invariant:
 
-- **STOP — Nothing left to improve**:
-  - All Core Web Vitals are within "Good" thresholds, no actionable insights,
-    render-blocking bottlenecks, long tasks, wasted bytes, or console errors
-    remain in the report.
-- **STOP — No measurable improvement (plateau)**:
-  - For `N >= 2`, the report shows **no measurable improvement** compared to
-    Iteration `N - 1` (all key metrics stayed flat within run-to-run noise or
-    regressed) and no remaining untested, high-confidence bottleneck exists.
-  - Revert any neutral or regressive changes from Iteration `N - 1` before
-    declaring the loop complete so the codebase keeps only proven wins.
-- **HALT — External blocker or correctness conflict**:
-  - Only stop early if the target URL is unreachable/blocked, Chrome DevTools
-    MCP fails, or a required optimization conflicts with product behavior or
-    tests and needs user input. Report the exact blocker.
-- **CONTINUE**:
-  - Actionable items remain in the Iteration `N` report and previous iterations
-    are still yielding progress (or `N === 1`). Proceed to Step 4.
+- **STOP — Budgets clean**: Track A and Track B meet their budgets, visual and
+  feature parity pass, and no actionable bottlenecks or console errors remain.
+- **STOP — Plateau**: For `N >= 2`, neither track shows measurable gain beyond
+  run-to-run noise vs. Iteration `N - 1`, and no untested high-confidence
+  bottleneck remains. Revert neutral/regressive edits from Iteration `N - 1`.
+- **HALT — Blocker or fidelity conflict**: URL unreachable, Chrome DevTools
+  MCP unavailable, or the only remaining fix would alter visual output or drop
+  a feature. Report clearly to the user.
+- **CONTINUE**: Actionable, fidelity-preserving improvements remain. Go to
+  Step 4.
 
-### Step 4: Consult `/modern-web-guidance` & Build Optimization Plan
+### Step 4: Delegate Optimization Planning to Specialist Skills
 
-Before modifying **any** HTML, CSS, or client-side JS:
+Before modifying any code:
 
-1. Run the `/modern-web-guidance` workflow (`search` with 2–5 word action-oriented
-   English queries for each web capability touched, then `retrieve` the matching
-   guide IDs). Examples of relevant patterns include:
-   - image optimization / fetch priority / responsive images
-   - `content-visibility` / lazy rendering
-   - font loading / `font-display` / layout shift prevention
-   - animations / view transitions / scroll-driven effects
-   - dialogs, popovers, tables, or accessibility fixes triggered by the report
-2. Draft a prioritized **Optimization Plan** covering **every** actionable item
-   in the Iteration `N` report:
-   - Rank by measured impact on the dominant bottleneck first (e.g., eliminate
-     LCP Resource Load Delay and Element Render Delay before shrinking bytes;
-     fix long tasks before micro-optimizations).
-   - Map each finding to the exact file(s), planned change, expected metric
-     impact, and applicable `/modern-web-guidance` pattern/fallback.
-   - Skip ideas already marked as failed/reverted in the attempt ledger unless
-     new evidence justifies revisiting them.
+1. Actively invoke `/modern-web-guidance` (`search` + `retrieve`) for every
+   HTML, CSS, or client-JS capability touched by the findings.
+2. Follow the optimization guidance of `/debug-optimize-lcp` (Track A),
+   [`/performance-optimization`](../performance-optimization/SKILL.md)
+   (bottleneck ranking, one isolated attribution at a time when needed, ledger
+   discipline), and every triggered **Conditional Specialist Skill** from the
+   orchestration table above.
+3. Build a prioritized Optimization Plan listing each target file, the owning
+   skill guiding the fix, the expected metric delta, and confirmation that
+   visual and functional output stays 100% identical. Skip ideas already marked
+   `reverted` in the Attempt Ledger unless new evidence justifies retrying them.
 
-### Step 5: Execute Fixes & Verify Correctness
+### Step 5: Execute Fixes & Verify
 
-1. Implement **all** items in the Iteration `N` optimization plan cleanly,
-   keeping changes strictly scoped to the reported findings.
-2. Honor every applicable `/modern-web-guidance` rule (including required
-   fallbacks for non-Baseline Widely Available features unless the project
-   defines a custom browser support policy).
-3. Verify correctness before re-measuring:
-   - Run the project's relevant tests, build, and lint checks so no optimization
-     breaks behavior or introduces static-analysis regressions.
-   - If the app serves built assets, rebuild (and restart the server if needed)
-     so the browser loads the exact updated bundle.
-4. Update the attempt ledger with every applied change.
+1. Apply the Iteration `N` plan strictly scoped to the measured bottlenecks,
+   honoring every rule and fallback from the invoked skills.
+2. Run relevant tests, lint, and build checks; confirm all affected features
+   still behave identically; rebuild/restart the server if served assets changed.
+3. Log every applied change in the Attempt Ledger.
 
 ### Step 6: Loop Back to Step 2
 
-Increment `N` to `N + 1` and return to **Step 2** under the **exact same
-measurement conditions** from Step 1.
+Increment `N` and re-run **both Track A and Track B** (including
+`take_screenshot` comparison vs. Iteration 1 baseline) under the exact same
+Step 1 conditions.
 
-- Compare Iteration `N + 1` against Iteration `N`.
-- **Keep** changes whose measured gains beat run-to-run noise with green tests.
-- **Revert** changes that are neutral (within noise), worse, or break tests,
-  and log them as `reverted` with the measured numbers and reason in the ledger.
-- Continue looping until the Step 3 exit condition is met.
+- **Keep** changes with measurable gains beyond noise, green tests, and
+  100% visual/feature parity.
+- **Revert** any change that is neutral, regressive, breaks tests, introduces
+  flicker, or changes visual/feature output, recording numbers and reason in
+  the Attempt Ledger.
+
+Repeat until a Step 3 exit condition is met.
 
 ## Report Structure
-
-Present each iteration's report concisely with this structure:
 
 ```markdown
 ## Performance Report — Iteration <N>
 
-**Target**: `<url>` | **Conditions**: `<emulation / cache / viewport>`
+**Target**: `<url>` | **Conditions**: `<emulation / viewport / cache>`
+**Skills Invoked**: `<core + triggered specialist skills>`
 
-### Metrics Summary
+### Track A — Initial Load & CWV (`reload: true`)
 
 | Metric | Baseline (Iter 1) | Previous (Iter N-1) | Current (Iter N) | Delta vs Prev | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -173,28 +219,25 @@ Present each iteration's report concisely with this structure:
 | Long Tasks | ... | ... | ... | ... | ... |
 | Console Errors | ... | ... | ... | ... | ... |
 
-### LCP Subparts Breakdown
+### Track B — Interactive & Graphics Rendering (`reload: false`)
 
-| Subpart | Time (ms) | % of LCP | Target |
-| --- | --- | --- | --- |
-| TTFB | ... | ... | ~40% |
-| Resource load delay | ... | ... | <10% |
-| Resource load duration | ... | ... | ~40% |
-| Element render delay | ... | ... | <10% |
+| Scenario | Avg FPS | p95 Frame (ms) | Dropped (>20ms) | Jank (>50ms) | Style / Layout / Paint / Composite (ms) | Visual Parity vs Baseline |
+| --- | --- | --- | --- | --- | --- | --- |
+| `<gesture>` | ... | ... | ... | ... | `... / ... / ... / ...` | Pass / Fail (`<file>`) |
 
 ### Findings & Bottlenecks
 
 1. ...
 
-### Optimization Plan (`/modern-web-guidance` Checked)
+### Optimization Plan
 
-1. `[file]` — fix description (guided by `/modern-web-guidance` `<topic>`)
+1. `[file]` — fix summary (guided by `<skill>`, visual/feature impact: none)
 
 ### Attempt Ledger
 
-| Iter | Change | Before → After | Verdict | Why |
-| --- | --- | --- | --- | --- |
-| ... | ... | ... | kept / reverted | ... |
+| Iter | Change | Before → After | Visual / Feature Parity | Verdict | Why |
+| --- | --- | --- | --- | --- | --- |
+| ... | ... | ... | Pass / Fail | kept / reverted | ... |
 
 ### Gate Decision
 
@@ -203,17 +246,17 @@ Present each iteration's report concisely with this structure:
 
 ## Rules
 
-- **Always measure via `/chrome-devtools` MCP**: Never claim a metric improved or
-  declare the loop done without fresh trace/network data from the current
-  iteration.
-- **Never skip `/modern-web-guidance`**: Consult it before implementing any
-  HTML, CSS, or client-side JS optimization, and apply required fallbacks.
-- **Finish the full report before re-looping**: Address every actionable item
-  in the Iteration `N` optimization plan, rebuild/verify correctness, then run
-  Iteration `N + 1`.
-- **Neutral is a revert**: Code kept for no measurable gain is maintenance debt.
-  Revert neutral or regressive changes and record them in the ledger.
-- **No shortcuts on quality**: Never silence linter/auditor rules, skip tests,
-  drop required functionality, or degrade accessibility to chase a metric.
-- **Stop honestly**: When metrics plateau or nothing actionable remains, stop
-  and present the final Baseline → Final summary and the full attempt ledger.
+- **Orchestrate—never duplicate**: Actively read and invoke the core and
+  triggered specialist skills instead of inventing or copying their rules here.
+- **Measure both load (`reload: true`) and interaction (`reload: false`)**:
+  Never declare an app fast from initial-load metrics alone, and always re-run
+  fresh traces each iteration.
+- **Real optimizations only**: Zero feature loss, zero animation stripping,
+  zero visual-quality degradation, zero resolution downgrades.
+- **Verify visual parity via `take_screenshot`**: Compare every interactive
+  state against Iteration 1 baseline screenshots; revert any flicker, clipping,
+  or style drift immediately.
+- **Neutral or parity-breaking is a revert**: Keep only proven, green,
+  fidelity-preserving wins and log every reverted attempt in the ledger.
+- **Stop honestly**: When budgets pass or metrics plateau, present the final
+  Baseline → Final summary across both tracks and the full Attempt Ledger.
