@@ -209,13 +209,17 @@ distort FPS:
    deterministic gesture, and run the stop snippet to capture clean
    `estimatedRefreshHz`, `targetFrameMs`, `avgFps`, `p95FrameMs`, `maxFrameMs`,
    `droppedFramesNative`, `droppedFrames60Hz`, `jankFrames`, and
-   `longAnimationFrames` without profiler distortion. (Pass the known display
-   refresh rate when testing under sustained severe jank.)
+   `longAnimationFrames` without profiler distortion. (Set `knownRefreshHz` in
+   the snippet when testing under sustained severe jank.)
 4. **CSS & compositor layer inspection**: Call `take_snapshot` to obtain the
    element `uid`, then call `get_css_styles` (`pageId`, `uid`,
    `computedProperties` for `transform`, `opacity`, `will-change`, `contain`,
    `content-visibility`, `filter`, `backdrop-filter`, `isolation`, `position`)
    on hot/janky elements.
+5. **Post-interaction console & browser Issues check**: Re-run
+   `list_console_messages` after exercising interactive panels, modals, or
+   forms to catch errors, warnings, and browser Issues that only fire when
+   interactive UI mounts (e.g., missing form labels or field `id`/`name`).
 
 Record raw metrics, deltas vs. Iteration `N - 1` (and vs. Baseline `1`), and
 visual parity status in the report. Repeat a measurement if results look noisy.

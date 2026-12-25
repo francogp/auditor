@@ -6,10 +6,12 @@ Measurement-only snippets for **Track B (`reload: false`)** in [`SKILL.md`](../S
 
 ## Start Sampler
 
-Run immediately before the tight deterministic gesture:
+Run immediately before the tight deterministic gesture (optionally replace
+`knownRefreshHz = null` with a known panel rate, e.g., `120`, when measuring
+under sustained severe jank):
 
 ```js
-() => {
+(knownRefreshHz = null) => {
   window.__perfLoopSampler?.stop?.();
   const state = {
     active: true,
@@ -57,13 +59,17 @@ Run immediately before the tight deterministic gesture:
     const totalMs = sorted.reduce((acc, d) => acc + d, 0);
     const p10Idx = Math.floor(sorted.length * 0.1);
     const p95Idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95));
+    const hasKnownHz =
+      typeof knownRefreshHz === 'number' && Number.isFinite(knownRefreshHz) && knownRefreshHz > 0;
     // Use p10 (fastest steady frames) snapped to standard refresh rates so sustained
     // 30 fps jank on a 60 Hz display is not misclassified as a 30 Hz panel.
     const refFrameMs = sorted.length > 0 ? sorted[p10Idx] : 16.67;
     const rawHz = refFrameMs > 0 ? 1000 / refFrameMs : 60;
     const standardRates = [60, 75, 90, 120, 144, 165, 240];
     const snapped = standardRates.find((r) => Math.abs(rawHz - r) / r <= 0.12);
-    const estimatedRefreshHz = snapped ?? Math.max(60, Math.round(rawHz));
+    const estimatedRefreshHz = hasKnownHz
+      ? Math.round(knownRefreshHz)
+      : (snapped ?? Math.max(60, Math.round(rawHz)));
     const targetFrameMs = Number((1000 / estimatedRefreshHz).toFixed(2));
     return {
       frames: sorted.length,
