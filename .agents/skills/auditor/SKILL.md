@@ -168,9 +168,9 @@ graph TD
 
 ### 19. Vector Semantic Duplication Architecture (`validate_similar_code`)
 
-- Detects semantic clones via Fallow embeddings (`jina-embeddings-v2-base-code`) on **Candle CPU** (CPU-only, no GPU/CUDA) with `--threads ${os.availableParallelism()}`.
-- Caches persist in `%LOCALAPPDATA%\fallow\similar-code` (Windows) or `~/.cache/fallow/similar-code` (Linux).
-- Bypassed cleanly in `speed=light` (`npm run auditor:lint`) and production deployment builds (`AUDITOR_ENV=production` via `npm run build:deploy`). Skipping vector analysis in local development is strictly prohibited.
+- Detects semantic clones via Fallow embeddings (`jina-embeddings-v2-base-code`) on **Candle CPU** (CPU-only, no GPU/CUDA) with `--threads ${os.availableParallelism()}`. Caches persist in `%LOCALAPPDATA%\fallow\similar-code` (Windows) or `~/.cache/fallow/similar-code` (Linux); Fallow 4+ isolates vectors under `vectors/fallow-4/v2` (`embedding_semantics_version: 2`).
+- **Cold-Cache Rebuild & Anti-Kill Mandate**: On fresh machines or after upgrading `fallow` / `fallow-similar-code` across embedding versions (e.g. `v3` → `v4`), the **first** run of `auditor:full`, `npm run build`, or `npm run auditor:similar-code` embeds the entire repo silently on CPU (**~5–10+ min**, high CPU, ~700 MB RAM). **NEVER kill** it for quiet stdout — check `Get-Process -Name "*fallow*"` (Windows) or `ps aux | grep fallow` (Linux/macOS) first; if `fallow-similar-code` is accumulating CPU, let it finish (`NotificationTimeoutSeconds: 300+`).
+- Bypassed cleanly in `speed=light` (`npm run auditor:lint`) and `AUDITOR_ENV=production` (`npm run build:deploy`). Skipping via `AUDITOR_SKIP_SIMILAR_CODE_VECTOR_ANALYSIS=true` / `AUDIT_SKIP_SIMILAR=1` in local dev to avoid a cold cache is prohibited.
 
 ### 20. Fallow 100% Error Severity & Holistic Refactoring Targets
 - All Fallow findings map strictly to `severity: 'error'`. Downgrading to warning is prohibited.
@@ -207,7 +207,7 @@ graph TD
 | Inspect failure details | `npm run auditor:next` / `auditor:findings` | Re-running `auditor` / `build` just to read errors |
 | Verify single repaired suite | `npm run auditor suite=<id>` | `auditor:full` or `build` on every fix iteration |
 | Task complete (no dist build) | `npm run auditor` | `auditor:setup`, `auditor:lint`, `auditor:md`, or `auditor:fallow` before/after |
-| Release / final build w/ tests | `npm run test:coverage` (once) -> `npm run build` (once) | `npm test` before `test:coverage`, or `auditor:lint` / `auditor` / `auditor:full` / `auditor:md` / `auditor:post-build` around `build` |
+| Release / final build w/ tests | `npm run test:coverage` (once) -> `npm run build` (once; allow 5–10+ min silent warm-up if Fallow 4 vector cache is cold) | `npm test` before `test:coverage`, killing `fallow-similar-code` while CPU is active, or `auditor:lint` / `auditor` / `auditor:full` / `auditor:md` / `auditor:post-build` around `build` |
 
 - 📘 **Full Speed Engine & Build Chaining Guide**: See [speed-and-execution-tiers-guide.md](./references/speed-and-execution-tiers-guide.md).
 
