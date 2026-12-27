@@ -28,7 +28,7 @@ export declare function isDestructiveGitCommand(commandLine: string): {
  * Evaluates whether a command line violates Windows PowerShell execution hygiene
  * (unconditional ';' chaining, '&&' on Windows PowerShell 5.1, or redundant script chains).
  */
-export declare function evaluateCommandExecutionHygiene(commandLine: string, platform?: NodeJS.Platform): {
+export declare function evaluateCommandExecutionHygiene(commandLine: string, platform?: NodeJS.Platform, cwd?: string): {
   readonly blocked: boolean;
   readonly reason?: string;
 };

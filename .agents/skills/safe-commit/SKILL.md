@@ -74,14 +74,17 @@ graph TD
     subgraph LOOP ["🔁 Phase 2 — Active Repair Loop (Workspace)"]
         direction TB
         T["2.1 Tests & Coverage\n(npm run test:coverage / test / Skip)"] -->|"Pass or Coverage Skip"| B["2.2 The Master Build Gate\nnpm run build\n(auditor:full [incl. fallow, md, lint] + compile + post-build)"]
+        B -->|"Pass"| E["2.3 E2E Tests\n(npm run test:e2e / Skip if absent)"]
 
         T -->|"Tests Fail / Low Coverage"| REPAIR["🛠️ Repair:\n1. npm run auditor:fix\n2. Code & test edits"]
         B -->|"Exit Code != 0 / Error"| REPAIR
+        E -->|"E2E Fail"| REPAIR
         REPAIR -->|"src/ or tests/ changed"| T
         REPAIR -->|"Only docs/styles/config changed"| B
+        REPAIR -->|"Only e2e/ changed"| E
     end
 
-    B -->|"Exit 0 ✅"| EXIT_GATE["✅ Loop Exit"]
+    E -->|"Exit 0 or Skip ✅"| EXIT_GATE["✅ Loop Exit"]
     EXIT_GATE --> A3["Phase 3\nDocumentation Alignment\n+ Lessons (learn-with-docs)"]
     A3 -->|"Updates / Lessons Identified"| STOP1{"🛑 USER APPROVES\nlearning_proposal.md?"}
     STOP1 -->|Approved| A4["Phase 4\nSingle Atomic Certified Commit\n+ Conditional auditor:md\n+ Atomic Tag (No Auto-Push)"]
@@ -214,13 +217,13 @@ This phase audits test coverage for modified logic and captures a zero-commit sa
 
 ## Phase 2: Active Verification & Repair Loop 🔁
 
-You must execute the 2 sequential gates without redundant sub-commands. (`validate_fallow`, `validate_similar_code`, `auditor:md`, `oxfmt`, and `oxlint` all run inside `npm run build` via `auditor:full`; do NOT run them separately before or after `npm run build`.)
+You must execute the sequential gates without redundant sub-commands. (`validate_fallow`, `validate_similar_code`, `auditor:md`, `oxfmt`, and `oxlint` all run inside `npm run build` via `auditor:full`; do NOT run them separately before or after `npm run build`.)
 
 ### 2.1 Dynamic Test Suite & Coverage Gate (`npm run test:coverage` / `npm test` / Skip)
 
 - **Dynamic Configuration Check**: Consult `.auditor/audit.config.ts` (`config.testCoverage`):
   - **Coverage Active (`testCoverage.enabled !== false && testCoverage.enforceInAudit !== false`)**:
-    Run `npm run test:coverage` (or `vp test run --coverage`) **once** (never run `npm test` beforehand). 100% of automated unit and integration suites must pass AND emit a freshly updated `scratch/coverage/coverage-final.json` (or configured `testCoverage.path`) artifact for the upstream auditor.
+    Run `npm run test:coverage` (or `vp test run --coverage`) **once** (never run `npm test` beforehand — E2E suites declared as `test:e2e` run in Gate 2.3 after `dist/` is built). 100% of automated unit and integration suites must pass AND emit a freshly updated `scratch/coverage/coverage-final.json` (or configured `testCoverage.path`) artifact for the upstream auditor.
   - **Coverage Inactive / Disabled (`testCoverage.enabled === false || testCoverage.enforceInAudit === false`)**:
     The coverage reporting requirement is dynamically marked as **`[SKIPPED]`**. Run `npm run test` (or `npm test`) to verify that 100% of test suites pass without coverage instrumentation overhead.
   - **No Tests Declared / Deactivated**:
@@ -235,15 +238,22 @@ You must execute the 2 sequential gates without redundant sub-commands. (`valida
   3. **Post-build Artifact Audit (`auditor:post-build` / `phase=post-build`)**: Evaluates chunk budgets, entrypoint types, and distribution hygiene in `dist/`.
 - Strict exit code 0. Zero bypasses. (Only run `npm run auditor:fallow` as a diagnostic drill-down if `validate_fallow` fails during `build`.)
 
+### 2.3 End-to-End Test Gate (if `scripts["test:e2e"]` is declared)
+
+- **Dynamic Script Check**: Inspect `package.json` (`scripts["test:e2e"]`):
+  - **If `scripts["test:e2e"]` is declared** (and was not already executed by Gate 2.1): run the declared `test:e2e` npm script **after Gate 2.2 (`npm run build`)** so Playwright / E2E tests verify the freshly built production bundle in `dist/`. 100% of E2E tests must pass with exit code 0.
+  - **If `scripts["test:e2e"]` is not declared**: mark Gate 2.3 as **`[SKIPPED]`** and advance immediately to Phase 3.
+
 ### Repair Protocol (on ANY Gate Failure)
 
 1. **Inspect & Auto-Repair**: Use `npm run auditor:next` / `npm run auditor:findings` on `scratch/audits/latest_audit.json`, then run `npm run auditor:fix` for auto-fixable issues.
 2. **Manual Repair & Targeted Re-check**: Fix remaining defects and verify the failed suite (`npm run auditor task=<id>`) before re-running the heavy gate.
 3. **Zero-Redundancy Loop Restart**:
-   - If the repair modified `src/` or `tests/`, restart from **Gate 2.1** (`test:coverage` -> `build`).
-   - If the repair ONLY touched docs, styles, or configs (and Gate 2.1 already passed on the current `src/`/`tests/`), resume directly at **Gate 2.2** (`npm run build`).
+   - If the repair modified `src/` or `tests/`, restart from **Gate 2.1** (`test:coverage` -> `build` -> `test:e2e` if present).
+   - If the repair ONLY touched docs, styles, or configs (and Gate 2.1 already passed on the current `src/`/`tests/`), resume directly at **Gate 2.2** (`npm run build` -> `test:e2e` if present).
+   - If the repair ONLY touched `e2e/` specs, re-run **Gate 2.3** (the project's `test:e2e` script).
 
-**✓ Completion gate**: Gates 2.1 and 2.2 passed consecutively on the final code. Mark Phase 2 `[x]` in `task.md`. Proceed to Phase 3.
+**✓ Completion gate**: Gates 2.1, 2.2, and 2.3 (or `[SKIPPED]` when `test:e2e` is absent) passed consecutively on the final code. Mark Phase 2 `[x]` in `task.md`. Proceed to Phase 3.
 
 ---
 
@@ -371,13 +381,14 @@ Every completed safe-commit run MUST finish with the standardized Markdown repor
 - **Message**: `<commit-title>`
 - **Modified Files**: `<count>` files
 
-### Quality Gates Verified (3/3)
+### Quality Gates Verified (4/4)
 
 | Gate | Description                                                                        |        Status        |
 | :--- | :--------------------------------------------------------------------------------- | :------------------: |
 | 0.0  | `npm run auditor:setup` (Pre-Flight Setup, Config Ratchet & Satellites)            | ✅ Passed (Exit 0)   |
-| 2.1  | `npm run test:coverage` (Automated Tests & Dynamic Coverage)                       |  ✅ Passed / Skip    |
+| 2.1  | `npm run test:coverage` (Automated Unit/Integration Tests & Dynamic Coverage)      |  ✅ Passed / Skip    |
 | 2.2  | `npm run build` (Master Build: `auditor:full` [incl. Fallow] + Compile + Post-Build) | ✅ Passed (Exit 0)   |
+| 2.3  | `npm run test:e2e` (E2E Tests against freshly built `dist/`, if declared)          |  ✅ Passed / Skip    |
 
 ### Remote Publishing (Git Push)
 

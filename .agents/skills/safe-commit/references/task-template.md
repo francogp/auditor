@@ -17,13 +17,14 @@
   - [ ] Code-Only Safety Backup (`git diff HEAD --output=scratch/backups/pre_audit_backup.patch -- "*.ts" "*.vue" "*.js" "*.scss" "*.css" "*.sql" ":!*.json"`)
   - [ ] Version Bump Decision (If explicit in prompt: apply requested canonical type; if unspecified/ambiguous: display analysis table in chat & prompt via `ask_question`; run `version:bump`)
   - [ ] Pre-draft commit message (The Elegant Protocol synthesis in `task.md`)
-- [ ] **Phase 2: Active Verification & Repair Loop 🔁 (Exits ONLY on Gates 2.1 & 2.2 Passing)**
+- [ ] **Phase 2: Active Verification & Repair Loop 🔁 (Exits ONLY on Gates 2.1, 2.2 & 2.3 Passing)**
   - [ ] **Loop Cycle Checks (No redundant sub-commands)**:
-    - [ ] `npm run test:coverage` (Gate 2.1: 100% test suites passing + freshly emitted `scratch/coverage/coverage-final.json` artifact; skip re-running if `src/` and `tests/` were unchanged)
+    - [ ] `npm run test:coverage` (Gate 2.1: 100% unit/integration suites passing + freshly emitted `scratch/coverage/coverage-final.json` artifact; skip re-running if `src/` and `tests/` were unchanged)
     - [ ] `npm run build` 🔒 **THE MASTER BUILD GATE** (Gate 2.2: STRICT Exit Code 0 — atomic single run chaining `auditor:full` [incl. `validate_fallow`, `validate_similar_code`, `auditor:md`, `oxlint`, `oxfmt`], compilation, and `auditor:post-build`)
+    - [ ] `test:e2e` script (Gate 2.3: E2E tests against built `dist/` if `scripts["test:e2e"]` is declared in `package.json`; mark `[SKIPPED]` if absent)
   - [ ] **Loop Repair Action (Triggered on ANY failure above)**:
     - [ ] `npm run auditor:fix` / manual fixes applied (`task=<id>` verified)
-    - [ ] Re-run Gate 2.1 (only if `src/` or `tests/` changed) + Gate 2.2 until exit code 0
+    - [ ] Re-run Gate 2.1 (only if `src/` or `tests/` changed) + Gate 2.2 + Gate 2.3 (if `test:e2e` present) until exit code 0
 - [ ] **Phase 3: Documentation Alignment, Lessons Extraction & 🛑 Hard Stop**
   - [ ] Step 3.1: Workspace cleanup (Clean temporary files from `scratch/`, keeping `scratch/backups/`)
   - [ ] Step 3.2: Create/Update `<appDataDir>/brain/<conversation-id>/walkthrough.md` (Informative record, `RequestFeedback: false`)
@@ -58,5 +59,6 @@
 - **Loop Iteration Count**: `0`
 - **test:coverage (Tests & Dynamic Coverage)**: `PENDING (100% PASS OR SKIPPED)`
 - **npm run build (THE MASTER GATE: auditor:full + compile + auditor:post-build)**: `PENDING (MUST BE EXIT 0)`
+- **npm run test:e2e (Gate 2.3: E2E tests if declared)**: `PENDING (PASS OR SKIPPED)`
 - **Repairs Applied**:
   - `(none yet)`

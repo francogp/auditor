@@ -101,7 +101,22 @@ function splitUnquotedCommandSegments(cmd) {
 function isSetupOrGuardSegment(seg) {
 	return /^(?:Set-Location|cd|Push-Location|New-Item|mkdir|if\s*\(\s*\$(?:\?|LASTEXITCODE))/i.test(seg.trim());
 }
-function findRedundantCommandPair(cmd) {
+function packageHasSeparateE2eTests(rootDir = process.cwd()) {
+	try {
+		const pkgPath = path.join(rootDir, "package.json");
+		if (!fsSync.existsSync(pkgPath)) return false;
+		const scripts = JSON.parse(fsSync.readFileSync(pkgPath, "utf-8")).scripts;
+		if (!scripts) return false;
+		const e2eScript = scripts["test:e2e"];
+		const covScript = scripts["test:coverage"];
+		if (typeof e2eScript !== "string" || e2eScript.trim().length === 0) return false;
+		if (typeof covScript === "string" && /\b(?:test:e2e|playwright)\b/i.test(covScript)) return false;
+		return true;
+	} catch {
+		return false;
+	}
+}
+function findRedundantCommandPair(cmd, cwd = process.cwd()) {
 	const hasFix = /\bnpm\s+run\s+auditor:fix\b/i.test(cmd);
 	const hasFmt = /\bnpm\s+run\s+fmt\b/i.test(cmd);
 	const hasLint = /\bnpm\s+run\s+auditor:lint\b/i.test(cmd);
@@ -112,14 +127,14 @@ function findRedundantCommandPair(cmd) {
 	if (hasFix && hasFmt) return "\"auditor:fix\" already formats; do not chain \"fmt\" after it.";
 	if (hasFmt && (hasLint || hasAuditor || hasBuild)) return "\"fmt\" is already included in auditor:lint / auditor / build; remove \"npm run fmt\".";
 	if ((hasLint || hasAuditor) && hasBuild) return "\"npm run build\" already runs \"auditor:full\"; do not chain auditor:lint/auditor with build.";
-	if (hasTest && hasTestCov) return "\"npm run test:coverage\" already runs all tests; do not run \"npm test\" before it.";
+	if (hasTest && hasTestCov && !packageHasSeparateE2eTests(cwd)) return "\"npm run test:coverage\" already runs all unit tests; do not run \"npm test\" before it.";
 	return null;
 }
 /**
 * Evaluates whether a command line violates Windows PowerShell execution hygiene
 * (unconditional ';' chaining, '&&' on Windows PowerShell 5.1, or redundant script chains).
 */
-function evaluateCommandExecutionHygiene(commandLine, platform = process.platform) {
+function evaluateCommandExecutionHygiene(commandLine, platform = process.platform, cwd = process.cwd()) {
 	const trimmed = commandLine.trim();
 	if (!trimmed) return { blocked: false };
 	const segments = splitUnquotedCommandSegments(trimmed);
@@ -136,7 +151,7 @@ function evaluateCommandExecutionHygiene(commandLine, platform = process.platfor
 		};
 		if (/^(?:npm|vp|node|git)\b/i.test(seg.text)) execSegCount++;
 	}
-	const redundantReason = findRedundantCommandPair(segments.map((s) => s.unquotedText).join(" "));
+	const redundantReason = findRedundantCommandPair(segments.map((s) => s.unquotedText).join(" "), cwd);
 	if (redundantReason) return {
 		blocked: true,
 		reason: `[EXECUTION HYGIENE GATE] Redundant command chain blocked: ${redundantReason}`
@@ -308,6 +323,7 @@ function buildPreventDestructiveGitScript(primaryBranch = null) {
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const GOVERNED_SATELLITE_FILES = ${JSON.stringify(GOVERNED_SATELLITE_FILES, null, 2)};
 const GOVERNED_SATELLITE_FILES_SET = new Set(GOVERNED_SATELLITE_FILES);
@@ -484,8 +500,25 @@ function checkExecutionHygiene(cmd) {
   if (hasFix && hasFmt) return '[EXECUTION HYGIENE GATE] Redundant chain: "auditor:fix" already formats; do not chain "fmt".';
   if (hasFmt && (hasLint || hasAuditor || hasBuild)) return '[EXECUTION HYGIENE GATE] Redundant chain: "fmt" is already included in auditor:lint / auditor / build.';
   if ((hasLint || hasAuditor) && hasBuild) return '[EXECUTION HYGIENE GATE] Redundant chain: "npm run build" already runs "auditor:full".';
-  if (hasTest && hasTestCov) return '[EXECUTION HYGIENE GATE] Redundant chain: "npm run test:coverage" already runs all tests.';
+  if (hasTest && hasTestCov && !hasSeparateE2eTests()) return '[EXECUTION HYGIENE GATE] Redundant chain: "npm run test:coverage" already runs all unit tests.';
   return null;
+}
+
+function hasSeparateE2eTests() {
+  try {
+    const pkgPath = path.join(process.cwd(), 'package.json');
+    if (!fs.existsSync(pkgPath)) return false;
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+    const scripts = pkg && pkg.scripts;
+    if (!scripts) return false;
+    const e2eScript = scripts['test:e2e'];
+    const covScript = scripts['test:coverage'];
+    if (typeof e2eScript !== 'string' || e2eScript.trim().length === 0) return false;
+    if (typeof covScript === 'string' && /\\b(?:test:e2e|playwright)\\b/i.test(covScript)) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function main() {

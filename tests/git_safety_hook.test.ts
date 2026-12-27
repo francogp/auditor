@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -386,6 +386,67 @@ describe('gitSafetyHook', () => {
       expect(
         evaluateCommandExecutionHygiene('git commit -m "avoid npm run fmt; npm run build"').blocked
       ).toBe(false);
+    });
+
+    it('allows npm test + test:coverage when package.json declares separate test:e2e, and blocks it when unit-only (CANARY)', () => {
+      const e2eDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-hook-e2e-'));
+      const unitOnlyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-hook-unit-'));
+      const hookDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-hook-script-'));
+      try {
+        fs.writeFileSync(
+          path.join(e2eDir, 'package.json'),
+          JSON.stringify({
+            name: 'e2e-app',
+            scripts: {
+              test: 'vp test run && npm run test:e2e',
+              'test:coverage': 'vp test --coverage',
+              'test:e2e': 'playwright test'
+            }
+          }),
+          'utf-8'
+        );
+        fs.writeFileSync(
+          path.join(unitOnlyDir, 'package.json'),
+          JSON.stringify({
+            name: 'unit-only-app',
+            scripts: {
+              test: 'vp test run',
+              'test:coverage': 'vp test --coverage'
+            }
+          }),
+          'utf-8'
+        );
+
+        const cmd = 'npm test ; if ($LASTEXITCODE -eq 0) { npm run test:coverage }';
+        expect(evaluateCommandExecutionHygiene(cmd, 'win32', e2eDir).blocked).toBe(false);
+        expect(evaluateCommandExecutionHygiene(cmd, 'win32', unitOnlyDir).blocked).toBe(true);
+
+        syncGitSafetyHook(hookDir);
+        const hookScript = path.join(hookDir, '.agents', 'scripts', 'prevent_destructive_git.js');
+        const payload = JSON.stringify({
+          toolCall: { name: 'run_command', args: { CommandLine: cmd } }
+        });
+
+        const e2eOut = execFileSync(process.execPath, [hookScript], {
+          input: payload,
+          cwd: e2eDir,
+          encoding: 'utf-8'
+        });
+        expect((JSON.parse(e2eOut) as { decision: string }).decision).toBe('allow');
+
+        const unitOut = execFileSync(process.execPath, [hookScript], {
+          input: payload,
+          cwd: unitOnlyDir,
+          encoding: 'utf-8'
+        });
+        const unitParsed = JSON.parse(unitOut) as { decision: string; reason?: string };
+        expect(unitParsed.decision).toBe('deny');
+        expect(unitParsed.reason).toContain('test:coverage');
+      } finally {
+        fs.rmSync(e2eDir, { recursive: true, force: true });
+        fs.rmSync(unitOnlyDir, { recursive: true, force: true });
+        fs.rmSync(hookDir, { recursive: true, force: true });
+      }
     });
   });
 
