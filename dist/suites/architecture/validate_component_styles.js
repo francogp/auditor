@@ -9,7 +9,7 @@ import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } f
 import { toPosixRelative } from "../../core/safePath.js";
 import { tryCatchSync } from "../../core/safeUtils.js";
 import { stripComments } from "../../core/scannerUtils.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
+import { parseVueSfc } from "../../core/vueSfcParser.js";
 import { getEffectiveGlobalUtilityClasses } from "./validate_dead_css.js";
 // src/suites/architecture/validate_component_styles.ts
 /**
@@ -289,7 +289,7 @@ function auditVueComponent(file, projectRoot, srcDir, trackScssFile, config, aud
 		}
 	}
 	auditor.runSubAuditorSync("broken-style-link", () => {
-		const parsed = parseVueSfcBlocks(content);
+		const parsed = parseVueSfc(content);
 		for (const style of parsed.styles) {
 			const srcPath = typeof style.attributes["src"] === "string" ? style.attributes["src"] : void 0;
 			if (srcPath) {
@@ -310,7 +310,7 @@ function auditVueComponent(file, projectRoot, srcDir, trackScssFile, config, aud
 			message: `Illegal '// ' + 'style-inherited' directive detected. Scoped styles in Vue 3 do not penetrate child components; each SFC must declare or explicitly link its own styles.`
 		}, "banned-style-inherited", "style-inherited");
 	});
-	const sfc = parseVueSfcBlocks(content);
+	const sfc = parseVueSfc(content);
 	auditor.runSubAuditorSync("ad-hoc-button-styles", () => {
 		auditButtonGovernance(relPath, content, sfc.styles, config, auditor);
 	});

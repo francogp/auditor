@@ -79,6 +79,9 @@ function parseVueSfcBlocks(sfcContent) {
 		styles
 	};
 }
+function parseVueSfc(sfcContent) {
+	return parseVueSfcBlocks(sfcContent);
+}
 /**
 * Extracts concatenated inner script content from all script blocks in a Vue SFC.
 * Returns null if the SFC contains no script blocks.
@@ -95,4 +98,4 @@ function extractSfcScriptContent(sfcContent) {
 function extractVueScriptOrRaw(relPath, content) {
 	return relPath.endsWith(".vue") ? extractSfcScriptContent(content) : content;
 }
-export { VUE_SFC_BLOCK_TAGS, extractSfcScriptContent, extractVueScriptOrRaw, parseVueSfcBlocks as parseVueSfc, parseVueSfcBlocks };
+export { VUE_SFC_BLOCK_TAGS, extractSfcScriptContent, extractVueScriptOrRaw, parseVueSfc, parseVueSfcBlocks };

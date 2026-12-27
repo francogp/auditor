@@ -118,7 +118,8 @@ function handleDupesInspect(projectRoot, fp, isJson) {
 		console.error(styleText("red", "[Error] You must specify a fingerprint: auditor:dupes inspect <fingerprint>"));
 		process.exit(1);
 	}
-	const group = runFallowJson("dupes", [], projectRoot).clone_groups.find((g) => g.fingerprint === fp || g.fingerprint === `dup:${fp}`);
+	const matchingFinding = runFallowJson("duplication", [], projectRoot).findings.find((entry) => entry.rule === "code-duplication" && (entry.details.fingerprint === fp || entry.details.fingerprint === `dup:${fp}`));
+	const group = matchingFinding?.rule === "code-duplication" ? matchingFinding.details : void 0;
 	if (!group) {
 		console.error(styleText("red", `[Error] Clone group not found for fingerprint: "${fp}".`));
 		process.exit(1);

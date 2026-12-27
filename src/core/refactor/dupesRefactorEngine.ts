@@ -124,21 +124,25 @@ export class DupesRefactorEngine extends BaseRefactorEngine<
       return cached;
     }
     const dupes = runFallowJson<FallowDupesOutput>(
-      'dupes',
+      'duplication',
       ['--min-occurrences', String(effectiveMin)],
       this.projectRoot
     );
 
     const dead = tryOrNull(() =>
-      runFallowJson<FallowDeadCodeOutput>('dead-code', ['--include-dupes'], this.projectRoot)
+      runFallowJson<FallowDeadCodeOutput>('dead-code', [], this.projectRoot)
     );
     const deadFiles = new Set(
-      dead ? dead.unused_files.map((f) => toPosixRelative(this.projectRoot, f.path)) : []
+      (dead?.findings ?? [])
+        .filter((f) => f.rule === 'unused-file')
+        .map((f) => toPosixRelative(this.projectRoot, f.location.path))
     );
 
     const candidates: TriagedCloneCandidate[] = [];
 
-    for (const g of dupes.clone_groups) {
+    for (const entry of dupes.findings ?? []) {
+      if (entry.rule !== 'code-duplication') continue;
+      const g = entry.details;
       const validInstances: readonly FallowInstance[] = g.instances.filter((i) => {
         const rel = toPosixRelative(this.projectRoot, i.file);
         return this.isPathScannable(rel);
@@ -160,10 +164,10 @@ export class DupesRefactorEngine extends BaseRefactorEngine<
         tokenCount: g.token_count,
         lineCount: g.line_count,
         occurrenceCount: validInstances.length,
-        spread: g.spread ?? 0,
+        spread: g.spread,
         files,
         instances: validInstances,
-        suggestedName: g.suggested_name,
+        suggestedName: g.suggested_name ?? undefined,
         isDeadCodeTarget: isDead
       });
     }

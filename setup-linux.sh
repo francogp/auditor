@@ -302,7 +302,7 @@ FALLOW_BIN="$SCRIPT_DIR/node_modules/fallow/bin/fallow"
 if [ -f "$FALLOW_BIN" ]; then
     echo "  [+] Verifying similar-code vector model status..."
     STATUS_JSON=$(node "$FALLOW_BIN" similar-code status --format json 2>/dev/null || echo "{}")
-    if echo "$STATUS_JSON" | grep -q '"model_ready":true'; then
+    if echo "$STATUS_JSON" | grep -Eq '"model_ready":[[:space:]]*true'; then
         echo "  [OK] Similar-code AI embedding model verified and ready."
     else
         echo "  [+] Downloading and initializing AI embedding model (jina-embeddings-v2-base-code)..."

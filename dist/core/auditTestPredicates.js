@@ -10,7 +10,7 @@ import { normalizePosixPath } from "./reportUtils.js";
 const TEST_FILE_REGEX = /\.(?:test|spec)\./;
 function hasTestFileExtensionOrPattern(base, customPatterns) {
 	if (TEST_FILE_REGEX.test(base)) return true;
-	return customPatterns.some((pat) => base.includes(pat.toLowerCase()));
+	return customPatterns ? customPatterns.some((pat) => base.includes(pat.toLowerCase())) : false;
 }
 function matchesConfiguredOrFallbackTestRoots(norm, configuredRoots) {
 	if (matchesAnyRoot(norm, configuredRoots)) return true;
@@ -26,11 +26,11 @@ function isTestPath(filePath, projectRoot) {
 	const norm = normalizePosixPath(filePath).toLowerCase();
 	const base = norm.split("/").pop() || "";
 	const config = getAuditConfig(projectRoot);
-	if (hasTestFileExtensionOrPattern(base, config?.paths?.testFilePatterns ?? [])) return true;
+	if (hasTestFileExtensionOrPattern(base, config.paths.testFilePatterns)) return true;
 	return matchesConfiguredOrFallbackTestRoots(norm, [
-		...config.paths.testRoots ?? [],
-		...config.paths.e2eRoots ?? [],
-		...config.paths.integrationRoots ?? []
+		...config.paths.testRoots,
+		...config.paths.e2eRoots,
+		...config.paths.integrationRoots
 	]);
 }
 /**
@@ -38,7 +38,7 @@ function isTestPath(filePath, projectRoot) {
 * honoring config.paths.includeTestsInCodeAudit.
 */
 function isTestFileForCodeAudit(filePath, projectRoot) {
-	if (getAuditConfig(projectRoot)?.paths?.includeTestsInCodeAudit) return false;
+	if (getAuditConfig(projectRoot).paths.includeTestsInCodeAudit) return false;
 	return isTestPath(filePath, projectRoot);
 }
 export { isTestFileForCodeAudit, isTestPath };

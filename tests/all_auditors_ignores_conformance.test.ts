@@ -181,13 +181,12 @@ describe('Universal Ignores & Exemptions Conformance (All Sub-Auditors)', () => 
 
       const { HtmlValidateAuditor } =
         await import('../src/suites/architecture/validate_html_validate.ts');
-      const { ValidateStylelintAuditor } =
-        await import('../src/suites/architecture/validate_stylelint.ts');
+      const { StylelintAuditor } = await import('../src/suites/architecture/validate_stylelint.ts');
       const { ValidatePackageHygieneAuditor } =
         await import('../src/suites/architecture/validate_package_hygiene.ts');
 
       const htmlAuditor = new HtmlValidateAuditor({ projectRoot: tempDir });
-      const stylelintAuditor = new ValidateStylelintAuditor({ projectRoot: tempDir });
+      const stylelintAuditor = new StylelintAuditor({ projectRoot: tempDir });
       const pkgAuditor = new ValidatePackageHygieneAuditor({ projectRoot: tempDir });
 
       // 1. HTML Auditor must honor htmlValidate ignores & exemptions

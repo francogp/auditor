@@ -112,6 +112,7 @@ export declare function formatDoctorRemediation(remediation?: {
 } | string): string;
 export declare function validateFallowDoctorResults(parsed: FallowDoctorOutput, auditor: ValidateFallowConfigAuditor): void;
 export declare function validateFallowWorkspaceDiagnostics(diagnostics: readonly FallowWorkspaceDiagnosticItem[] | undefined, auditor: ValidateFallowConfigAuditor, config?: FallowConfigSchema): boolean;
+export declare const FALLOW_STRICT_V4_ERROR_RULES: readonly ["duplicate-export", "dynamic-segment-name-conflict", "high-cognitive-complexity", "high-crap-score", "high-cyclomatic-complexity", "long-file", "misconfigured-dependency-override", "route-collision", "unresolved-catalog-reference", "unresolved-import", "unused-class-member", "unused-enum-member"];
 export declare function projectFallowConfigFromAuditConfig(auditConfig: ReturnType<typeof getAuditConfig>): Partial<FallowConfigSchema>;
 export declare function validateUndeclaredFallowEntries(config: FallowConfigSchema, auditor: ValidateFallowConfigAuditor): boolean;
 export interface ValidateFallowConfigOptions {

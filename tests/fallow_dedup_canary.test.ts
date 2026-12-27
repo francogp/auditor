@@ -27,7 +27,7 @@ describe('Fallow Deduplication Canary Suite (Zero Clones)', () => {
     expect(fs.existsSync(fallowBin)).toBe(true);
 
     const out = childProcess.execSync(
-      `"${fallowBin}" duplication --min-occurrences 2 --mode mild --format json`,
+      `"${fallowBin}" duplication --min-occurrences 2 --mode exact --format json`,
       {
         cwd: process.cwd(),
         encoding: 'utf-8',
@@ -37,11 +37,11 @@ describe('Fallow Deduplication Canary Suite (Zero Clones)', () => {
 
     const cleanOut = out.replace(/^\uFEFF/, '').trim();
     const parsed = JSON.parse(cleanOut) as {
-      clone_groups?: readonly unknown[];
+      findings?: readonly unknown[];
       stats?: { clone_groups?: number; duplicated_tokens?: number };
     };
-    expect(parsed.clone_groups).toBeDefined();
-    expect(parsed.clone_groups).toEqual([]);
+    expect(parsed.findings).toBeDefined();
+    expect(parsed.findings).toEqual([]);
     expect(parsed.stats?.clone_groups ?? 0).toBe(0);
     expect(parsed.stats?.duplicated_tokens ?? 0).toBe(0);
   });

@@ -13,7 +13,7 @@ import { hasPackageDependency } from "../../core/packageJson.js";
 import { isPathExempt } from "../../core/reportUtils.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { stripCommentsAndStrings } from "../../core/scannerUtils.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
+import { parseVueSfc } from "../../core/vueSfcParser.js";
 // src/suites/architecture/validate_scss_architecture.ts
 enableCompileCache();
 const SCSS_ARCHITECTURE_RULES = [
@@ -171,7 +171,7 @@ var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 			if (isVueSfc) this.auditRawCssInSfc(relPath, content);
 		});
 		if (isVueSfc) {
-			const sfc = parseVueSfcBlocks(content);
+			const sfc = parseVueSfc(content);
 			if (sfc.scripts.length > 0) this.vueScriptContents.set(relPath, sfc.scripts.map((s) => s.content));
 			let updatedSfc = content;
 			let sfcMutated = false;
@@ -230,7 +230,7 @@ var ValidateScssArchitectureAuditor = class extends FileScanAuditor {
 	}
 	auditRawCssInSfc(relPath, content) {
 		if (!relPath.endsWith(".vue")) return;
-		const sfc = parseVueSfcBlocks(content);
+		const sfc = parseVueSfc(content);
 		for (const block of sfc.styles) if (block.lang?.toLowerCase() !== "scss") this.addViolation({
 			ruleId: "raw-css-in-sfc",
 			severity: "error",

@@ -8,7 +8,7 @@ import { CANONICAL_Z_LAYERS } from "../../modals/modalZLayers.js";
 import { Z_LAYERS } from "../../core/auditZLayers.js";
 import { isDataPath, isExemptFile } from "../../core/auditPathPredicates.js";
 import "../../core/safePath.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
+import { parseVueSfc } from "../../core/vueSfcParser.js";
 import { AUDIT_SEVERITIES, getLineAtMatch, isCommentLine, isTestOrNodeModules, matchesRule, normalizeFilePath } from "../../analyzers/auditRuleTypes.js";
 import { Z_INDEX_CONSISTENCY_DESCRIPTOR, Z_SORTED_ENTRIES, Z_VALUE_MAP, resolveZLayer, zIndexAudit, zIndexConstantDeclaration } from "../../analyzers/zIndexRules.js";
 import fsSync from "node:fs";
@@ -582,7 +582,7 @@ const noSassAtImport = {
 		if (!filePath) return true;
 		const norm = normalizeFilePath(filePath);
 		if (norm.endsWith(".scss") || norm.endsWith(".css")) return true;
-		if (norm.endsWith(".vue")) return parseVueSfcBlocks(content).styles.some((st) => st.lang === "scss" || st.lang === "sass");
+		if (norm.endsWith(".vue")) return parseVueSfc(content).styles.some((st) => st.lang === "scss" || st.lang === "sass");
 		return false;
 	}
 };

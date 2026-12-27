@@ -52,11 +52,14 @@ describe('MicroContextExtractor', () => {
       fingerprint: 'fingerprint-abc',
       token_count: 35,
       line_count: 3,
+      spread: 0,
       instances: [
         {
           file: relFile,
           start_line: 46,
-          end_line: 48
+          end_line: 48,
+          start_col: 0,
+          end_col: 0
         }
       ]
     };
@@ -94,11 +97,14 @@ describe('MicroContextExtractor', () => {
       fingerprint: 'fingerprint-dataflow',
       token_count: 20,
       line_count: 3,
+      spread: 0,
       instances: [
         {
           file: relFile,
           start_line: 2,
-          end_line: 4
+          end_line: 4,
+          start_col: 0,
+          end_col: 0
         }
       ]
     };

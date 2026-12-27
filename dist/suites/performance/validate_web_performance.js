@@ -7,7 +7,7 @@ import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, FileScanAuditor, LIGHT_RULE_CAPABILITIES, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
 import { isPathExempt } from "../../core/reportUtils.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
+import { parseVueSfc } from "../../core/vueSfcParser.js";
 // src/suites/performance/validate_web_performance.ts
 enableCompileCache();
 const WEB_PERFORMANCE_RULES = [
@@ -124,7 +124,7 @@ var ValidateWebPerformanceAuditor = class extends FileScanAuditor {
 		this.auditModernWebPerformanceRules(relPath, content);
 	}
 	collectVueModernWebPerf(content, isFix) {
-		const sfc = parseVueSfcBlocks(content);
+		const sfc = parseVueSfc(content);
 		const findings = [];
 		let updatedContent = content;
 		let mutated = false;
@@ -302,7 +302,7 @@ var ValidateWebPerformanceAuditor = class extends FileScanAuditor {
 		let targetContent = content;
 		let lineOffset = 1;
 		if (ext === ".vue") {
-			const sfc = parseVueSfcBlocks(content);
+			const sfc = parseVueSfc(content);
 			if (sfc.template) {
 				lineOffset = sfc.template.contentStartLine;
 				targetContent = sfc.template.content;

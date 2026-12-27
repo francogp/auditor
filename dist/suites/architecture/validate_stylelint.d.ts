@@ -65,4 +65,4 @@ export declare class StylelintAuditor extends BaseAuditor<StylelintRuleId> {
   getLastLinterResult(): LinterResult | null;
   runAudit(): Promise<void>;
 }
-export { StylelintAuditor as ValidateStylelintAuditor };
+export {};

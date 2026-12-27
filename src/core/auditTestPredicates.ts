@@ -10,11 +10,14 @@ import { normalizePosixPath } from './reportUtils.ts';
 
 const TEST_FILE_REGEX = /\.(?:test|spec)\./;
 
-function hasTestFileExtensionOrPattern(base: string, customPatterns: readonly string[]): boolean {
+function hasTestFileExtensionOrPattern(
+  base: string,
+  customPatterns: readonly string[] | undefined
+): boolean {
   if (TEST_FILE_REGEX.test(base)) {
     return true;
   }
-  return customPatterns.some((pat) => base.includes(pat.toLowerCase()));
+  return customPatterns ? customPatterns.some((pat) => base.includes(pat.toLowerCase())) : false;
 }
 
 function matchesConfiguredOrFallbackTestRoots(
@@ -38,15 +41,14 @@ export function isTestPath(filePath: string, projectRoot?: string): boolean {
   const base = norm.split('/').pop() || '';
 
   const config = getAuditConfig(projectRoot);
-  const customTestPatterns = config?.paths?.testFilePatterns ?? [];
-  if (hasTestFileExtensionOrPattern(base, customTestPatterns)) {
+  if (hasTestFileExtensionOrPattern(base, config.paths.testFilePatterns)) {
     return true;
   }
 
   const configuredRoots = [
-    ...(config.paths.testRoots ?? []),
-    ...(config.paths.e2eRoots ?? []),
-    ...(config.paths.integrationRoots ?? [])
+    ...config.paths.testRoots,
+    ...config.paths.e2eRoots,
+    ...config.paths.integrationRoots
   ];
 
   return matchesConfiguredOrFallbackTestRoots(norm, configuredRoots);
@@ -57,7 +59,6 @@ export function isTestPath(filePath: string, projectRoot?: string): boolean {
  * honoring config.paths.includeTestsInCodeAudit.
  */
 export function isTestFileForCodeAudit(filePath: string, projectRoot?: string): boolean {
-  const config = getAuditConfig(projectRoot);
-  if (config?.paths?.includeTestsInCodeAudit) return false;
+  if (getAuditConfig(projectRoot).paths.includeTestsInCodeAudit) return false;
   return isTestPath(filePath, projectRoot);
 }

@@ -40,7 +40,7 @@ import { BaseAuditor, createUniformRemediationPhases } from '../../core/auditorB
 import { isProductionEnvironment } from '../../core/auditorEnvironment.ts';
 import { getProcessCliArgs } from '../../core/cli/cittyHarness.ts';
 import { toPosixRelative } from '../../core/safePath.ts';
-import { tryOrNull, safeJsonParse } from '../../core/safeUtils.ts';
+import { tryOrNull, safeJsonParse, safeReadFileSync } from '../../core/safeUtils.ts';
 
 enableCompileCache();
 
@@ -95,6 +95,51 @@ export interface SimilarCodeOutput {
 export interface SimilarCodeStatusOutput {
   kind?: string;
   model_ready?: boolean;
+  companion_version?: string;
+  companion_protocol_version?: number;
+  embedding_semantics_version?: number;
+}
+
+function extractSemverMajor(version: string | undefined): number | null {
+  if (!version) return null;
+  const match = version.trim().match(/^v?(\d+)\./);
+  return match ? Number.parseInt(match[1]!, 10) : null;
+}
+
+export function readInstalledFallowVersion(projectRoot: string = process.cwd()): string | null {
+  const candidates = [
+    path.resolve(projectRoot, 'node_modules/fallow/package.json'),
+    path.resolve(process.cwd(), 'node_modules/fallow/package.json')
+  ];
+  for (const pkgPath of candidates) {
+    const raw = safeReadFileSync(pkgPath);
+    if (!raw) continue;
+    const parsed = safeJsonParse<{ version?: string }>(raw);
+    if (parsed?.version) return parsed.version;
+  }
+  return null;
+}
+
+/**
+ * Validates that the companion `fallow-similar-code` major version matches the installed
+ * `fallow` major version (required by Fallow 4+). Returns an error message on mismatch or null.
+ */
+export function validateSimilarCodeCompanionLockstep(
+  status: SimilarCodeStatusOutput | null | undefined,
+  installedFallowVersion: string | null
+): string | null {
+  if (!status?.companion_version || !installedFallowVersion) return null;
+  const companionMajor = extractSemverMajor(status.companion_version);
+  const fallowMajor = extractSemverMajor(installedFallowVersion);
+  if (companionMajor === null || fallowMajor === null) return null;
+  if (companionMajor !== fallowMajor) {
+    return (
+      `Companion version mismatch: fallow ${installedFallowVersion} requires ` +
+      `fallow-similar-code major ${fallowMajor}, found ${status.companion_version}. ` +
+      `Upgrade fallow-similar-code to match fallow ${fallowMajor}.x.`
+    );
+  }
+  return null;
 }
 
 export function resolveFallowBinary(projectRoot: string = process.cwd()): string | null {
@@ -172,6 +217,7 @@ export function checkOrInitializeModel(
     });
   }
 
+  let lockstepError: string | null = null;
   const statusReady = tryOrNull(() => {
     const statusOut = childProcess.execSync(
       `node "${fallowBin}" similar-code status --format json`,
@@ -183,8 +229,16 @@ export function checkOrInitializeModel(
       }
     );
     const parsed = safeJsonParse<SimilarCodeStatusOutput>(statusOut);
+    lockstepError = validateSimilarCodeCompanionLockstep(
+      parsed,
+      readInstalledFallowVersion(projectRoot)
+    );
     return parsed?.model_ready === true;
   });
+
+  if (lockstepError) {
+    throw new Error(lockstepError);
+  }
 
   if (statusReady) {
     return true;

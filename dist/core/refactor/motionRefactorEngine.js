@@ -2,7 +2,7 @@ import fsSync from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { OxlintAuditor } from "../../suites/architecture/validate_oxlint.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
+import { parseVueSfcBlocks } from "../vueSfcParser.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
 import { executePlanFileReplacements, isSameFilePath } from "./refactorFileScanner.js";
 // src/core/refactor/motionRefactorEngine.ts

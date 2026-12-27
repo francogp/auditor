@@ -126,7 +126,9 @@ export function parseVueSfcBlocks(sfcContent: string): VueSfcBlocks {
   return { template, scripts, styles };
 }
 
-export { parseVueSfcBlocks as parseVueSfc };
+export function parseVueSfc(sfcContent: string): VueSfcBlocks {
+  return parseVueSfcBlocks(sfcContent);
+}
 
 /**
  * Extracts concatenated inner script content from all script blocks in a Vue SFC.

@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { styleText } from 'node:util';
 
+import type { MirroredDirectory, SecurityReportFinding } from 'fallow/types';
+
 import { getAuditConfig, isInCodeRoots } from '../core/auditConfig.ts';
 import {
   COMMON_CLI_ARGS,
@@ -226,18 +228,78 @@ function runFallowCommand<T = Record<string, unknown>>(
   return parsed;
 }
 
+interface RawV4Finding {
+  readonly rule?: string;
+  readonly location?: { readonly path?: string; readonly line?: number; readonly col?: number };
+  readonly details?: Record<string, unknown>;
+}
+
+function getV4Findings(data: Record<string, unknown> | null): RawV4Finding[] {
+  return Array.isArray(data?.findings) ? (data.findings as RawV4Finding[]) : [];
+}
+
+function getV4DetailsByRules<T>(
+  data: Record<string, unknown> | null,
+  rules: ReadonlySet<string>
+): T[] {
+  const result: T[] = [];
+  for (const entry of getV4Findings(data)) {
+    if (entry.rule && rules.has(entry.rule) && entry.details) {
+      result.push(entry.details as T);
+    }
+  }
+  return result;
+}
+
+function getV4FindingsByRules(
+  data: Record<string, unknown> | null,
+  rules: ReadonlySet<string>
+): RawV4Finding[] {
+  return getV4Findings(data).filter((entry) => Boolean(entry.rule && rules.has(entry.rule)));
+}
+
+const DUPE_RULES = new Set(['code-duplication']);
+const UNUSED_DEP_RULES = new Set([
+  'unused-dependency',
+  'unused-dev-dependency',
+  'unused-optional-dependency'
+]);
+const CYCLE_RULES = new Set(['circular-dependency', 're-export-cycle', 'package-cycle']);
+const BOUNDARY_RULES = new Set([
+  'boundary-violation',
+  'boundary-coverage',
+  'boundary-call-violation',
+  'policy-violation'
+]);
+const COMPLEXITY_RULES = new Set([
+  'high-cognitive-complexity',
+  'high-cyclomatic-complexity',
+  'high-crap-score',
+  'long-file'
+]);
+
 function reportDupes(top: number, json: boolean, human = false): void {
-  const data = runFallowCommand('dupes');
-  const groups =
-    (data?.clone_groups as Array<{
-      duplicated_tokens?: number;
-      token_count?: number;
-      instances?: Array<{ path?: string; file?: string; line?: number; start_line?: number }>;
-    }>) || [];
+  const data = runFallowCommand('duplication');
+  const groups = getV4DetailsByRules<{
+    duplicated_tokens?: number;
+    token_count?: number;
+    instances?: Array<{ path?: string; file?: string; line?: number; start_line?: number }>;
+  }>(data, DUPE_RULES);
+  const mirroredDirectories = Array.isArray(data?.mirrored_directories)
+    ? (data.mirrored_directories as MirroredDirectory[])
+    : [];
 
   if (json) {
     console.log(
-      JSON.stringify({ totalGroups: groups.length, groups: groups.slice(0, top) }, null, 2)
+      JSON.stringify(
+        {
+          totalGroups: groups.length,
+          groups: groups.slice(0, top),
+          mirrored_directories: mirroredDirectories
+        },
+        null,
+        2
+      )
     );
     return;
   }
@@ -252,6 +314,14 @@ function reportDupes(top: number, json: boolean, human = false): void {
         `  [Clone] tokens=${g.token_count || g.duplicated_tokens || 0} locations=${locs}`
       );
     }
+    if (mirroredDirectories.length > 0) {
+      console.log(`[Fallow] Mirrored directories: ${mirroredDirectories.length}`);
+      for (const m of mirroredDirectories) {
+        console.log(
+          `  [Mirrored] ${m.dir_a} <-> ${m.dir_b} (${m.shared_files.length} files, ${m.total_lines} lines)`
+        );
+      }
+    }
     return;
   }
 
@@ -259,59 +329,72 @@ function reportDupes(top: number, json: boolean, human = false): void {
     '\n' + renderBanner('CODE DUPLICATION & CLONES (FALLOW)', `Detected groups: ${groups.length}`)
   );
 
-  if (groups.length === 0) {
+  if (groups.length === 0 && mirroredDirectories.length === 0) {
     console.log('\n  ' + styleText(['bold', 'green'], '[OK] Zero duplicate code blocks found.\n'));
     return;
   }
 
-  console.log(`\n[Notice] Top ${Math.min(top, groups.length)} duplicate groups:\n`);
+  if (groups.length > 0) {
+    console.log(`\n[Notice] Top ${Math.min(top, groups.length)} duplicate groups:\n`);
 
-  interface DupeRow {
-    index: string;
-    type: string;
-    tokens: string;
-    locations: string;
+    interface DupeRow {
+      index: string;
+      type: string;
+      tokens: string;
+      locations: string;
+    }
+
+    const dupeCols: readonly TableColumn<DupeRow>[] = [
+      { header: '#', width: 3, align: 'center', key: 'index' },
+      { header: 'TYPE', width: 14, align: 'center', key: 'type' },
+      { header: 'TOKENS', width: 8, align: 'right', key: 'tokens' },
+      { header: 'CLONED CODE LOCATIONS', width: 41, align: 'left', key: 'locations' }
+    ];
+
+    const dupeRows: DupeRow[] = groups.slice(0, top).map((g, idx) => {
+      const tokens = g.token_count || g.duplicated_tokens || 0;
+      const instances = g.instances || [];
+      const isTriplicate = instances.length >= 3;
+      const typeLabel = isTriplicate
+        ? styleText('yellow', 'TRIPLICATE')
+        : styleText('cyan', 'DUPLICATE');
+      const locs = instances
+        .map((i) => `${path.basename(i.path || i.file || '')}:${i.start_line || i.line || 0}`)
+        .join(', ');
+      return {
+        index: String(idx + 1),
+        type: typeLabel,
+        tokens: String(tokens),
+        locations: locs
+      };
+    });
+
+    console.log(renderBoxTable(dupeCols, dupeRows));
+    console.log('');
   }
 
-  const dupeCols: readonly TableColumn<DupeRow>[] = [
-    { header: '#', width: 3, align: 'center', key: 'index' },
-    { header: 'TYPE', width: 14, align: 'center', key: 'type' },
-    { header: 'TOKENS', width: 8, align: 'right', key: 'tokens' },
-    { header: 'CLONED CODE LOCATIONS', width: 41, align: 'left', key: 'locations' }
-  ];
-
-  const dupeRows: DupeRow[] = groups.slice(0, top).map((g, idx) => {
-    const tokens = g.token_count || g.duplicated_tokens || 0;
-    const instances = g.instances || [];
-    const isTriplicate = instances.length >= 3;
-    const typeLabel = isTriplicate
-      ? styleText('yellow', 'TRIPLICATE')
-      : styleText('cyan', 'DUPLICATE');
-    const locs = instances
-      .map((i) => `${path.basename(i.path || i.file || '')}:${i.start_line || i.line || 0}`)
-      .join(', ');
-    return {
-      index: String(idx + 1),
-      type: typeLabel,
-      tokens: String(tokens),
-      locations: locs
-    };
-  });
-
-  console.log(renderBoxTable(dupeCols, dupeRows));
-  console.log('');
+  if (mirroredDirectories.length > 0) {
+    console.log(`\n[Notice] Mirrored directories (${mirroredDirectories.length}):\n`);
+    for (const m of mirroredDirectories) {
+      console.log(
+        `  • ${m.dir_a} <-> ${m.dir_b} (${m.shared_files.length} shared files, ${m.total_lines} lines)`
+      );
+    }
+    console.log('');
+  }
 }
 
 function reportSecurity(top: number, json: boolean, human = false): void {
   const data = runFallowCommand('security');
-  const rawFindings =
-    (data?.security_findings as Array<{
-      path?: string;
-      line?: number;
-      cwe?: number;
-      kind?: string;
-      evidence?: string;
-    }>) || [];
+  const rawFindings = (
+    Array.isArray(data?.findings) ? (data.findings as SecurityReportFinding[]) : []
+  ).map((entry) => ({
+    path: entry.location.path,
+    line: entry.location.line ?? 1,
+    cwe: entry.details.cwe ?? undefined,
+    kind: entry.details.category ?? entry.rule,
+    evidence: entry.details.evidence
+  }));
   const config = getAuditConfig();
 
   const findings = rawFindings.filter((f) => {
@@ -455,12 +538,6 @@ interface DeadCodeReportData {
   totalGranular: number;
 }
 
-function getArrayField<T>(data: Record<string, unknown> | null, field: string): T[] {
-  if (!data) return [];
-  const val = data[field];
-  return Array.isArray(val) ? (val as T[]) : [];
-}
-
 type DeadCodeStructuralData = Pick<
   DeadCodeReportData,
   | 'unusedFiles'
@@ -487,97 +564,118 @@ type DeadCodeComponentData = Pick<
   | 'unprovidedInjects'
 >;
 
-function parseDeadCodeStructural(data: Record<string, unknown> | null): DeadCodeStructuralData {
+function parseDeadCodeStructural(
+  data: Record<string, unknown> | null,
+  archData: Record<string, unknown> | null
+): DeadCodeStructuralData {
   return {
-    unusedFiles: getArrayField<{ path: string }>(data, 'unused_files'),
-    unusedExports: getArrayField<{ path: string; line: number; export_name: string }>(
+    unusedFiles: getV4DetailsByRules<{ path: string }>(data, new Set(['unused-file'])),
+    unusedExports: getV4DetailsByRules<{ path: string; line: number; export_name: string }>(
       data,
-      'unused_exports'
+      new Set(['unused-export'])
     ),
-    unusedDeps: getArrayField<{ package_name: string }>(data, 'unused_dependencies'),
-    circular: getArrayField<FallowCycleItem>(data, 'circular_dependencies'),
-    boundaryViolations: getArrayField<{
+    unusedDeps: getV4DetailsByRules<{ package_name: string }>(data, UNUSED_DEP_RULES),
+    circular: getV4DetailsByRules<FallowCycleItem>(archData, CYCLE_RULES),
+    boundaryViolations: getV4DetailsByRules<{
       from_path?: string;
       to_path?: string;
       from_zone?: string;
       to_zone?: string;
       import_specifier?: string;
       line?: number;
-    }>(data, 'boundary_violations'),
-    unresolvedImports: getArrayField<{ path: string; specifier: string; line: number }>(
+    }>(archData, BOUNDARY_RULES),
+    unresolvedImports: getV4DetailsByRules<{ path: string; specifier: string; line: number }>(
       data,
-      'unresolved_imports'
+      new Set(['unresolved-import'])
     ),
-    unlistedBinaries: getArrayField<{
+    unlistedBinaries: getV4DetailsByRules<{
       binary_name: string;
       locations?: Array<{ path: string; line: number }>;
-    }>(data, 'unlisted_binaries')
+    }>(data, new Set(['unlisted-binary']))
   };
+}
+
+function extractDuplicateExportAliases(data: Record<string, unknown> | null): Array<{
+  export_name: string;
+  alias_name: string;
+  path: string;
+  line: number;
+}> {
+  return getV4DetailsByRules<{
+    local_name?: string;
+    export_names?: string[];
+    path: string;
+    line: number;
+  }>(data, new Set(['duplicate-export-alias'])).map((a) => ({
+    export_name: a.export_names?.[0] ?? a.local_name ?? '',
+    alias_name: a.export_names?.[1] ?? a.export_names?.[0] ?? '',
+    path: a.path,
+    line: a.line
+  }));
 }
 
 function parseDeadCodeComponent(data: Record<string, unknown> | null): DeadCodeComponentData {
   return {
-    unusedStoreMembers: getArrayField<{
+    unusedStoreMembers: getV4DetailsByRules<{
       path: string;
       parent_name: string;
       member_name: string;
       line: number;
-    }>(data, 'unused_store_members'),
-    unusedClassMembers: getArrayField<{
+    }>(data, new Set(['unused-store-member'])),
+    unusedClassMembers: getV4DetailsByRules<{
       path: string;
       parent_name: string;
       member_name: string;
       line: number;
-    }>(data, 'unused_class_members'),
-    unusedNamespaceMembers: getArrayField<{
+    }>(data, new Set(['unused-class-member'])),
+    unusedNamespaceMembers: getV4DetailsByRules<{
       path: string;
       parent_name: string;
       member_name: string;
       line: number;
-    }>(data, 'unused_namespace_members'),
-    unusedTypes: getArrayField<{ path: string; export_name: string; line: number }>(
+    }>(data, new Set(['unused-namespace-member'])),
+    unusedTypes: getV4DetailsByRules<{ path: string; export_name: string; line: number }>(
       data,
-      'unused_types'
+      new Set(['unused-type'])
     ),
-    unusedEmits: getArrayField<{
+    unusedEmits: getV4DetailsByRules<{
       path: string;
       component_name: string;
       emit_name: string;
       line: number;
-    }>(data, 'unused_component_emits'),
-    unlistedDeps: getArrayField<{
+    }>(data, new Set(['unused-component-emit'])),
+    unlistedDeps: getV4DetailsByRules<{
       package_name: string;
       imported_from?: Array<{ path: string; line: number }>;
-    }>(data, 'unlisted_dependencies'),
-    duplicateExports: getArrayField<{
+    }>(data, new Set(['unlisted-dependency'])),
+    duplicateExports: getV4DetailsByRules<{
       export_name: string;
       locations?: Array<{ path: string; line: number }>;
-    }>(data, 'duplicate_exports'),
-    duplicateExportAliases: getArrayField<{
-      export_name: string;
-      alias_name: string;
-      path: string;
-      line: number;
-    }>(data, 'duplicate_export_aliases'),
-    unusedProps: getArrayField<{
+    }>(data, new Set(['duplicate-export'])),
+    duplicateExportAliases: extractDuplicateExportAliases(data),
+    unusedProps: getV4DetailsByRules<{
       path: string;
       component_name: string;
       prop_name: string;
       line: number;
-    }>(data, 'unused_component_props'),
-    unrenderedComponents: getArrayField<{ path: string; component_name: string; line: number }>(
+    }>(data, new Set(['unused-component-prop'])),
+    unrenderedComponents: getV4DetailsByRules<{
+      path: string;
+      component_name: string;
+      line: number;
+    }>(data, new Set(['unrendered-component'])),
+    unprovidedInjects: getV4DetailsByRules<{ path: string; inject_key: string; line: number }>(
       data,
-      'unrendered_components'
-    ),
-    unprovidedInjects: getArrayField<{ path: string; inject_key: string; line: number }>(
-      data,
-      'unprovided_injects'
+      new Set(['unprovided-inject'])
     )
   };
 }
 
-function parseDeadCodeReportData(data: Record<string, unknown> | null): DeadCodeReportData {
-  const structural = parseDeadCodeStructural(data);
+function parseDeadCodeReportData(
+  data: Record<string, unknown> | null,
+  archData: Record<string, unknown> | null
+): DeadCodeReportData {
+  const structural = parseDeadCodeStructural(data, archData);
   const component = parseDeadCodeComponent(data);
 
   const totalGranular =
@@ -895,7 +993,8 @@ function printDeadCodeSymbols(report: DeadCodeReportData, top: number): void {
 
 function reportDeadCode(top: number, json: boolean, human = false): void {
   const data = runFallowCommand('dead-code');
-  const report = parseDeadCodeReportData(data);
+  const archData = runFallowCommand('architecture');
+  const report = parseDeadCodeReportData(data, archData);
 
   if (json) {
     renderDeadCodeJson(report, top);
@@ -938,10 +1037,13 @@ function reportDeadCode(top: number, json: boolean, human = false): void {
 }
 
 function reportCircular(json: boolean, human = false): void {
-  const data = runFallowCommand('dead-code', ['--circular-deps']);
-  const circular =
-    (data?.circular_dependencies as Array<{ path?: string; cycle?: string[]; files?: string[] }>) ||
-    [];
+  const data = runFallowCommand('architecture', ['--only-rules', 'cycles']);
+  const circular = getV4DetailsByRules<{
+    path?: string;
+    cycle?: string[];
+    files?: string[];
+    packages?: string[];
+  }>(data, CYCLE_RULES);
 
   if (json) {
     console.log(JSON.stringify({ circularDepsCount: circular.length, circular }, null, 2));
@@ -974,9 +1076,11 @@ function reportCircular(json: boolean, human = false): void {
 }
 
 function reportExports(top: number, json: boolean, human = false): void {
-  const data = runFallowCommand('dead-code', ['--unused-exports']);
-  const unusedExports =
-    (data?.unused_exports as Array<{ path: string; line: number; export_name: string }>) || [];
+  const data = runFallowCommand('dead-code', ['--only-rules', 'unused-export']);
+  const unusedExports = getV4DetailsByRules<{ path: string; line: number; export_name: string }>(
+    data,
+    new Set(['unused-export'])
+  );
 
   if (json) {
     console.log(
@@ -1032,14 +1136,8 @@ function reportExports(top: number, json: boolean, human = false): void {
 }
 
 function reportAliases(top: number, json: boolean, human = false): void {
-  const data = runFallowCommand('dead-code', ['--duplicate-export-aliases']);
-  const aliases =
-    (data?.duplicate_export_aliases as Array<{
-      export_name: string;
-      alias_name: string;
-      path: string;
-      line: number;
-    }>) || [];
+  const data = runFallowCommand('dead-code', ['--only-rules', 'duplicate-export-alias']);
+  const aliases = extractDuplicateExportAliases(data);
 
   if (json) {
     console.log(
@@ -1103,20 +1201,15 @@ function reportAliases(top: number, json: boolean, human = false): void {
 }
 
 function reportBoundaries(json: boolean, human = false): void {
-  const archData = runFallowCommand('architecture');
-  const data =
-    archData && (archData.boundary_violations || archData.circular_dependencies)
-      ? archData
-      : runFallowCommand('dead-code');
-  const boundaries =
-    (data?.boundary_violations as Array<{
-      from_path?: string;
-      to_path?: string;
-      from_zone?: string;
-      to_zone?: string;
-      import_specifier?: string;
-      line?: number;
-    }>) || [];
+  const data = runFallowCommand('architecture', ['--only-rules', 'boundaries']);
+  const boundaries = getV4DetailsByRules<{
+    from_path?: string;
+    to_path?: string;
+    from_zone?: string;
+    to_zone?: string;
+    import_specifier?: string;
+    line?: number;
+  }>(data, BOUNDARY_RULES);
 
   if (json) {
     console.log(
@@ -1503,22 +1596,24 @@ function extractHealthMetrics(healthData: Record<string, unknown> | null): {
   targetsCount: number;
   hotspotsCount: number;
 } {
-  const summaryObj =
-    healthData && typeof healthData.summary === 'object' && healthData.summary !== null
-      ? (healthData.summary as Record<string, number>) // open-record: Generic parsed health summary dictionary
+  const vitalSignsObj =
+    healthData && typeof healthData.vital_signs === 'object' && healthData.vital_signs !== null
+      ? (healthData.vital_signs as Record<string, number>) // open-record: Parsed health vital signs dictionary
       : null;
-  const maintainability =
-    summaryObj?.average_maintainability ?? summaryObj?.maintainability_index ?? 0;
+  const maintainability = vitalSignsObj?.maintainability_avg ?? 0;
   return {
     maintainability,
-    complexityCount: countArrayItems(healthData, 'findings'),
+    complexityCount: getV4FindingsByRules(healthData, COMPLEXITY_RULES).length,
     largeCount: countArrayItems(healthData, 'large_functions'),
     targetsCount: countArrayItems(healthData, 'targets'),
     hotspotsCount: countArrayItems(healthData, 'hotspots')
   };
 }
 
-function extractDeadCodeMetrics(deadCodeData: Record<string, unknown> | null): {
+function extractDeadCodeMetrics(
+  deadCodeData: Record<string, unknown> | null,
+  archData: Record<string, unknown> | null
+): {
   circularCount: number;
   boundaryCount: number;
   unusedFilesCount: number;
@@ -1526,27 +1621,27 @@ function extractDeadCodeMetrics(deadCodeData: Record<string, unknown> | null): {
   unresolvedImportsCount: number;
   unusedDepsCount: number;
 } {
-  const unusedDeps =
-    countArrayItems(deadCodeData, 'unused_dependencies') +
-    countArrayItems(deadCodeData, 'unused_dev_dependencies');
+  const unusedDeps = getV4FindingsByRules(deadCodeData, UNUSED_DEP_RULES).length;
   return {
-    circularCount: countArrayItems(deadCodeData, 'circular_dependencies'),
-    boundaryCount: countArrayItems(deadCodeData, 'boundary_violations'),
-    unusedFilesCount: countArrayItems(deadCodeData, 'unused_files'),
-    unusedExportsCount: countArrayItems(deadCodeData, 'unused_exports'),
-    unresolvedImportsCount: countArrayItems(deadCodeData, 'unresolved_imports'),
+    circularCount: getV4FindingsByRules(archData, CYCLE_RULES).length,
+    boundaryCount: getV4FindingsByRules(archData, BOUNDARY_RULES).length,
+    unusedFilesCount: getV4FindingsByRules(deadCodeData, new Set(['unused-file'])).length,
+    unusedExportsCount: getV4FindingsByRules(deadCodeData, new Set(['unused-export'])).length,
+    unresolvedImportsCount: getV4FindingsByRules(deadCodeData, new Set(['unresolved-import']))
+      .length,
     unusedDepsCount: unusedDeps
   };
 }
 
 function collectSummaryMetrics(): FallowSummaryMetrics {
   const health = extractHealthMetrics(runFallowCommand('health'));
-  const deadCode = extractDeadCodeMetrics(runFallowCommand('dead-code'));
-  const dupesData = runFallowCommand('dupes');
+  const archData = runFallowCommand('architecture');
+  const deadCode = extractDeadCodeMetrics(runFallowCommand('dead-code'), archData);
+  const dupesData = runFallowCommand('duplication');
   const securityData = runFallowCommand('security');
 
-  const dupeGroupsCount = (dupesData?.clone_groups as Array<unknown>)?.length ?? 0;
-  const securityCount = (securityData?.security_findings as Array<unknown>)?.length ?? 0;
+  const dupeGroupsCount = getV4FindingsByRules(dupesData, DUPE_RULES).length;
+  const securityCount = getV4Findings(securityData).length;
 
   const totalWarnings =
     health.complexityCount +

@@ -638,11 +638,31 @@ function projectBaselinesConfig(baselines) {
 	}
 	return Object.keys(projectedBaselines).length > 0 ? projectedBaselines : void 0;
 }
+const FALLOW_STRICT_V4_ERROR_RULES = [
+	"duplicate-export",
+	"dynamic-segment-name-conflict",
+	"high-cognitive-complexity",
+	"high-crap-score",
+	"high-cyclomatic-complexity",
+	"long-file",
+	"misconfigured-dependency-override",
+	"route-collision",
+	"unresolved-catalog-reference",
+	"unresolved-import",
+	"unused-class-member",
+	"unused-enum-member"
+];
+function buildStrictV4Rules() {
+	const rules = {};
+	for (const rule of FALLOW_STRICT_V4_ERROR_RULES) rules[rule] = "error";
+	return rules;
+}
 function projectFallowConfigFromAuditConfig(auditConfig) {
 	const fallow = auditConfig.fallow;
 	const projected = {
 		duplication: projectDuplicatesConfig(fallow),
-		health: projectHealthConfig(fallow)
+		health: projectHealthConfig(fallow),
+		rules: buildStrictV4Rules()
 	};
 	if (fallow?.entry && fallow.entry.length > 0) projected.entry = [...fallow.entry];
 	if (fallow?.ignoreExports && fallow.ignoreExports.length > 0) projected.ignoreExports = fallow.ignoreExports.map((item) => ({
@@ -681,10 +701,22 @@ function appendMissingStringEntries(existing, declared) {
 		changed
 	};
 }
+function mergeStrictV4RulesPatch(existing, projectedRules) {
+	if (!projectedRules) return void 0;
+	const next = existing && typeof existing === "object" ? { ...existing } : {};
+	let changed = false;
+	for (const [rule, severity] of Object.entries(projectedRules)) if (next[rule] !== severity) {
+		next[rule] = severity;
+		changed = true;
+	}
+	return changed ? next : void 0;
+}
 function applyFallowConfigFixes(config, projected, auditConfig) {
 	const patch = {};
 	if (projected.duplication && !isFallowV3Mode(auditConfig.fallow?.duplicates?.mode)) patch["duplication"] = projected.duplication;
 	if (projected.health) patch["health"] = projected.health;
+	const rulesPatch = mergeStrictV4RulesPatch(config.rules, projected.rules);
+	if (rulesPatch) patch["rules"] = rulesPatch;
 	if (projected.entry) patch["entry"] = projected.entry;
 	if (projected.mutation) patch["mutation"] = projected.mutation;
 	if (projected.baselines) patch["baselines"] = projected.baselines;
@@ -805,6 +837,21 @@ function validateUndeclaredDuplication(config, projected, auditConfig, auditor) 
 			message: diff.message,
 			context: diff.path,
 			fixable: canAutoFix
+		});
+	}
+}
+function validateStrictV4Rules(config, auditor) {
+	const currentRules = config.rules ?? {};
+	for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
+		const current = currentRules[rule];
+		if (current !== "error") auditor.addViolation({
+			ruleId: "fallow-undeclared-config-entry",
+			severity: "error",
+			file: ".fallowrc.json",
+			line: 1,
+			message: `Fallow v4 rule '${rule}' must be explicitly set to "error" in .fallowrc.json (current: ${current ?? "default/warn"}). Run 'npm run auditor:fix' to synchronize.`,
+			context: `rules.${rule}`,
+			fixable: true
 		});
 	}
 }
@@ -951,6 +998,7 @@ function validateUndeclaredFallowEntries(config, auditor) {
 		validateLegacyFallowV3Duplication(config, auditConfig, auditor);
 		validateUndeclaredDuplication(config, projected, auditConfig, auditor);
 		validateUndeclaredHealth(config, projected, auditConfig, auditor);
+		validateStrictV4Rules(config, auditor);
 		for (const section of FALLOW_UNDECLARED_SECTION_KEYS) validateUndeclaredConfigSection({
 			pathPrefix: section,
 			actualConfig: config[section],
@@ -1171,4 +1219,4 @@ var ValidateFallowConfigAuditor = class ValidateFallowConfigAuditor extends Base
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateFallowConfigAuditor());
-export { BANNED_ENTRY_GLOBS, FALLOW_CONFIG_REQUIREMENT, FALLOW_CONFIG_RULES, FALLOW_CYCLOMATIC_POLICIES, FALLOW_REDUNDANT_CONFIG_DIAGNOSTIC_KINDS, ValidateFallowConfigAuditor, createDefaultFallowConfigContent, escapeRegExp, formatDoctorRemediation, getBannedEntryGlobs, isSymbolExportedInContent, projectFallowConfigFromAuditConfig, pruneRedundantFallowConfigDiagnostic, validateFallowDoctorResults, validateFallowWorkspaceDiagnostics, validateUndeclaredFallowEntries };
+export { BANNED_ENTRY_GLOBS, FALLOW_CONFIG_REQUIREMENT, FALLOW_CONFIG_RULES, FALLOW_CYCLOMATIC_POLICIES, FALLOW_REDUNDANT_CONFIG_DIAGNOSTIC_KINDS, FALLOW_STRICT_V4_ERROR_RULES, ValidateFallowConfigAuditor, createDefaultFallowConfigContent, escapeRegExp, formatDoctorRemediation, getBannedEntryGlobs, isSymbolExportedInContent, projectFallowConfigFromAuditConfig, pruneRedundantFallowConfigDiagnostic, validateFallowDoctorResults, validateFallowWorkspaceDiagnostics, validateUndeclaredFallowEntries };

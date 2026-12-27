@@ -2335,4 +2335,8 @@ function isSassRequireCall(node) {
 	const firstArg = node.arguments?.[0];
 	return firstArg?.type === "Literal" && typeof firstArg.value === "string" && SASS_MODULE_NAMES.has(firstArg.value);
 }
-export { CANONICAL_INFRA_ID_WHITELIST, COMMON_NON_DOMAIN_SET_NAMES, NON_DOMAIN_COLLECTION_KEYWORDS, NON_DOMAIN_COLLECTION_REGEX, domainTypeOxlintPlugin as default, domainTypeOxlintPlugin };
+var domainTypeOxlintPlugin_default = {
+	meta: domainTypeOxlintPlugin.meta,
+	rules: domainTypeOxlintPlugin.rules
+};
+export { CANONICAL_INFRA_ID_WHITELIST, COMMON_NON_DOMAIN_SET_NAMES, NON_DOMAIN_COLLECTION_KEYWORDS, NON_DOMAIN_COLLECTION_REGEX, domainTypeOxlintPlugin_default as default, domainTypeOxlintPlugin };

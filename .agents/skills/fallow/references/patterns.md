@@ -7,7 +7,7 @@ Step-by-step workflows for common fallow usage scenarios.
 ## Table of Contents
 
 - [Full Project Audit](#full-project-audit)
-- [PR Dead Code Check](#pr-dead-code-check)
+- [PR Quality Gate](#pr-quality-gate)
 - [CI Pipeline Setup](#ci-pipeline-setup)
 - [Incremental Adoption with Baselines](#incremental-adoption-with-baselines)
 - [Monorepo Analysis](#monorepo-analysis)
@@ -27,63 +27,57 @@ Step-by-step workflows for common fallow usage scenarios.
 
 ## Full Project Audit
 
-Complete codebase hygiene audit.
+Complete codebase hygiene audit in one pass (parses and builds the module graph once for dead code, architecture, duplication, and health).
 
-### Step 1: Run full analysis
+### Step 1: Run single-pass analysis
 
 ```bash
-fallow dead-code --format json --quiet
+fallow --format json --quiet
 ```
 
 ### Step 2: Review finding counts
 
-Read `total_findings` and `summary.by_rule` to understand the scope. The `findings` array holds one row for each finding.
+Read the `dead_code`, `architecture`, `duplication`, and `health` sections in the combined JSON report. Each section holds its `summary` and `findings` array.
 
-### Step 3: Find duplication
-
-```bash
-fallow duplication --format json --quiet
-```
-
-### Step 4: Preview auto-fix
+### Step 3: Preview auto-fix
 
 ```bash
 fallow fix --dry-run --format json --quiet > plan.json
 ```
 
-### Step 5: Apply fixes (after user confirmation)
+### Step 4: Apply fixes (after user confirmation)
 
 ```bash
 fallow fix --plan plan.json --format json --quiet
 ```
 
-### Step 6: Verify
+### Step 5: Verify
 
 ```bash
-fallow dead-code --format json --quiet
+fallow --format json --quiet
 ```
 
 ---
 
-## PR Dead Code Check
+## PR Quality Gate
 
-Report dead-code findings in files changed by a pull request.
+Gate pull requests on findings introduced in changed files (dead code, architecture, complexity, duplication, and styling in one pass).
 
-### Step 1: Analyze changed files
+### Step 1: Audit changed files
 
 ```bash
-fallow dead-code --format json --quiet --changed-since main --fail-on-findings
+fallow audit --format json --quiet --base main
 ```
 
-With `--fail-on-findings`, reported warn-severity and error-severity findings exit 1. Existing findings in changed files can also fail this check. Use `fallow audit --gate new-only` when the gate should fail only on introduced findings.
+Audit defaults to `--gate new-only`, so inherited findings in touched files stay visible as context without failing the PR. Add `--fail-on-findings` to fail on warn-severity findings too.
 
-### Step 2: If findings found, show specifics
+### Step 2: Targeted dead-code-only check (optional)
 
 ```bash
 fallow dead-code --format json --quiet --changed-since main
 ```
 
-Parse the JSON to list reported files and exports. This command does not distinguish introduced findings from inherited ones.
+Use `dead-code --changed-since` only when you want dead-code findings alone without base attribution. This command does not distinguish introduced findings from inherited ones.
 
 ---
 
@@ -92,15 +86,17 @@ Parse the JSON to list reported files and exports. This command does not disting
 ### GitHub Actions: Basic
 
 ```yaml
-- name: Dead code check
-  run: npx fallow@3.59.1 dead-code --fail-on-findings --quiet
+- name: Fallow single-pass gate
+  run: npx fallow@4.0.1 --fail-on-findings --quiet
 ```
+
+For pull requests, use `npx fallow@4.0.1 audit --base ${{ github.event.pull_request.base.sha }}` to gate changed files in one pass.
 
 ### GitHub Actions: With SARIF Upload
 
 ```yaml
 - name: Fallow analysis
-  run: npx fallow@3.59.1 dead-code --ci > fallow.sarif
+  run: npx fallow@4.0.1 --ci > fallow.sarif
   continue-on-error: true  # --ci sets --fail-on-findings; continue to upload SARIF even if findings found
 
 - name: Upload SARIF
@@ -114,10 +110,10 @@ Parse the JSON to list reported files and exports. This command does not disting
 ```yaml
 - uses: fallow-rs/fallow@v4
   with:
-    command: dead-code
     findings-gate: true
-    changed-since: main
 ```
+
+Omitting `command` runs the single-pass combined gate. Set `command: audit` on pull-request workflows to gate only introduced findings in changed files.
 
 ### GitHub Actions: Security Delta Gate
 
@@ -128,20 +124,22 @@ Fail a PR only when it introduces new security candidates (or makes existing one
   with:
     command: security
     security-gate: new   # or newly-reachable (needs a base ref via changed-since or PR auto-scoping)
+    args: --candidates   # without it, the gate exits 2 when the defaults hide all matching candidates
 ```
 
-GitLab equivalent: `FALLOW_COMMAND: "security"` with `FALLOW_SECURITY_GATE: "new"`.
+GitLab equivalent: `FALLOW_COMMAND: "security"` with `FALLOW_SECURITY_GATE: "new"` and `FALLOW_ARGS: "--candidates"`.
 
 ### GitHub Actions: With Health Score
 
 ```yaml
 - uses: fallow-rs/fallow@v4
   with:
+    command: health
     score: true
     changed-since: main
 ```
 
-Computes a health score (0-100 with letter grade) in combined mode and enables the health delta header in PR comments.
+Computes a health score (0-100 with letter grade) and enables the health delta header in PR comments. `score`, `trend` and `save-snapshot` need `command: health`. The Action exits 2 when an input is set that the command does not use.
 
 ### GitHub Actions: Severity-Aware PR Quality Gate (Audit)
 
@@ -168,7 +166,7 @@ The action exposes `outputs.verdict` (`pass`/`warn`/`fail`) and `outputs.gate` f
   run: exit 1
 ```
 
-Three additional outputs surface silent failures in the action's PR comment / review steps. `outputs.changed-files-unavailable` (`true`/`false`, default `false`) signals that the analyze step could not enumerate PR-changed files (transient GitHub API failure, expired token, missing permissions), so analysis ran against the full codebase. `outputs.post-skipped-reason` (`none`/`pagination_failure`) signals the Post review comments step aborted to avoid duplicate threads. `outputs.dedup-lookup-failed` (`true`/`false`) signals that fallow could not read the existing comments on the Post PR comment or Post review comments step, so that step posted nothing. All three are always emitted regardless of which failure path was taken, so downstream `if:` gates can match positively without absent-vs-false ambiguity. Gate on these to detect degraded posting state and re-run the action.
+Three additional outputs surface silent failures in the action's PR comment / review steps. `outputs.changed-files-unavailable` (`true`/`false`, default `false`) signals that the analyze step could not enumerate PR-changed files (transient GitHub API failure, expired token, missing permissions), so analysis ran against the full codebase. `outputs.post-skipped-reason` (`none`/`pagination_failure`) signals the Post review comments step aborted to avoid duplicate threads. `outputs.dedup-lookup-failed` (`true`/`false`) signals that fallow could not read the existing comments on the Post PR comment or Post review comments step, so that step posted nothing. `post-skipped-reason` is empty when the review step does not run. Gate on these to detect degraded posting state and re-run the action.
 
 ### GitHub Actions: Inline PR Annotations (No Advanced Security)
 
@@ -177,7 +175,6 @@ The official action supports inline PR annotations via GitHub workflow commands.
 ```yaml
 - uses: fallow-rs/fallow@v4
   with:
-    command: dead-code
     changed-since: main
     annotations: true
     max-annotations: 50   # default: 50, limits annotation count
@@ -188,15 +185,15 @@ Annotations appear as inline warnings on the PR diff. They work with all command
 ### GitHub Actions: PR-Scoped Check
 
 ```yaml
-- name: Check for new dead code
-  run: npx fallow@3.59.1 dead-code --format json --quiet --changed-since ${{ github.event.pull_request.base.sha }} --fail-on-findings
+- name: Audit changed files
+  run: npx fallow@4.0.1 audit --format json --quiet --base ${{ github.event.pull_request.base.sha }}
 ```
 
 ### GitHub Actions: Duplication Gate
 
 ```yaml
 - name: Duplication check
-  run: npx fallow@3.59.1 duplication --format json --quiet --threshold 5 --mode exact
+  run: npx fallow@4.0.1 duplication --format json --quiet --threshold 5 --mode exact
 ```
 
 Fails if overall duplication exceeds 5%.
@@ -205,7 +202,7 @@ Fails if overall duplication exceeds 5%.
 
 ```yaml
 - name: Check duplication in changed files
-  run: npx fallow@3.59.1 duplication --format json --quiet --changed-since ${{ github.event.pull_request.base.sha }}
+  run: npx fallow@4.0.1 duplication --format json --quiet --changed-since ${{ github.event.pull_request.base.sha }}
 ```
 
 Only reports duplication in files modified by the PR.
@@ -219,11 +216,10 @@ include:
 fallow:
   extends: .fallow
   variables:
-    FALLOW_COMMAND: "dead-code"
     FALLOW_FINDINGS_GATE: "true"
 ```
 
-Generates Code Quality reports (inline MR annotations) automatically. In MR pipelines, `--changed-since` is automatically set to the target branch; no manual configuration needed.
+Leaving `FALLOW_COMMAND` empty runs the single-pass combined gate (set `FALLOW_COMMAND: "audit"` for a changed-scope MR gate). Generates Code Quality reports (inline MR annotations) automatically. In MR pipelines, `--changed-since` is automatically set to the merge base (`$CI_MERGE_REQUEST_DIFF_BASE_SHA`); no manual configuration needed.
 
 If runners cannot reach `raw.githubusercontent.com`, run `fallow setup ci-template gitlab --vendor`, commit the generated `ci/` files, and use GitLab's local include syntax:
 
@@ -246,7 +242,7 @@ fallow:
     FALLOW_PR_COMMENT_LAYOUT: "gate-only"
 ```
 
-Posts a summary comment on the MR with finding counts and findings. In MR pipelines, `--changed-since` is auto-detected from `$CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, so only findings from changed files are reported. `FALLOW_SUMMARY_SCOPE: "diff"` also hides project-level dependency/catalog/override findings whose anchor line is outside the diff. `FALLOW_PR_COMMENT_LAYOUT: "gate-only"` keeps the sticky comment compact when GitLab Code Quality is the primary review surface. Requires `GITLAB_TOKEN` CI/CD variable (project access token with `api` scope); `CI_JOB_TOKEN` is read-only for MR notes in the official GitLab API.
+Posts a summary comment on the MR with finding counts and findings. In MR pipelines, `--changed-since` is auto-detected from `$CI_MERGE_REQUEST_DIFF_BASE_SHA`, so only findings from changed files are reported. `FALLOW_SUMMARY_SCOPE: "diff"` also hides project-level dependency/catalog/override findings whose anchor line is outside the diff. `FALLOW_PR_COMMENT_LAYOUT: "gate-only"` keeps the sticky comment compact when GitLab Code Quality is the primary review surface. Requires `GITLAB_TOKEN` CI/CD variable (project access token with `api` scope); `CI_JOB_TOKEN` is read-only for MR notes in the official GitLab API.
 
 ### GitLab CI: With Inline Code Review Comments
 
@@ -291,6 +287,7 @@ include:
 fallow:
   extends: .fallow
   variables:
+    FALLOW_COMMAND: "health"
     FALLOW_SCORE: "true"
     FALLOW_TREND: "true"
     FALLOW_COMMENT: "true"
@@ -302,9 +299,9 @@ Computes the health score and compares against saved snapshots. The MR comment i
 
 ```yaml
 fallow:
-  image: node:20-slim
+  image: node:22-slim
   script:
-    - npx fallow@3.59.1 dead-code --fail-on-findings --quiet --format json > fallow-results.json
+    - npx fallow@4.0.1 --fail-on-findings --quiet --format json > fallow-results.json
   artifacts:
     paths:
       - fallow-results.json
@@ -345,7 +342,7 @@ As you fix existing findings or lower the severity of baselined health findings,
 fallow config baselines prune --only-analyses dead-code --dead-code-baseline fallow-baselines/dead-code.json --format json --quiet
 ```
 
-With `baselines.dead_code`, `baselines.health` and `baselines.duplication` in the config, every command reads its baseline without a flag, and `fallow config baselines prune` prunes all three files in one run. Pass `--only-analyses <dead-code|health|duplication>` to select specific baseline kinds when other configured baselines use a different mode. Pass `--production` or `--include-entry-exports` when the file was saved with that flag, or the prune refuses the file. Use `--save-baseline` only to record new findings on purpose. `fallow setup hooks install --target git --prune-baselines` runs the prune in the pre-commit hook and stages the pruned files.
+With `baselines.deadCode`, `baselines.health` and `baselines.duplication` in the config, every command reads its baseline without a flag, and `fallow config baselines prune` prunes all three files in one run. Pass `--only-analyses <dead-code|health|duplication>` to select specific baseline kinds when other configured baselines use a different mode. Pass `--production` or `--include-entry-exports` when the file was saved with that flag, or the prune refuses the file. Use `--save-baseline` only to record new findings on purpose. `fallow setup hooks install --target git --prune-baselines` runs the prune in the pre-commit hook and stages the pruned files.
 
 ### Duplication baseline
 
@@ -490,7 +487,7 @@ fallow migrate
 Maps jscpd settings:
 - `minTokens` → `duplication.minTokens`
 - `minLines` → `duplication.minLines`
-- `threshold` → `duplication.threshold`
+- `threshold` → `duplication.threshold`, with `duplication.tests.ignore: false` because jscpd counts test files
 - `mode` → `duplication.mode`
 
 ### Step 3: Compare results
@@ -645,7 +642,7 @@ Focus on findings that are BOTH dead code and duplicated:
 
 ## Custom Plugin Setup
 
-For frameworks not covered by the current built-in registry from `fallow schema.plugins`.
+For frameworks not covered by the current built-in registry in the `plugins` field of `fallow schema`.
 
 ### Option 1: Inline framework config
 
@@ -669,12 +666,10 @@ Create `.fallow/plugins/my-framework.jsonc`:
 ```jsonc
 {
   "name": "my-framework",
-  "detection": { "dependency": "my-framework" },
+  "detection": { "type": "dependency", "package": "my-framework" },
   "entryPoints": ["src/routes/**/*.ts"],
-  "alwaysUsedFiles": ["src/bootstrap.ts"],
-  "usedExports": {
-    "src/config.ts": ["default"]
-  },
+  "alwaysUsed": ["src/bootstrap.ts"],
+  "usedExports": [{ "pattern": "src/config.ts", "exports": ["default"] }],
   "toolingDependencies": ["my-framework-cli"]
 }
 ```
@@ -699,7 +694,7 @@ Upload fallow results to GitHub's Code Scanning dashboard.
 ### Step 1: Generate SARIF output
 
 ```bash
-fallow dead-code --format sarif --quiet > fallow.sarif
+fallow --format sarif --quiet > fallow.sarif
 ```
 
 ### Step 2: Upload via GitHub Action
@@ -714,7 +709,7 @@ fallow dead-code --format sarif --quiet > fallow.sarif
 ### All-in-one with `--ci`
 
 ```bash
-fallow dead-code --ci > fallow.sarif
+fallow --ci > fallow.sarif
 ```
 
 The `--ci` flag is equivalent to `--format sarif --fail-on-findings --quiet`. Exit code 1 means findings exist. Capture that status, let the SARIF upload step run, then reapply the captured status in a final gate step. Do not discard every outcome, because validation and execution failures need to remain distinguishable from findings.
@@ -785,7 +780,7 @@ Behavior you can rely on:
 - A `git commit` or `git push` can name another work tree. The script audits only that target when the command has the strict form `[cd <dir> &&] git [-C <dir>]... commit|push [<option or name>]...` and git reports another work tree for the target (`git rev-parse --show-toplevel --absolute-git-dir` gives a different top level and a different git directory than for the session directory). For a push, the common git directory must differ too: linked worktrees share refs, so a push from another linked worktree of the session repository audits the session tree and the target. The one exception is a push that cannot send the session branch: the options are only `-u`, `-q`, `--set-upstream`, `--force-with-lease` and `--force-if-includes`, `git rev-parse --symbolic-full-name` gives the checked-out branch of the target for each refspec source, that branch is not the session branch, and a push without a refspec has `push.default` unset or `simple`, `current`, `upstream` or `nothing` and no remote `push` or `mirror` setting. That push audits only the target. A git error during this check keeps the session audit. A target in the same work tree keeps the session audit, because `git commit` commits the whole index. Each word in the strict form must be inert: a `-C` directory resolves physically as in git, a `cd` directory starts with `/`, `./` or `../`, a double-quoted word holds no `$`, backquote or backslash, and only a short list of options such as `-m`, `--amend`, `-S` and `-u` is allowed. Any other command audits the session tree as before, plus each directory that it names in another work tree. The gate blocks when one audit fails.
 - Runs only when the intercepted command is a `git commit` or `git push`, including invocations that pass git-level options before the subcommand (`git -c user.name=x commit`, `git --no-pager commit`, `git -C dir push`, `git --git-dir=/x push`); anything else exits 0. Set `FALLOW_GATE_DEBUG=1` to log skipped commands to stderr.
 - Reads `tool_input.command` and decides if the command is a git write before it starts any program. Most hook inputs need no helper. A hook input that the small built-in reader cannot decode uses the reader order below.
-- Runs only a fallow that the install trusts, never a launcher of the audited tree or its parents. A project-scope gate tries the `node_modules/.bin/fallow` of its install root (two directories above the script), then the `fallow` on PATH, then Yarn Plug'n'Play and `npx --no-install fallow` in the install root. A user-scope gate (`--user`) tries the absolute fallow path that the install recorded, then the `fallow` on PATH. The install records the first `fallow` on PATH, as found, that is outside the project, has no `node_modules` component and is not a version-manager shim. Else it records the running binary under the same rule.
+- Runs only a fallow that the install trusts, never a launcher of the audited tree or its parents. A project-scope gate tries the `node_modules/.bin/fallow` of its install root (two directories above the script), then Yarn Plug'n'Play (`yarn bin fallow` and `yarn exec fallow --`) when a `.pnp.cjs`, `.pnp.js`, or `.pnp.mjs` manifest exists at or above the install root up to the git root, then the `fallow` on PATH, then non-PnP `yarn` and `npx --no-install fallow` in the install root. With `--local-only` (or `FALLOW_GATE_LOCAL_ONLY=1`), a project-scope gate never falls back to `PATH`, non-PnP `yarn`, or `npx --no-install` (for input reading, report reading, or auditing; `jq` stays allowed as a JSON reader) and blocks with exit 2 and an install hint when the project's fallow is missing or fails the `--version` probe. Set `FALLOW_GATE_LOCAL_ONLY=0` to allow `PATH` fallback for one session. A user-scope gate (`--user`) tries the absolute fallow path that the install recorded, then the `fallow` on PATH. The install records the first `fallow` on PATH, as found, that is outside the project, has no `node_modules` component and is not a version-manager shim. Else it records the running binary under the same rule.
 - Skips a recorded fallow or a fallow on PATH that is a version-manager shim. A shim is a file in a directory named `shims` (in any letter case), in `.volta/bin` or `volta/bin`, or in the `bin` directory of `VOLTA_HOME`. A link chain with a hop in such a directory, or with a last file named `mise`, `asdf` or `volta-shim`, is a shim too.
 - Removes PATH entries before it runs the first program: each empty or relative entry, each entry with a `node_modules` component in any letter case, and each entry below the tree of the process directory or of the install root. After it reads the session directory, it also removes each entry below the session tree and below the git top level of the session. Before git runs in a target of the git write, it removes the entries below the tree of each target. A target tree that is exactly `$HOME` removes only `$HOME` itself. So `git`, `jq` and the other helpers resolve only through the remaining entries.
 - Blocks the command when the target trees remove a program that the gate found without them: the git, the fallow on PATH (when no recorded fallow exists), or the jq that reads the audit report (when no fallow reader exists). The block message names the target.
@@ -886,7 +881,7 @@ Caveat for root-only path aliases: in monorepos where TypeScript path aliases (e
 
 Save counts to a separate file with `--save-regression-baseline counts.json`. Use `--regression-baseline counts.json` for the comparison.
 
-The paths in `baselines.dead_code`, `baselines.health` and `baselines.duplication` can name one v4 file. Each save updates the selected analysis. Architecture shares the dead-code keys. Health compares function identities. If the analysis settings differ, the comparison exits with code 2. Run with the saved settings or save a new baseline after review.
+The paths in `baselines.deadCode`, `baselines.health` and `baselines.duplication` can name one v4 file. Each save updates the selected analysis. Architecture shares the dead-code keys. Health compares function identities. If the analysis settings differ, the comparison exits with code 2. Run with the saved settings or save a new baseline after review.
 
 Run `fallow migrate --from old.json` to print the converted baseline. Check the settings before you use it. If the old file lacks identities, save a new baseline from the original project revision.
 

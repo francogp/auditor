@@ -22,7 +22,10 @@ import {
   SIMILAR_CODE_RULES,
   evaluateSimilarCodeCandidates,
   isSimilarCodeSkipped,
-  type SimilarCodeCandidate
+  validateSimilarCodeCompanionLockstep,
+  resolveFallowBinary,
+  type SimilarCodeCandidate,
+  type SimilarCodeStatusOutput
 } from '../src/suites/architecture/validate_similar_code.ts';
 
 describe('ValidateSimilarCodeAuditor', () => {
@@ -440,6 +443,37 @@ describe('ValidateSimilarCodeAuditor', () => {
         const realResult = await realAuditor.audit();
         expect(realResult.id).toBe('validate_similar_code');
       }
+    });
+
+    it('detects companion major version mismatch and accepts matching Fallow 4.x companion', () => {
+      const mismatch = validateSimilarCodeCompanionLockstep(
+        { model_ready: true, companion_version: '3.59.1' },
+        '4.0.1'
+      );
+      expect(mismatch).toContain('Companion version mismatch');
+      expect(mismatch).toContain('3.59.1');
+      expect(mismatch).toContain('4.0.1');
+
+      const matching = validateSimilarCodeCompanionLockstep(
+        { model_ready: true, companion_version: '4.0.1' },
+        '4.0.1'
+      );
+      expect(matching).toBeNull();
+    });
+
+    it('CANARY: parses real fallow similar-code status --format json v4 fields', () => {
+      const fallowBin = resolveFallowBinary(process.cwd());
+      expect(fallowBin).toBeTruthy();
+      const raw = childProcess.execSync(`node "${fallowBin}" similar-code status --format json`, {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'ignore']
+      });
+      const parsed = JSON.parse(raw) as SimilarCodeStatusOutput;
+      expect(parsed.companion_version).toBeDefined();
+      expect(parsed.companion_protocol_version).toBeGreaterThanOrEqual(2);
+      expect(parsed.embedding_semantics_version).toBeGreaterThanOrEqual(2);
+      expect(validateSimilarCodeCompanionLockstep(parsed, '4.0.1')).toBeNull();
     });
   });
 });

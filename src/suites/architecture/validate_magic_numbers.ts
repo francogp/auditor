@@ -430,7 +430,5 @@ export class ValidateMagicNumbersAuditor extends FileScanAuditor<MagicNumbersRul
   }
 }
 
-export { ValidateMagicNumbersAuditor as MagicNumbersAuditor };
-
 // Canonical CLI Entrypoint
 await FileScanAuditor.runCliIfMain(import.meta.url, new ValidateMagicNumbersAuditor());

@@ -7,8 +7,9 @@ Available on all commands:
 |---|---|---|---|
 | `path` | `string` | - | Limit reported findings to this file or directory (default: whole project). Fallow still builds the full project graph and narrows only the reported findings |
 | `-r, --root` | `string` | - | Project root directory |
-| `-c, --config` | `string` | - | Path to a config file (`.fallowrc.json`, `.fallowrc.jsonc`, `fallow.toml`, or `.fallow.toml`) |
+| `-c, --config` | `string` | - | Path to a config file (`.fallowrc.json`, `.fallowrc.jsonc`, `fallow.toml`, `.fallow.toml`, or `fallow.config.{ts,mts,js,mjs}`) |
 | `--allow-remote-extends` | `bool` | `false` | Allow trusted config files to extend HTTPS URLs |
+| `--code-config` | `allow\|deny` | - | Execution policy for JavaScript and TypeScript code config files (`allow` or `deny`) |
 | `-f, --format` | `human\|json\|sarif\|compact\|markdown\|codeclimate\|pr-comment-github\|pr-comment-gitlab\|review-github\|review-gitlab\|badge\|github-annotations\|github-summary` | `human` | Output format |
 | `--pretty` | `bool` | `false` | Indent JSON output for readability. Requires JSON output |
 | `--lean` | `bool` | `false` | Compact JSON output for dead-code, health, and combined reports by omitting empty arrays and zero summary counts, grouping workspace diagnostics, capping health tables, and moving repeated action text to `_meta.actions`. Exits with code 2 on unsupported commands or non-JSON output. Run without `--lean` for the full diagnostic list and uncapped tables. |
@@ -19,7 +20,7 @@ Available on all commands:
 | `--diff-file` | `string` | - | Unified diff file for line-level scoping. Pass `-` to read from stdin. Project-level findings still appear. If both `--diff-file` and `--changed-since` are set, the diff controls finding scope while `--changed-since` controls file discovery |
 | `--diff-stdin` | `bool` | `false` | Read a unified diff from stdin. Equivalent to `--diff-file -` |
 | `--max-file-size` | `string` | - | Skip source files larger than this size in megabytes (default: 5). Pass `0` for no limit. Prevents out-of-memory errors from multi-megabyte generated or vendored files. Declaration files (`.d.ts`) are always analyzed. Skipped files are reported and excluded from analysis. Also settable via `FALLOW_MAX_FILE_SIZE`. |
-| `--baseline` | `string` | - | Compare findings against a saved baseline file. Supported by bare `fallow`, `dead-code`, `architecture`, `duplication`, and `health`; other subcommands reject it. In bare combined mode, this applies to dead-code findings only. Set `baselines.health` and `baselines.duplication` for the other analyses |
+| `--baseline` | `string` | - | Compare findings against a saved baseline file. Supported by bare `fallow`, `dead-code`, `architecture`, `duplication`, and `health`. For `migrate v4`, it names a saved baseline to convert. Other subcommands reject it. In bare combined mode, this applies to dead-code findings only. Set `baselines.health` and `baselines.duplication` for the other analyses |
 | `--baseline-mode` | `identity` | - | Match health findings by file, function name and category |
 | `--parent-run` | `string` | - | Correlate this run with a previous opt-in telemetry run. Used only for opt-in telemetry follow-up measurement. Not treated as a path, repository, package, or user identifier. |
 | `--save-baseline` | `string` | - | Save the current findings as a baseline file. Supported by bare `fallow`, `dead-code`, `architecture`, `duplication`, and `health`; other subcommands reject it. In bare combined mode, this saves the dead-code baseline only; save the others with `fallow health --save-baseline health-baseline.json` and `fallow duplication --save-baseline duplication-baseline.json`. The path must resolve inside the project root, its Git work tree, the CI workspace, or a temp directory |
@@ -60,6 +61,7 @@ Available on all commands:
 | `--no-type-aware` | `bool` | `false` | Disable type-aware analysis even if `typeAware.enabled` or `FALLOW_TYPE_AWARE` is set, keeping this run purely syntactic |
 | `--type-aware-project` | `string` | - | Path to a TypeScript `tsconfig.json` file for type-aware analysis (repeatable) |
 | `--type-aware-require` | `best-effort\|complete` | - | Control whether incomplete type-aware analysis is advisory (`best-effort`) or fails the gate (`complete`) |
+| `--type-aware-run-external-code` | `bool` | `false` | Allow trusted type-aware runs on `tsrs` to execute TypeScript content mappers (`runExternalCode`). Disabled by default and never configurable from repository config files. Also settable via `FALLOW_TYPE_AWARE_RUN_EXTERNAL_CODE` |
 | `--no-cache` | `bool` | `false` | Disable incremental caching |
 | `--threads` | `string` | - | Number of worker threads to use |
 | `--performance` | `bool` | `false` | Print per-stage timing breakdown |

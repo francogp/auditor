@@ -241,4 +241,4 @@ var O1DataStructuresAuditor = class extends FileScanAuditor {
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new O1DataStructuresAuditor());
-export { DEFAULT_O1_CATALOG_PATTERNS, O1DataStructuresAuditor, O1DataStructuresAuditor as ValidateO1DataStructuresAuditor, O1_RULES, P_OBJECT_SCAN_LOOKUP, P_STATIC_ARRAY_INCLUDES, getResolvedO1CatalogPatterns, scanFileForO1Issues };
+export { DEFAULT_O1_CATALOG_PATTERNS, O1DataStructuresAuditor, O1_RULES, P_OBJECT_SCAN_LOOKUP, P_STATIC_ARRAY_INCLUDES, getResolvedO1CatalogPatterns, scanFileForO1Issues };

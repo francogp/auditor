@@ -6,6 +6,8 @@
  * micro-context extraction (Dirac pattern), and AST refactoring plans.
  */
 
+import type { CheckOutput, DuplicationFinding, DuplicationOutput } from 'fallow/types';
+
 export const ESTIMATED_TOKENS_PER_CHAR = 0.25;
 
 export interface FallowInstance {
@@ -18,55 +20,9 @@ export interface FallowInstance {
   readonly is_symlink?: boolean;
 }
 
-export interface FallowCloneGroup {
-  readonly fingerprint: string;
-  readonly token_count: number;
-  readonly line_count: number;
-  readonly instances: readonly FallowInstance[];
-  readonly spread?: number;
-  readonly suggested_name?: string;
-  readonly actions?: readonly {
-    readonly type: string;
-    readonly auto_fixable: boolean;
-    readonly description: string;
-  }[];
-}
-
-export interface FallowCloneFamily {
-  readonly files: readonly string[];
-  readonly groups: readonly FallowCloneGroup[];
-  readonly total_duplicated_lines: number;
-  readonly total_duplicated_tokens: number;
-  readonly suggestions?: readonly {
-    readonly kind: string;
-    readonly description: string;
-    readonly estimated_savings: number;
-  }[];
-}
-
-export interface FallowDupesOutput {
-  readonly kind?: string;
-  readonly stats: {
-    readonly total_files: number;
-    readonly files_with_clones: number;
-    readonly total_lines: number;
-    readonly duplicated_lines: number;
-    readonly total_tokens: number;
-    readonly duplicated_tokens: number;
-    readonly clone_groups: number;
-    readonly clone_families: number;
-    readonly clone_instances: number;
-    readonly duplication_percentage: number;
-  };
-  readonly clone_groups: readonly FallowCloneGroup[];
-  readonly clone_families: readonly FallowCloneFamily[];
-}
-
-export interface FallowDeadCodeOutput {
-  readonly total_issues: number;
-  readonly unused_files: readonly { readonly path: string }[];
-  readonly unused_exports: readonly { readonly path: string; readonly export_name: string }[];
-}
+export type FallowCloneGroup = Extract<DuplicationFinding, { rule: 'code-duplication' }>['details'];
+export type FallowDupesOutput = DuplicationOutput;
+export type FallowDeadCodeOutput = CheckOutput;
 
 export type CloneTopology =
   | 'intra-file-ts'

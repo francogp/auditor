@@ -12,11 +12,23 @@ import { tryOrNull } from "./safeUtils.js";
 *   3. Strict timeout enforcement with SIGKILL escalation.
 *   4. Clean structured output resolution for orchestrators.
 */
+const NODE_INTERNAL_WARNING_TOKENS = [
+	"(node:",
+	"[RuntimeWarning]",
+	"RuntimeWarning:",
+	"[PERM0001]",
+	"[PERM0002]",
+	"[PERM0006]",
+	"[DEP0190]",
+	"Detected unsettled top-level await",
+	"SecurityWarning: The flag --allow",
+	"DeprecationWarning: Passing args",
+	"trace-warnings",
+	"experimental-strip-types"
+];
+const INTERNAL_WARNING_LINE_REGEX = /^\s*(?:\^+\s*$|await BaseAuditor\.runCli)/i;
 function isNodeInternalWarning(line) {
-	if (/^\s*\^+\s*$/.test(line)) return true;
-	if (/^\s*await BaseAuditor\.runCli/i.test(line)) return true;
-	if (line.includes("(node:") || line.includes("[RuntimeWarning]") || line.includes("RuntimeWarning:")) return true;
-	return line.includes("[PERM0001]") || line.includes("[PERM0002]") || line.includes("[PERM0006]") || line.includes("[DEP0190]") || line.includes("Detected unsettled top-level await") || line.includes("SecurityWarning: The flag --allow") || line.includes("DeprecationWarning: Passing args") || line.includes("trace-warnings") || line.includes("experimental-strip-types");
+	return INTERNAL_WARNING_LINE_REGEX.test(line) || NODE_INTERNAL_WARNING_TOKENS.some((token) => line.includes(token));
 }
 const DEFAULT_RUNNER_TIMEOUT_MS = 0;
 const SIGKILL_ESCALATION_DELAY_MS = 2e3;

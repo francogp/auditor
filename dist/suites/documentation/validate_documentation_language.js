@@ -12,7 +12,7 @@ import { isTestPath } from "../../core/auditTestPredicates.js";
 import { getEffectiveUnignoreDirs } from "../../core/canonicalIgnoreRegistry.js";
 import "../../core/safePath.js";
 import { safeReadFileSync } from "../../core/safeUtils.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
+import { parseVueSfcBlocks } from "../../core/vueSfcParser.js";
 // src/suites/documentation/validate_documentation_language.ts
 /**
 * packages/auditor/src/suites/documentation/validate_documentation_language.ts

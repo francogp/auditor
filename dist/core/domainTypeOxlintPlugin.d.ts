@@ -844,4 +844,714 @@ export declare const domainTypeOxlintPlugin: {
     };
   };
 };
-export { domainTypeOxlintPlugin as default };
+declare const _default: {
+  meta: {
+    name: string;
+    version: string;
+  };
+  rules: {
+    'no-naked-string-union': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-record-string-key': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-untyped-string-set-map': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-broad-string-array': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-double-cast-unknown': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-legacy-date': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-unbranded-id': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-json-clone': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-redundant-spread-return': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-boolean-literal-annotation': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-async-in-computed': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'watch-reactive-property-getter': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-destructured-reactive': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-store-destructuring-without-storetorefs': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-direct-state-mutation-outside-actions': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-deprecated-router-next': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-define-async-component-in-router': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-window-location-navigation': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-silent-promise-catch': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-silent-mock-fallbacks': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'strict-catch-narrowing': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'dom-event-leak': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'interval-leak': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-boolean-trap-parameters': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-massive-switch': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-tautological-integration-mocks': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'playwright-id-locators-only': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-playwright-force-click': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-test-timeout-inflation': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-playwright-polling-waits': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'script-setup-required': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'vue-template-quote-escaping': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-data-provider-in-template': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-raw-html-injection': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-insecure-random': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-permissive-cors': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-unvalidated-redirect': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'valibot-schema-type-parity': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-redundant-constant-alias': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-literal-suffix-constant': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'unsafe-path-concat': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'unsanitized-env-argv-path': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'untrusted-url-fetch': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'hardcoded-slash-path': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-hardcoded-secrets': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'ephemeral-no-source-temp-references': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-raw-local-storage': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-raw-session-storage': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-direct-process-argv': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-banned-cli-parsers': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-homebrew-flag-parsing': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-cli-eval-bypass': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-await-in-loops-query': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-select-star-in-queries': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'require-paginated-queries': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-direct-database-instantiation': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'require-storage-try-catch': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-gsap-layout-properties': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'gsap-named-timer-constants': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-gsap-banned-ui-timers': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'require-gsap-cleanup-on-unmount': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-unscoped-component-selectors': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-nested-scrolltrigger': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-scrolltrigger-markers-production': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-file-level-suppressions': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'auditor-class-inheritance': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-homebrew-file-walker': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'auditor-rule-description-limit': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-dom-intersection-reveal': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-scroll-mousemove-style-mutation': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-smooth-scroll-into-view': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-unrestricted-ffi': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-insecure-temp-file': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-deprecated-sqlite-sync-names': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-deprecated-node-apis': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'prefer-temporal-fs-stats': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'prefer-native-http-mime-validation': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+    'no-legacy-sass-api': {
+      meta: {
+        type: string;
+        docs: {
+          description: string;
+        };
+      };
+      create(context: OxlintRuleContext): OxlintRuleListener;
+    };
+  };
+};
+export { _default as default };

@@ -6,7 +6,7 @@ import { collectRepositoryFiles } from "../auditorBase.js";
 import { isExemptFile } from "../auditPathPredicates.js";
 import { isTestPath } from "../auditTestPredicates.js";
 import { toPosixRelative } from "../safePath.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
+import { parseVueSfcBlocks } from "../vueSfcParser.js";
 // src/core/refactor/refactorFileScanner.ts
 /**
 * src/core/refactor/refactorFileScanner.ts

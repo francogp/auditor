@@ -57,4 +57,4 @@ export declare class ValidatePackageScriptsAuditor extends BaseAuditor<PackageSc
   private verifyProductionRef;
   private verifyRatchetBaseline;
 }
-export { ValidatePackageScriptsAuditor as PackageScriptsAuditor };
+export {};

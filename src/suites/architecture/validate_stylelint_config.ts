@@ -827,7 +827,5 @@ export class ValidateStylelintConfigAuditor extends BaseAuditor<StylelintConfigR
   }
 }
 
-export { ValidateStylelintConfigAuditor as StylelintConfigAuditor };
-
 // Canonical CLI Entrypoint
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateStylelintConfigAuditor());

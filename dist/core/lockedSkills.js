@@ -26,12 +26,12 @@ const SKILLS_LOCK_CANDIDATE_PATHS = [
 	".auditor/skills-lock.json",
 	".agents/skills-lock.json"
 ];
+const SKILL_PARENT_DIRS = /* @__PURE__ */ new Set(["skills", ".skills"]);
 function parseLockedSkillsFile(skillsLockPath) {
 	const raw = safeReadFileSync(skillsLockPath);
-	if (!raw) return [];
-	const data = safeJsonParse(raw);
-	if (data?.skills && typeof data.skills === "object") return Object.keys(data.skills).map((s) => s.toLowerCase());
-	return [];
+	const skills = (raw ? safeJsonParse(raw) : null)?.skills;
+	if (!skills || typeof skills !== "object") return [];
+	return Object.keys(skills).map((s) => s.toLowerCase());
 }
 function resolveSkillsLockCandidates(projectRoot) {
 	const candidatePaths = [...SKILLS_LOCK_CANDIDATE_PATHS];
@@ -53,10 +53,8 @@ function loadAuditorOwnedSkills(projectRoot = process.cwd()) {
 	const auditorLockPath = path.join(auditorPkgDir, "skills-lock.json");
 	if (fsSync.existsSync(auditorLockPath)) for (const skill of parseLockedSkillsFile(auditorLockPath)) owned.add(skill);
 	const auditorSkillsDir = path.join(auditorPkgDir, ".agents", "skills");
-	if (fsSync.existsSync(auditorSkillsDir)) {
-		const entries = tryOrNull(() => fsSync.readdirSync(auditorSkillsDir, { withFileTypes: true }));
-		for (const entry of entries ?? []) if (tryOrNull(() => fsSync.statSync(path.join(auditorSkillsDir, entry.name)))?.isDirectory()) owned.add(entry.name.toLowerCase());
-	}
+	const entries = tryOrNull(() => fsSync.readdirSync(auditorSkillsDir, { withFileTypes: true }));
+	for (const entry of entries ?? []) if (entry.isDirectory() || entry.isSymbolicLink() && tryOrNull(() => fsSync.statSync(path.join(auditorSkillsDir, entry.name)).isDirectory()) === true) owned.add(entry.name.toLowerCase());
 	return owned;
 }
 function loadLockedSkills(projectRoot = process.cwd()) {
@@ -80,11 +78,7 @@ function isLockedSkillPath(filePath, projectRoot = process.cwd()) {
 		if (parentDir === curr) break;
 		const skillName = path.posix.basename(curr);
 		const parentName = path.posix.basename(parentDir);
-		if (locked.has(skillName)) {
-			if (parentName === "skills" || parentName === ".skills") return true;
-			const grandParentDir = path.posix.dirname(parentDir);
-			if (parentName === "skills" && path.posix.basename(grandParentDir) === ".agents") return true;
-		}
+		if (locked.has(skillName) && SKILL_PARENT_DIRS.has(parentName)) return true;
 		curr = parentDir;
 	}
 	return false;

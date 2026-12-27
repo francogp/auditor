@@ -23,32 +23,57 @@ describe('report_fallow CLI Tool', () => {
 
     setFallowCommandRunner(<T>(command: string, extraArgs: string[] = []): T | null => {
       let result: Record<string, unknown> = {};
-      if (command === 'dupes') {
+      if (command === 'duplication') {
         result = {
-          clone_groups: [
+          mirrored_directories: [
             {
-              token_count: 50,
-              duplicated_tokens: 50,
-              instances: [
-                { path: 'src/core/a.ts', line: 10, start_line: 10 },
-                { path: 'src/core/b.ts', line: 20, start_line: 20 }
-              ]
+              dir_a: 'src/a',
+              dir_b: 'src/b',
+              shared_files: ['one.ts', 'two.ts', 'three.ts'],
+              total_lines: 120
+            }
+          ],
+          findings: [
+            {
+              rule: 'code-duplication',
+              location: { path: 'src/core/a.ts', line: 10 },
+              details: {
+                token_count: 50,
+                instances: [
+                  { file: 'src/core/a.ts', start_line: 10 },
+                  { file: 'src/core/b.ts', start_line: 20 }
+                ]
+              }
             }
           ]
         };
       } else if (command === 'dead-code') {
         result = {
-          unused_files: [{ path: 'src/unused.ts' }],
-          unused_exports: [{ path: 'src/foo.ts', line: 10, export_name: 'testExport' }],
-          unused_dependencies: [{ package_name: 'unused-dep' }],
-          circular_dependencies: [{ files: ['src/a.ts', 'src/b.ts'] }],
-          boundary_violations: [
+          findings: [
             {
-              from_path: 'src/domain/a.ts',
-              to_path: 'src/infra/b.ts',
-              from_zone: 'domain',
-              to_zone: 'infra',
-              line: 5
+              rule: 'unused-file',
+              location: { path: 'src/unused.ts' },
+              details: { path: 'src/unused.ts' }
+            },
+            {
+              rule: 'unused-export',
+              location: { path: 'src/foo.ts', line: 10 },
+              details: { path: 'src/foo.ts', line: 10, export_name: 'testExport' }
+            },
+            {
+              rule: 'unused-dependency',
+              location: { path: 'package.json', line: 1 },
+              details: { package_name: 'unused-dep' }
+            },
+            {
+              rule: 'duplicate-export-alias',
+              location: { path: 'src/foo.ts', line: 12 },
+              details: {
+                path: 'src/foo.ts',
+                line: 12,
+                local_name: 'Foo',
+                export_names: ['Foo', 'FooAlias']
+              }
             }
           ]
         };
@@ -66,8 +91,14 @@ describe('report_fallow CLI Tool', () => {
           };
         } else {
           result = {
-            summary: { average_maintainability: 85, maintainability_index: 85 },
-            findings: [{ rule: 'complexity', path: 'src/a.ts', line: 10 }],
+            vital_signs: { maintainability_avg: 85 },
+            findings: [
+              {
+                rule: 'high-cognitive-complexity',
+                location: { path: 'src/a.ts', line: 10 },
+                details: { path: 'src/a.ts', line: 10 }
+              }
+            ],
             large_functions: [{ path: 'src/a.ts', line: 10, loc: 70 }],
             targets: [{ path: 'src/a.ts' }],
             hotspots: [{ path: 'src/a.ts' }]
@@ -75,13 +106,17 @@ describe('report_fallow CLI Tool', () => {
         }
       } else if (command === 'security') {
         result = {
-          security_findings: [
+          findings: [
             {
-              path: 'src/core/eval.ts',
-              line: 12,
-              cwe: 95,
-              kind: 'EvalUsage',
-              evidence: 'eval(userInput)'
+              rule: 'code-injection',
+              location: { path: 'src/core/eval.ts', line: 12 },
+              details: {
+                path: 'src/core/eval.ts',
+                line: 12,
+                cwe: 95,
+                category: 'code-injection',
+                evidence: 'eval(userInput)'
+              }
             }
           ]
         };
@@ -104,13 +139,22 @@ describe('report_fallow CLI Tool', () => {
           };
         } else {
           result = {
-            boundary_violations: [
+            findings: [
               {
-                from_path: 'src/domain/a.ts',
-                to_path: 'src/infra/b.ts',
-                from_zone: 'domain',
-                to_zone: 'infra',
-                line: 5
+                rule: 'circular-dependency',
+                location: { path: 'src/a.ts' },
+                details: { files: ['src/a.ts', 'src/b.ts'] }
+              },
+              {
+                rule: 'boundary-violation',
+                location: { path: 'src/domain/a.ts', line: 5 },
+                details: {
+                  from_path: 'src/domain/a.ts',
+                  to_path: 'src/infra/b.ts',
+                  from_zone: 'domain',
+                  to_zone: 'infra',
+                  line: 5
+                }
               }
             ]
           };
@@ -622,6 +666,95 @@ describe('report_fallow CLI Tool', () => {
       const humanOutput = consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n');
       expect(humanOutput).toContain('ARCHITECTURAL BOUNDARIES (FALLOW)');
       expect(humanOutput).toContain('domain → infra');
+    });
+
+    it('canary: runs report for category=aliases and category=dupes mirrored_directories', () => {
+      process.argv = ['node', 'report_fallow.ts', 'category=aliases', '--json'];
+      runFallowReportCli();
+      const aliasParsed = JSON.parse(
+        consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n')
+      );
+      expect(aliasParsed.duplicateExportAliasesCount).toBe(1);
+      expect(aliasParsed.duplicateExportAliases[0].export_name).toBe('Foo');
+      expect(aliasParsed.duplicateExportAliases[0].alias_name).toBe('FooAlias');
+
+      consoleLogSpy.mockClear();
+      process.argv = ['node', 'report_fallow.ts', 'category=dupes', '--json'];
+      runFallowReportCli();
+      const dupesParsed = JSON.parse(
+        consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n')
+      );
+      expect(dupesParsed.totalGroups).toBe(1);
+      expect(dupesParsed.mirrored_directories).toHaveLength(1);
+      expect(dupesParsed.mirrored_directories[0].dir_a).toBe('src/a');
+      expect(dupesParsed.mirrored_directories[0].dir_b).toBe('src/b');
+
+      consoleLogSpy.mockClear();
+      process.argv = ['node', 'report_fallow.ts', 'category=dupes', 'human'];
+      runFallowReportCli();
+      const dupesHuman = consoleLogSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n');
+      expect(dupesHuman).toContain('src/a <-> src/b');
+    });
+
+    it('canary (real node --permission): executes report_fallow.ts against fallow@4.0.1 fixture', () => {
+      const repoRoot = process.cwd();
+      const cliPath = path.resolve(repoRoot, 'src/cli/report_fallow.ts');
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-report-fallow-canary-'));
+
+      try {
+        fs.mkdirSync(path.join(tmpDir, 'src'), { recursive: true });
+        fs.writeFileSync(
+          path.join(tmpDir, 'package.json'),
+          JSON.stringify({ name: 'report-fallow-canary', type: 'module', version: '1.0.0' }),
+          'utf8'
+        );
+        fs.symlinkSync(
+          path.join(repoRoot, 'node_modules'),
+          path.join(tmpDir, 'node_modules'),
+          'junction'
+        );
+        fs.writeFileSync(
+          path.join(tmpDir, 'src/alias.ts'),
+          'export const alpha = 1;\nexport { alpha as alphaAlias };\n',
+          'utf8'
+        );
+        fs.writeFileSync(
+          path.join(tmpDir, 'src/index.ts'),
+          "import { alpha, alphaAlias } from './alias.ts';\nexport const total = alpha + alphaAlias;\n",
+          'utf8'
+        );
+
+        const proc = spawnSync(
+          process.execPath,
+          [
+            '--disable-warning=PERM0002',
+            '--permission',
+            '--allow-fs-read=*',
+            '--allow-fs-write=*',
+            '--allow-child-process',
+            cliPath,
+            'category=aliases',
+            '--json'
+          ],
+          {
+            cwd: tmpDir,
+            encoding: 'utf8'
+          }
+        );
+
+        expect(proc.status).toBe(0);
+        const start = proc.stdout.indexOf('{');
+        expect(start).toBeGreaterThanOrEqual(0);
+        const parsed = JSON.parse(proc.stdout.slice(start)) as {
+          duplicateExportAliasesCount: number;
+          duplicateExportAliases: { export_name: string; alias_name: string }[];
+        };
+        expect(parsed.duplicateExportAliasesCount).toBe(1);
+        expect(parsed.duplicateExportAliases[0]?.export_name).toBe('alpha');
+        expect(parsed.duplicateExportAliases[0]?.alias_name).toBe('alphaAlias');
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
     });
   });
 });

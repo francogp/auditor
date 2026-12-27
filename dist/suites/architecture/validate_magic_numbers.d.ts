@@ -42,4 +42,3 @@ export declare class ValidateMagicNumbersAuditor extends FileScanAuditor<MagicNu
   private inspectAst;
   protected scanFile(relPath: string, content: string, sourceFile?: ts.SourceFile, doc?: AuditedDocument): void;
 }
-export { ValidateMagicNumbersAuditor as MagicNumbersAuditor };

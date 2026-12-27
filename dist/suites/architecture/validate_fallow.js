@@ -31,6 +31,7 @@ const FALLOW_RULES = [
 	"fallow-duplicate-code",
 	"fallow-triplicate-code",
 	"fallow-unused-exports",
+	"fallow-duplicate-export-alias",
 	"fallow-unused-files",
 	"fallow-unused-dependencies",
 	"fallow-circular-dependencies",
@@ -96,6 +97,14 @@ const FALLOW_RULE_CAPABILITIES = {
 		changedOnly: true,
 		critical: false
 	},
+	"fallow-duplicate-export-alias": {
+		speed: ["light", "full"],
+		phase: "normal",
+		md: false,
+		ast: false,
+		changedOnly: true,
+		critical: false
+	},
 	"fallow-unused-files": {
 		speed: ["light", "full"],
 		phase: "normal",
@@ -134,6 +143,7 @@ const FALLOW_RULE_DESCRIPTIONS = {
 	"fallow-duplicate-code": "Duplicate code detected",
 	"fallow-triplicate-code": "Critical triplicate code",
 	"fallow-unused-exports": "Unused exports in code",
+	"fallow-duplicate-export-alias": "Duplicate export aliases",
 	"fallow-unused-files": "Dead or unused files",
 	"fallow-unused-dependencies": "Unused dependencies",
 	"fallow-circular-dependencies": "Circular dependencies",
@@ -153,11 +163,13 @@ const FALLOW_RULE_REMEDIATIONS = {
 	"fallow-boundary-violations": "1. Root Cause:\nA module imports code from another architectural tier, violating layer boundaries defined in .fallowrc.json (for example, client UI code importing server DB models directly).\n\n2. Diagnosis:\nRun \"npm run auditor:findings -- rule=fallow-boundary-violations flat\" to view offending imports and violated boundaries.\n\n3. Canonical Solution:\n1. Replace direct imports with public API contracts or domain DTOs provided by the target layer.\n2. Encapsulate logic in authorized service intermediaries to maintain architectural decoupling.\n\n4. Example / Auto-fix command:\n  npm run auditor:findings -- rule=fallow-boundary-violations",
 	"fallow-stale-suppressions": "1. Root Cause:\nA Fallow suppression comment (\"// \" + \"fallow\" + \"-ignore\", etc.) exists on a line where no static violation occurs, cluttering source code with stale directives.\n\n2. Diagnosis:\nRun \"npm run auditor:findings -- rule=fallow-stale-suppressions flat\" to find the obsolete comment.\n\n3. Canonical Solution:\n1. Remove the obsolete suppression comment to maintain code cleanliness.\n\n4. Example / Auto-fix command:\n  npm run auditor:fallow category=suppressions",
 	"fallow-workspace-diagnostic": "1. Root Cause:\nFallow detected a structural workspace configuration defect, such as tsconfig.json errors, unresolvable paths, or syntax issues in .fallowrc.json.\n\n2. Diagnosis:\nReview the diagnostic violation message and run \"npm run auditor:tsconfig\" and \"npm run auditor:fallow-config\".\n\n3. Canonical Solution:\n1. Correct compiler options or include paths in tsconfig.json.\n2. Verify that .fallowrc.json is valid JSON conforming to the configuration schema.\n\n4. Example / Auto-fix command:\n  npm run auditor:tsconfig\n  npm run auditor:fallow-config",
-	"fallow-security-cwe": "1. Root Cause:\nFallow identified a code pattern susceptible to a security vulnerability cataloged in CWE (Common Weakness Enumeration), such as path traversal (CWE-22), injection, or unsafe input handling.\n\n2. Diagnosis:\nRun \"npm run auditor:fallow:security\" to inspect the CWE identifier and vulnerability risk vector.\n\n3. Canonical Solution:\n1. For user input validation, implement strict typed schemas with Valibot or domain types.\n2. For path containment (CWE-22), always use \"path.resolve()\" + \"path.relative()\" from node:path.\n3. Sanitize and escape arguments before interpolating into commands or queries.\n\n4. Example / Auto-fix command:\n  npm run auditor:fallow:security"
+	"fallow-security-cwe": "1. Root Cause:\nFallow identified a code pattern susceptible to a security vulnerability cataloged in CWE (Common Weakness Enumeration), such as path traversal (CWE-22), injection, or unsafe input handling.\n\n2. Diagnosis:\nRun \"npm run auditor:fallow:security\" to inspect the CWE identifier and vulnerability risk vector.\n\n3. Canonical Solution:\n1. For user input validation, implement strict typed schemas with Valibot or domain types.\n2. For path containment (CWE-22), always use \"path.resolve()\" + \"path.relative()\" from node:path.\n3. Sanitize and escape arguments before interpolating into commands or queries.\n\n4. Example / Auto-fix command:\n  npm run auditor:fallow:security",
+	"fallow-duplicate-export-alias": "1. Root Cause:\nThe same local binding is exported under two or more different export names (e.g. \"export class Foo\" and \"export { Foo as Bar }\"), creating ambiguous public APIs.\n\n2. Diagnosis:\nRun \"npm run auditor:fallow category=aliases\" to inspect the local binding and all exported names.\n\n3. Canonical Solution:\n1. Keep a single canonical export name for the binding and remove the duplicate alias.\n2. Update importers to reference the canonical export name.\n\n4. Example / Auto-fix command:\n  npm run auditor:fallow category=aliases"
 };
 const FALLOW_RULE_REMEDIATION_PHASES = {
 	"fallow-unused-files": "prune",
 	"fallow-unused-exports": "prune",
+	"fallow-duplicate-export-alias": "prune",
 	"fallow-unused-dependencies": "prune",
 	"fallow-duplicate-code": "dedup",
 	"fallow-triplicate-code": "dedup",
@@ -196,15 +208,18 @@ const FALLOW_TRIPLETS_CONFIG = [
 	"--min-tokens",
 	"60"
 ];
-function mapCloneFindings(cloneGroups, isTriplets, projectRoot) {
-	const findings = [];
+const FALLOW_RUNTIME_COMPANIONS = /* @__PURE__ */ new Set(["fallow-similar-code"]);
+const FALLOW_CONFIG_DIAGNOSTIC_REGEX = /pattern|redundant|config|ignore|entry|override/;
+function mapCloneFindings(findings, isTriplets, projectRoot) {
+	const result = [];
 	const ruleId = isTriplets ? "fallow-triplicate-code" : "fallow-duplicate-code";
 	const label = isTriplets ? "Critical triplicate code detected by Fallow" : "Duplicate code detected by Fallow";
 	const context = isTriplets ? "fallow-triplets" : "fallow-dupes";
-	for (const group of cloneGroups || []) {
-		const tokens = group.token_count ?? group.duplicated_tokens ?? 0;
-		const locationTag = group.location ? ` [${group.location}]` : "";
-		for (const inst of group.instances || []) findings.push({
+	for (const entry of findings ?? []) {
+		if (entry.rule !== "code-duplication") continue;
+		const tokens = entry.details.token_count;
+		const locationTag = entry.details.location ? ` [${entry.details.location}]` : "";
+		for (const inst of entry.details.instances) result.push({
 			file: path.resolve(projectRoot, inst.file),
 			line: inst.start_line,
 			message: `${label}${locationTag} (${tokens} tokens)`,
@@ -213,154 +228,195 @@ function mapCloneFindings(cloneGroups, isTriplets, projectRoot) {
 			severity: "error"
 		});
 	}
-	return findings;
+	return result;
 }
 function mapSecurityFindings(findings, projectRoot) {
 	const res = [];
-	for (const f of findings || []) {
-		if (isCliPath(f.path)) continue;
+	for (const f of findings ?? []) {
+		if (isCliPath(f.location.path)) continue;
+		const label = f.details.category ?? f.rule;
+		const cweTag = f.details.cwe ? ` (CWE-${f.details.cwe})` : "";
 		res.push({
-			file: path.resolve(projectRoot, f.path),
-			line: f.line || 1,
-			message: `Fallow security vulnerability: ${f.message || f.rule_id || "CWE Sink"}`,
-			context: f.rule_id || "cwe",
+			file: path.resolve(projectRoot, f.location.path),
+			line: f.location.line ?? 1,
+			message: `Fallow security vulnerability: ${label}${cweTag}`,
+			context: f.rule,
 			ruleId: "fallow-security-cwe",
 			severity: "error"
 		});
 	}
 	return res;
 }
-function mapUnusedFileFindings(files, projectRoot) {
-	return (files || []).map((f) => ({
-		file: path.resolve(projectRoot, f.path),
-		line: 1,
-		message: `Orphan unused file (Fallow Dead Code): '${f.path}'`,
-		context: f.path,
-		ruleId: "fallow-unused-files",
-		severity: "error"
-	}));
-}
-function mapUnusedExportFindings(exports, projectRoot) {
-	return (exports || []).map((x) => ({
-		file: path.resolve(projectRoot, x.path),
-		line: x.line || 1,
-		message: `Unused export (Fallow): '${x.export_name}'`,
-		context: x.export_name,
-		ruleId: "fallow-unused-exports",
-		severity: "error"
-	}));
-}
-const FALLOW_RUNTIME_COMPANIONS = /* @__PURE__ */ new Set(["fallow-similar-code"]);
-function mapUnusedDepFindings(deps, projectRoot) {
-	return (deps || []).filter((d) => !FALLOW_RUNTIME_COMPANIONS.has(d.package_name)).map((d) => ({
-		file: path.resolve(projectRoot, d.path || "package.json"),
-		line: d.line || 1,
-		message: `Unused dependency in package.json (Fallow): '${d.package_name}'`,
-		context: d.package_name,
-		ruleId: "fallow-unused-dependencies",
-		severity: "error"
-	}));
-}
-function mapCircularDepFindings(circulars, projectRoot) {
-	return (circulars || []).map((c) => {
-		const filesList = c.files || c.cycle || [];
-		const filePath = c.path || filesList[0] || "src";
-		return {
-			file: path.resolve(projectRoot, filePath),
-			line: c.line || 1,
-			message: `Critical circular dependency (Fallow): ${filesList.join(" → ") || c.message || filePath}`,
-			context: filePath,
-			ruleId: "fallow-circular-dependencies",
-			severity: "error"
-		};
-	});
-}
-function mapBoundaryFindings(boundaries, projectRoot) {
-	return (boundaries || []).map((b) => {
-		const viaSuffix = b.via_path ? ` via ${b.via_path}` : "";
-		const reasonSuffix = b.reason ? ` [${b.reason}]` : "";
-		const summary = `${b.from_zone} -> ${b.to_zone} (${b.import_specifier}${viaSuffix}${reasonSuffix})`;
-		return {
-			file: path.resolve(projectRoot, b.from_path),
-			line: b.line || 1,
-			message: `Architectural boundary violation (Fallow): ${summary}`,
-			context: summary,
-			ruleId: "fallow-boundary-violations",
-			severity: "error"
-		};
-	});
-}
-function mapStaleSuppressions(suppressions, projectRoot) {
-	const findings = [];
-	for (const s of suppressions || []) {
-		if (s.origin?.issue_kind?.startsWith("cwe-") || s.origin?.kind_known === false) continue;
-		findings.push({
-			file: path.resolve(projectRoot, s.path || s.file || "src"),
-			line: s.line || 1,
-			message: `Stale Fallow suppression: ${s.message || s.kind || ""}`,
-			context: s.path || s.file || "",
-			ruleId: "fallow-stale-suppressions",
-			severity: "error"
-		});
-	}
-	return findings;
-}
-const FALLOW_CONFIG_DIAGNOSTIC_REGEX = /pattern|redundant|config|ignore|entry|override/;
 function resolveWorkspaceDiagFile(diag, projectRoot) {
 	if (diag.path && diag.path !== ".") return path.resolve(projectRoot, diag.path);
-	const kind = typeof diag.kind === "string" ? diag.kind : "";
-	if (FALLOW_CONFIG_DIAGNOSTIC_REGEX.test(kind)) return path.resolve(projectRoot, ".fallowrc.json");
+	if (FALLOW_CONFIG_DIAGNOSTIC_REGEX.test(diag.kind)) return path.resolve(projectRoot, ".fallowrc.json");
 	return path.resolve(projectRoot, "package.json");
 }
 function mapWorkspaceDiagFindings(diagnostics, projectRoot) {
 	const findings = [];
-	for (const diag of diagnostics || []) {
-		if (diag.kind === "boundaries-not-configured" || diag.kind === "rule-packs-not-configured") continue;
+	for (const diag of diagnostics ?? []) {
+		if (diag.degrades_analysis !== true) continue;
 		findings.push({
 			file: resolveWorkspaceDiagFile(diag, projectRoot),
 			line: 1,
-			message: `Workspace diagnostic (Fallow): [${diag.kind || "diagnostic"}] ${diag.message || ""}`,
-			context: diag.kind || "diagnostic",
+			message: `Workspace diagnostic (Fallow): [${diag.kind}] ${diag.message}`,
+			context: diag.kind,
 			ruleId: "fallow-workspace-diagnostic",
 			severity: "error"
 		});
 	}
 	return findings;
 }
-function mergeWorkspaceDiagnostics(rootDiagnostics, nestedDiagnostics) {
-	const combined = [...rootDiagnostics ?? [], ...nestedDiagnostics ?? []];
+function mergeWorkspaceDiagnostics(...groups) {
+	const combined = groups.flatMap((group) => group ?? []);
 	if (combined.length === 0) return void 0;
 	const seen = /* @__PURE__ */ new Set();
 	return combined.filter((diag) => {
 		const key = JSON.stringify([
-			diag.kind ?? "",
-			diag.path ?? "",
-			diag.message ?? ""
+			diag.kind,
+			diag.path,
+			diag.message
 		]);
 		if (seen.has(key)) return false;
 		seen.add(key);
 		return true;
 	});
 }
-function mapDeadCodeFindings(data, projectRoot) {
-	const dc = data.dead_code || data;
-	const allDeps = [...dc.unused_dependencies || [], ...dc.unused_dev_dependencies || []];
-	return [
-		...mapUnusedFileFindings(dc.unused_files, projectRoot),
-		...mapUnusedExportFindings(dc.unused_exports, projectRoot),
-		...mapUnusedDepFindings(allDeps, projectRoot),
-		...mapCircularDepFindings(dc.circular_dependencies, projectRoot),
-		...mapBoundaryFindings(dc.boundary_violations, projectRoot),
-		...mapStaleSuppressions(dc.stale_suppressions, projectRoot),
-		...mapWorkspaceDiagFindings(mergeWorkspaceDiagnostics(data.workspace_diagnostics, data.dead_code?.workspace_diagnostics), projectRoot)
-	];
+function isExemptedRuntimeCompanionDep(packageName) {
+	return FALLOW_RUNTIME_COMPANIONS.has(packageName);
+}
+function isFilteredStaleSuppressionOrigin(origin) {
+	return origin.type === "comment" && (origin.finding_kind?.startsWith("cwe-") || origin.kind_known === false);
+}
+function mapUnusedDepEntry(entry, projectRoot) {
+	const pkgName = entry.details.package_name;
+	if (isExemptedRuntimeCompanionDep(pkgName)) return null;
+	return {
+		file: path.resolve(projectRoot, entry.location.path || "package.json"),
+		line: entry.location.line ?? 1,
+		message: `Unused dependency in package.json (Fallow): '${pkgName}'`,
+		context: pkgName,
+		ruleId: "fallow-unused-dependencies",
+		severity: "error"
+	};
+}
+function mapCycleEntry(entry, projectRoot) {
+	const filesList = entry.details.files;
+	const filePath = entry.location.path || filesList[0] || "src";
+	return {
+		file: path.resolve(projectRoot, filePath),
+		line: entry.location.line ?? 1,
+		message: `Critical circular dependency (Fallow): ${filesList.join(" → ") || filePath}`,
+		context: filePath,
+		ruleId: "fallow-circular-dependencies",
+		severity: "error"
+	};
+}
+function mapBoundaryRuleEntry(entry, projectRoot) {
+	const summary = `${entry.rule} (${entry.location.path})`;
+	return {
+		file: path.resolve(projectRoot, entry.location.path),
+		line: entry.location.line ?? 1,
+		message: `Architectural boundary violation (Fallow): ${summary}`,
+		context: summary,
+		ruleId: "fallow-boundary-violations",
+		severity: "error"
+	};
+}
+const CHECK_FINDING_MAPPERS = {
+	"unused-file": (entry, projectRoot) => ({
+		file: path.resolve(projectRoot, entry.location.path),
+		line: 1,
+		message: `Orphan unused file (Fallow Dead Code): '${entry.location.path}'`,
+		context: entry.location.path,
+		ruleId: "fallow-unused-files",
+		severity: "error"
+	}),
+	"unused-export": (entry, projectRoot) => ({
+		file: path.resolve(projectRoot, entry.location.path),
+		line: entry.location.line ?? 1,
+		message: `Unused export (Fallow): '${entry.details.export_name}'`,
+		context: entry.details.export_name,
+		ruleId: "fallow-unused-exports",
+		severity: "error"
+	}),
+	"duplicate-export-alias": (entry, projectRoot) => {
+		const names = entry.details.export_names.join(", ");
+		return {
+			file: path.resolve(projectRoot, entry.location.path),
+			line: entry.location.line ?? 1,
+			message: `Duplicate export alias (Fallow): '${entry.details.local_name}' exported as [${names}]`,
+			context: entry.details.local_name,
+			ruleId: "fallow-duplicate-export-alias",
+			severity: "error"
+		};
+	},
+	"unused-dependency": (entry, projectRoot) => mapUnusedDepEntry(entry, projectRoot),
+	"unused-dev-dependency": (entry, projectRoot) => mapUnusedDepEntry(entry, projectRoot),
+	"unused-optional-dependency": (entry, projectRoot) => mapUnusedDepEntry(entry, projectRoot),
+	"circular-dependency": (entry, projectRoot) => mapCycleEntry(entry, projectRoot),
+	"re-export-cycle": (entry, projectRoot) => mapCycleEntry(entry, projectRoot),
+	"package-cycle": (entry, projectRoot) => {
+		const packages = entry.details.packages;
+		const filePath = entry.location.path || packages[0] || "package.json";
+		return {
+			file: path.resolve(projectRoot, filePath),
+			line: entry.location.line ?? 1,
+			message: `Critical circular dependency (Fallow): ${packages.join(" → ") || filePath}`,
+			context: filePath,
+			ruleId: "fallow-circular-dependencies",
+			severity: "error"
+		};
+	},
+	"boundary-violation": (entry, projectRoot) => {
+		const d = entry.details;
+		const viaSuffix = d.via_path ? ` via ${d.via_path}` : "";
+		const reasonSuffix = d.reason ? ` [${d.reason}]` : "";
+		const summary = `${d.from_zone} -> ${d.to_zone} (${d.import_specifier}${viaSuffix}${reasonSuffix})`;
+		return {
+			file: path.resolve(projectRoot, d.from_path),
+			line: d.line || entry.location.line || 1,
+			message: `Architectural boundary violation (Fallow): ${summary}`,
+			context: summary,
+			ruleId: "fallow-boundary-violations",
+			severity: "error"
+		};
+	},
+	"boundary-coverage": (entry, projectRoot) => mapBoundaryRuleEntry(entry, projectRoot),
+	"boundary-call-violation": (entry, projectRoot) => mapBoundaryRuleEntry(entry, projectRoot)
+};
+function mapCheckFinding(entry, projectRoot) {
+	if (entry.rule === "stale-suppression") {
+		const origin = entry.details.origin;
+		if (isFilteredStaleSuppressionOrigin(origin)) return null;
+		const label = origin.type === "comment" ? origin.finding_kind ?? "blanket" : origin.export_name;
+		return {
+			file: path.resolve(projectRoot, entry.location.path || "src"),
+			line: entry.location.line ?? 1,
+			message: `Stale Fallow suppression: ${label}`,
+			context: entry.location.path,
+			ruleId: "fallow-stale-suppressions",
+			severity: "error"
+		};
+	}
+	if (entry.rule === "missing-suppression-reason") return null;
+	const handler = CHECK_FINDING_MAPPERS[entry.rule];
+	return handler ? handler(entry, projectRoot) : null;
+}
+function mapCheckFindings(findings, projectRoot) {
+	const result = [];
+	for (const entry of findings ?? []) {
+		const mapped = mapCheckFinding(entry, projectRoot);
+		if (mapped) result.push(mapped);
+	}
+	return result;
 }
 function mapHealthFindings(data, projectRoot) {
 	const findings = [];
 	const cfg = getAuditConfig(projectRoot);
 	if (cfg.fallow?.enforceTargets) {
 		const minThreshold = resolveFallowTargetMinThreshold(cfg.fallow.maxTargetPriority);
-		for (const t of data.targets || []) {
+		for (const t of data.targets ?? []) {
 			if (t.category === "resolve_hidden_coupling" && !cfg.fallow?.enforceTemporalCoupling) continue;
 			const priority = t.priority ?? 0;
 			if (priority < minThreshold) continue;
@@ -374,24 +430,67 @@ function mapHealthFindings(data, projectRoot) {
 			});
 		}
 	}
-	const rawComplexityList = data.complexity?.findings ?? data.findings ?? [];
-	for (const cf of rawComplexityList) if (cf.rule_id === "complexity-file-lines" || cf.rule_id === "fallow/long-file") findings.push({
-		file: path.resolve(projectRoot, cf.path),
-		line: cf.line || 1,
-		message: cf.message || `File length exceeds configured threshold (Fallow [${cf.line_count ?? "N/A"} lines])`,
-		context: "fallow-file-lines",
-		ruleId: "fallow-refactoring-targets",
-		severity: "warning"
-	});
+	for (const cf of data.findings ?? []) {
+		if (cf.rule !== "long-file") continue;
+		findings.push({
+			file: path.resolve(projectRoot, cf.location.path),
+			line: cf.location.line ?? 1,
+			message: `File length exceeds configured threshold (Fallow [${cf.details.line_count ?? "N/A"} lines])`,
+			context: "fallow-file-lines",
+			ruleId: "fallow-refactoring-targets",
+			severity: "error"
+		});
+	}
 	return findings;
 }
+function mapFailedGateOutcomes(gateOutcomes, projectRoot) {
+	const result = [];
+	for (const [gateName, outcome] of Object.entries(gateOutcomes ?? {})) if (outcome.enforced === true && outcome.status === "fail") result.push({
+		file: path.resolve(projectRoot, ".fallowrc.json"),
+		line: 1,
+		message: `Fallow gate failed [${gateName}] (threshold: ${outcome.threshold_label ?? "error"})`,
+		context: gateName,
+		ruleId: "fallow-workspace-diagnostic",
+		severity: "error"
+	});
+	return result;
+}
+function isIntentionallyFilteredFinding(entry) {
+	if (entry.rule === "missing-suppression-reason") return true;
+	if (entry.rule === "unused-dependency" || entry.rule === "unused-dev-dependency" || entry.rule === "unused-optional-dependency") return isExemptedRuntimeCompanionDep(entry.details.package_name);
+	if (entry.rule === "stale-suppression") return isFilteredStaleSuppressionOrigin(entry.details.origin);
+	return false;
+}
+function collectRawFindings(command, data) {
+	if (command === "architecture") return data.architecture?.findings ?? data.findings ?? [];
+	if (command === "dead-code") return data.dead_code?.findings ?? data.findings ?? [];
+	if (command === "audit") return [...data.dead_code?.findings ?? data.findings ?? [], ...data.architecture?.findings ?? []];
+	return data.findings ?? [];
+}
 function mapFallowJson(command, data, projectRoot = process.cwd()) {
-	if (command === "dupes") return mapCloneFindings(data.clone_groups, false, projectRoot);
-	if (command === "triplets") return mapCloneFindings(data.clone_groups, true, projectRoot);
-	if (command === "security") return mapSecurityFindings(data.findings, projectRoot);
-	if (command === "dead-code") return mapDeadCodeFindings(data, projectRoot);
-	if (command === "health") return mapHealthFindings(data, projectRoot);
-	if (command === "audit") return [...mapDeadCodeFindings(data, projectRoot), ...mapHealthFindings(data, projectRoot)];
+	const mapped = mapFallowJsonFindings(command, data, projectRoot);
+	if (mapped.length === 0) {
+		const rawFindings = collectRawFindings(command, data);
+		if (!(rawFindings.length > 0 && rawFindings.every((entry) => isIntentionallyFilteredFinding(entry)))) return mapFailedGateOutcomes(data.gate_outcomes, projectRoot);
+	}
+	return mapped;
+}
+function mapFallowJsonFindings(command, data, projectRoot) {
+	if (command === "dupes") return mapCloneFindings(data.findings, false, projectRoot);
+	if (command === "triplets") return mapCloneFindings(data.findings, true, projectRoot);
+	if (command === "security") return [...mapSecurityFindings(data.findings, projectRoot), ...mapWorkspaceDiagFindings(data.workspace_diagnostics, projectRoot)];
+	if (command === "architecture") {
+		const arch = data.architecture ?? data;
+		return [...mapCheckFindings(arch.findings, projectRoot), ...mapWorkspaceDiagFindings(arch.workspace_diagnostics, projectRoot)];
+	}
+	if (command === "dead-code") return [...mapCheckFindings((data.dead_code ?? data).findings, projectRoot), ...mapWorkspaceDiagFindings(mergeWorkspaceDiagnostics(data.workspace_diagnostics, data.dead_code?.workspace_diagnostics), projectRoot)];
+	if (command === "health") return [...mapHealthFindings(data, projectRoot), ...mapWorkspaceDiagFindings(data.workspace_diagnostics, projectRoot)];
+	if (command === "audit") return [
+		...mapCheckFindings((data.dead_code ?? data).findings, projectRoot),
+		...data.architecture ? mapCheckFindings(data.architecture.findings, projectRoot) : [],
+		...mapWorkspaceDiagFindings(mergeWorkspaceDiagnostics(data.workspace_diagnostics, data.dead_code?.workspace_diagnostics, data.architecture?.workspace_diagnostics), projectRoot),
+		...mapHealthFindings(data, projectRoot)
+	];
 	return [];
 }
 function tryParseFallowJson(raw) {
@@ -406,20 +505,20 @@ function tryParseFallowJson(raw) {
 	}
 }
 const FALLOW_CLI_DUPLICATION_MODE_MAP = {
-	exact: "mild",
-	loose: "semantic"
+	strict: "exact",
+	weak: "structural"
 };
 /**
-* Translates Fallow v4 config mode names to the CLI `--mode` flags accepted by fallow 3.59.1
-* (`strict | mild | weak | semantic`; passing `exact`/`loose` exits with FALLOW_INVALID_CLI_ARGUMENTS).
+* Translates auditor config mode names to the CLI `--mode` flags accepted by Fallow 4.x
+* (`exact | structural | loose`).
 */
 function toFallowCliDuplicationMode(mode) {
-	if (mode === "exact") return FALLOW_CLI_DUPLICATION_MODE_MAP.exact;
-	if (mode === "loose") return FALLOW_CLI_DUPLICATION_MODE_MAP.loose;
+	if (mode === "strict") return FALLOW_CLI_DUPLICATION_MODE_MAP.strict;
+	if (mode === "weak") return FALLOW_CLI_DUPLICATION_MODE_MAP.weak;
 	return mode;
 }
 /**
-* Builds deterministic CLI arguments for Fallow 3.55+ subcommands using `--format json`
+* Builds deterministic CLI arguments for Fallow 4+ subcommands using `--format json`
 * and `--no-baseline` (on baseline-capable subcommands).
 */
 function buildFallowCliArgs(command, extraArgs) {
@@ -544,7 +643,11 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 			profiles: {
 				light: ["--no-type-aware"],
 				full: (() => {
-					const args = [config.fallow?.typeAware === true ? "--type-aware" : "--no-type-aware"];
+					const args = config.fallow?.typeAware === true ? [
+						"--type-aware",
+						"--type-aware-require",
+						"complete"
+					] : ["--no-type-aware"];
 					if (config.fallow?.showCascade !== false) args.push("--show-cascade");
 					return args;
 				})()
@@ -554,11 +657,13 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 		const deadCodeArgs = this.resolveCommandArgs(deadCodeProfile);
 		const deadCodeRules = [
 			"fallow-unused-exports",
+			"fallow-duplicate-export-alias",
 			"fallow-unused-files",
-			"fallow-boundary-violations",
+			"fallow-unused-dependencies",
 			"fallow-stale-suppressions",
 			"fallow-workspace-diagnostic"
 		];
+		const architectureRules = ["fallow-circular-dependencies", "fallow-boundary-violations"];
 		const executeFallowSecurity = () => {
 			if (!this.isRuleActiveForCurrentRun("fallow-security-cwe")) return;
 			if ((config.fallow?.security?.enabled ?? config.security?.enabled ?? true) !== false) allFindings.push(...this.runFallowSubCommand("security", [], ["fallow-security-cwe"]));
@@ -576,11 +681,11 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 			const deadCode = this.runFallowSubCommand("dead-code", deadCodeArgs, deadCodeRules);
 			allFindings.push(...deadCode.filter((f) => this.isRuleActiveForCurrentRun(f.ruleId)));
 		}
-		const healthRules = [
-			"fallow-refactoring-targets",
-			"fallow-circular-dependencies",
-			"fallow-unused-dependencies"
-		];
+		if (architectureRules.some((r) => this.isRuleActiveForCurrentRun(r))) {
+			const arch = this.runFallowSubCommand("architecture", [], architectureRules);
+			allFindings.push(...arch.filter((f) => this.isRuleActiveForCurrentRun(f.ruleId)));
+		}
+		const healthRules = ["fallow-refactoring-targets"];
 		if (healthRules.some((r) => this.isRuleActiveForCurrentRun(r))) {
 			const healthArgs = [];
 			healthArgs.push("--targets", "--report-only");

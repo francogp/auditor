@@ -4,7 +4,7 @@ import MagicString from "magic-string";
 import { Project } from "ts-morph";
 import { toPosixRelative } from "../safePath.js";
 import { tryOrNull, tryOrNullAsync } from "../safeUtils.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
+import { parseVueSfcBlocks } from "../vueSfcParser.js";
 // src/core/refactor/hybridHarness.ts
 /**
 * src/core/refactor/hybridHarness.ts

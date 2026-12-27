@@ -8,7 +8,7 @@ import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, createUniformRemediationPhases, createUniformRuleCapabilities } from "../../core/auditorBase.js";
 import { toPosixRelative } from "../../core/safePath.js";
-import { extractSfcScriptContent, parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
+import { extractSfcScriptContent, parseVueSfc } from "../../core/vueSfcParser.js";
 // src/suites/architecture/validate_accessibility.ts
 enableCompileCache();
 const INDEX_HTML_FILE = "index.html";
@@ -225,7 +225,7 @@ var ValidateAccessibilityAuditor = class extends BaseAuditor {
 			} catch {
 				continue;
 			}
-			const blocks = parseVueSfcBlocks(content);
+			const blocks = parseVueSfc(content);
 			if (!blocks.template) continue;
 			const templateContent = blocks.template.content;
 			const linesBeforeTemplate = Math.max(0, blocks.template.contentStartLine - 1);

@@ -36,4 +36,3 @@ export declare class ValidateScriptCommandsAuditor extends BaseAuditor<ScriptCom
   private isExempt;
   private collectScriptFiles;
 }
-export { ValidateScriptCommandsAuditor as ScriptCommandsAuditor };

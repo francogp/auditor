@@ -46,4 +46,3 @@ export declare class O1DataStructuresAuditor extends FileScanAuditor<O1RuleId> {
   runAudit(astContext?: SharedAstContext): Promise<void>;
   protected scanFile(relPath: string, content: string): void;
 }
-export { O1DataStructuresAuditor as ValidateO1DataStructuresAuditor };

@@ -1038,13 +1038,37 @@ function projectBaselinesConfig(
   return Object.keys(projectedBaselines).length > 0 ? projectedBaselines : undefined;
 }
 
+export const FALLOW_STRICT_V4_ERROR_RULES = [
+  'duplicate-export',
+  'dynamic-segment-name-conflict',
+  'high-cognitive-complexity',
+  'high-crap-score',
+  'high-cyclomatic-complexity',
+  'long-file',
+  'misconfigured-dependency-override',
+  'route-collision',
+  'unresolved-catalog-reference',
+  'unresolved-import',
+  'unused-class-member',
+  'unused-enum-member'
+] as const;
+
+function buildStrictV4Rules(): Record<string, string> {
+  const rules: Record<string, string> = {};
+  for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
+    rules[rule] = 'error';
+  }
+  return rules;
+}
+
 export function projectFallowConfigFromAuditConfig(
   auditConfig: ReturnType<typeof getAuditConfig>
 ): Partial<FallowConfigSchema> {
   const fallow = auditConfig.fallow;
   const projected: Partial<FallowConfigSchema> = {
     duplication: projectDuplicatesConfig(fallow),
-    health: projectHealthConfig(fallow)
+    health: projectHealthConfig(fallow),
+    rules: buildStrictV4Rules()
   };
 
   if (fallow?.entry && fallow.entry.length > 0) {
@@ -1109,6 +1133,22 @@ function appendMissingStringEntries(
   return { next: current, changed };
 }
 
+function mergeStrictV4RulesPatch(
+  existing: Record<string, string> | undefined,
+  projectedRules: Record<string, string> | undefined
+): Record<string, string> | undefined {
+  if (!projectedRules) return undefined;
+  const next = existing && typeof existing === 'object' ? { ...existing } : {};
+  let changed = false;
+  for (const [rule, severity] of Object.entries(projectedRules)) {
+    if (next[rule] !== severity) {
+      next[rule] = severity;
+      changed = true;
+    }
+  }
+  return changed ? next : undefined;
+}
+
 function applyFallowConfigFixes(
   config: FallowConfigSchema,
   projected: Partial<FallowConfigSchema>,
@@ -1119,6 +1159,8 @@ function applyFallowConfigFixes(
     patch['duplication'] = projected.duplication;
   }
   if (projected.health) patch['health'] = projected.health;
+  const rulesPatch = mergeStrictV4RulesPatch(config.rules, projected.rules);
+  if (rulesPatch) patch['rules'] = rulesPatch;
   if (projected.entry) patch['entry'] = projected.entry;
   if (projected.mutation) patch['mutation'] = projected.mutation;
   if (projected.baselines) patch['baselines'] = projected.baselines;
@@ -1283,6 +1325,27 @@ function validateUndeclaredDuplication(
       context: diff.path,
       fixable: canAutoFix
     });
+  }
+}
+
+function validateStrictV4Rules(
+  config: FallowConfigSchema,
+  auditor: ValidateFallowConfigAuditor
+): void {
+  const currentRules = config.rules ?? {};
+  for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
+    const current = currentRules[rule];
+    if (current !== 'error') {
+      auditor.addViolation({
+        ruleId: 'fallow-undeclared-config-entry',
+        severity: 'error',
+        file: '.fallowrc.json',
+        line: 1,
+        message: `Fallow v4 rule '${rule}' must be explicitly set to "error" in .fallowrc.json (current: ${current ?? 'default/warn'}). Run 'npm run auditor:fix' to synchronize.`,
+        context: `rules.${rule}`,
+        fixable: true
+      });
+    }
   }
 }
 
@@ -1515,6 +1578,7 @@ export function validateUndeclaredFallowEntries(
     validateLegacyFallowV3Duplication(config, auditConfig, auditor);
     validateUndeclaredDuplication(config, projected, auditConfig, auditor);
     validateUndeclaredHealth(config, projected, auditConfig, auditor);
+    validateStrictV4Rules(config, auditor);
     for (const section of FALLOW_UNDECLARED_SECTION_KEYS) {
       validateUndeclaredConfigSection({
         pathPrefix: section,

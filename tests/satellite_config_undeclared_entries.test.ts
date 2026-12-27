@@ -14,7 +14,10 @@ import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
 import { resetAuditConfig } from '../src/core/auditConfig.ts';
-import { ValidateFallowConfigAuditor } from '../src/suites/architecture/validate_fallow_config.ts';
+import {
+  FALLOW_STRICT_V4_ERROR_RULES,
+  ValidateFallowConfigAuditor
+} from '../src/suites/architecture/validate_fallow_config.ts';
 import {
   ValidateHtmlValidateConfigAuditor,
   CANONICAL_HTML_VALIDATE_CONFIG
@@ -73,13 +76,18 @@ export default {
   }
 
   describe('Fallow (.fallowrc.json) Undeclared Entries', () => {
+    const strictV4Rules = Object.fromEntries(
+      FALLOW_STRICT_V4_ERROR_RULES.map((rule) => [rule, 'error'])
+    );
+
     it('passes cleanly when .fallowrc.json only contains authorized patterns and dependencies', async () => {
       scaffoldAuditConfig();
       const fallowConfig = {
         $schema: 'https://fallow.tools/schema/config.json',
         entry: ['src/index.ts'],
         ignorePatterns: ['scratch/**', 'custom-allowed/**'],
-        ignoreDependencies: ['allowed-fallow-dep', 'allowed-pkg-dep']
+        ignoreDependencies: ['allowed-fallow-dep', 'allowed-pkg-dep'],
+        rules: strictV4Rules
       };
       fs.writeFileSync(
         path.join(tempDir, '.fallowrc.json'),
@@ -102,7 +110,8 @@ export default {
         $schema: 'https://fallow.tools/schema/config.json',
         entry: ['src/index.ts'],
         ignorePatterns: ['scratch/**', 'custom-allowed/**', 'src/secret/unauthorized/**'],
-        ignoreDependencies: ['allowed-fallow-dep', 'allowed-pkg-dep']
+        ignoreDependencies: ['allowed-fallow-dep', 'allowed-pkg-dep'],
+        rules: strictV4Rules
       };
       fs.writeFileSync(
         path.join(tempDir, '.fallowrc.json'),
@@ -132,7 +141,8 @@ export default {
         $schema: 'https://fallow.tools/schema/config.json',
         entry: ['src/index.ts'],
         ignorePatterns: ['custom-allowed/**'],
-        ignoreDependencies: ['allowed-fallow-dep', 'allowed-pkg-dep', 'unauthorized-ghost-lib']
+        ignoreDependencies: ['allowed-fallow-dep', 'allowed-pkg-dep', 'unauthorized-ghost-lib'],
+        rules: strictV4Rules
       };
       fs.writeFileSync(
         path.join(tempDir, '.fallowrc.json'),
@@ -159,7 +169,8 @@ export default {
         $schema: 'https://fallow.tools/schema/config.json',
         entry: ['src/index.ts'],
         ignorePatterns: ['custom-allowed/**'],
-        ignoreDependencies: ['allowed-fallow-dep', 'allowed-pkg-dep']
+        ignoreDependencies: ['allowed-fallow-dep', 'allowed-pkg-dep'],
+        rules: strictV4Rules
       };
       // scaffold has allowed-pkg-dep under packageHygiene, but in scaffold fallow only has allowed-fallow-dep
       // Wait, scaffoldAuditConfig currently has allowed-pkg-dep in fallow too. Let's make sure it's distinct.

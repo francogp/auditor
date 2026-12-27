@@ -24,6 +24,7 @@ import {
   setAuditConfig
 } from '../src/core/auditConfig.ts';
 import {
+  FALLOW_STRICT_V4_ERROR_RULES,
   ValidateFallowConfigAuditor,
   FALLOW_CONFIG_RULES,
   FALLOW_REDUNDANT_CONFIG_DIAGNOSTIC_KINDS,
@@ -230,7 +231,8 @@ describe('ValidateFallowConfigAuditor', () => {
 
       const config = {
         entry: ['src/main.ts'],
-        ignoreExports: [{ file: 'src/logic/calc.ts', exports: ['ADD'] }]
+        ignoreExports: [{ file: 'src/logic/calc.ts', exports: ['ADD'] }],
+        rules: Object.fromEntries(FALLOW_STRICT_V4_ERROR_RULES.map((r) => [r, 'error']))
       };
       fs.writeFileSync(path.join(scratchDir, '.fallowrc.json'), JSON.stringify(config), 'utf-8');
 
@@ -326,7 +328,8 @@ describe('ValidateFallowConfigAuditor', () => {
       const config = {
         entry: ['.auditor/audit.config.ts'],
         ignorePatterns: ['unauthorized-glob/**'],
-        ignoreDependencies: ['unauthorized-dep']
+        ignoreDependencies: ['unauthorized-dep'],
+        rules: Object.fromEntries(FALLOW_STRICT_V4_ERROR_RULES.map((r) => [r, 'error']))
       };
       validateUndeclaredFallowEntries(config, auditor);
       const result = await auditor.finishAudit();
@@ -336,6 +339,31 @@ describe('ValidateFallowConfigAuditor', () => {
       expect(violations).toHaveLength(2);
       expect(violations[0]?.message).toContain('unauthorized-glob/**');
       expect(violations[1]?.message).toContain('unauthorized-dep');
+    });
+
+    it('flags missing or warn-level strict Fallow v4 rules and auto-fixes them to error', async () => {
+      const satelliteConfig: Record<string, unknown> = {
+        rules: { 'unresolved-import': 'warn' }
+      };
+      const checkAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      expect(validateUndeclaredFallowEntries(satelliteConfig, checkAuditor)).toBe(false);
+      const checkResult = await checkAuditor.finishAudit();
+      const ruleViolations = checkResult.findings.filter(
+        (f) => f.ruleId === 'fallow-undeclared-config-entry' && f.context?.startsWith('rules.')
+      );
+      expect(ruleViolations).toHaveLength(FALLOW_STRICT_V4_ERROR_RULES.length);
+      expect(ruleViolations.every((f) => f.severity === 'error')).toBe(true);
+
+      const fixAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      Reflect.set(fixAuditor, 'currentFixActive', true);
+      expect(validateUndeclaredFallowEntries(satelliteConfig, fixAuditor)).toBe(true);
+      const rules = satelliteConfig.rules as Record<string, string>;
+      for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
+        expect(rules[rule]).toBe('error');
+      }
+      const verifyAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      expect(validateUndeclaredFallowEntries(satelliteConfig, verifyAuditor)).toBe(false);
+      expect((await verifyAuditor.finishAudit()).findings).toHaveLength(0);
     });
 
     it('flags fallow-undeclared-config-entry when .fallowrc.json contains unapproved subconfigurations in duplication or health', async () => {
@@ -699,7 +727,8 @@ describe('ValidateFallowConfigAuditor', () => {
 
       const satelliteConfig: Record<string, unknown> = {
         ignoreDependencies: ['existing-dep'],
-        ignorePatterns: ['existing/**']
+        ignorePatterns: ['existing/**'],
+        rules: Object.fromEntries(FALLOW_STRICT_V4_ERROR_RULES.map((r) => [r, 'error']))
       };
 
       // 1. Check mode flags missing declared SSoT entries with fallow-undeclared-config-entry

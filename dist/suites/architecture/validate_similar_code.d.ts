@@ -41,7 +41,16 @@ export interface SimilarCodeOutput {
 export interface SimilarCodeStatusOutput {
   kind?: string;
   model_ready?: boolean;
+  companion_version?: string;
+  companion_protocol_version?: number;
+  embedding_semantics_version?: number;
 }
+export declare function readInstalledFallowVersion(projectRoot?: string): string | null;
+/**
+ * Validates that the companion `fallow-similar-code` major version matches the installed
+ * `fallow` major version (required by Fallow 4+). Returns an error message on mismatch or null.
+ */
+export declare function validateSimilarCodeCompanionLockstep(status: SimilarCodeStatusOutput | null | undefined, installedFallowVersion: string | null): string | null;
 export declare function resolveFallowBinary(projectRoot?: string): string | null;
 export declare function isFastPresetActive(): boolean;
 export declare function isSimilarCodeSkipped(): boolean;

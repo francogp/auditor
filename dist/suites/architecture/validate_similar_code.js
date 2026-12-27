@@ -15,7 +15,7 @@ import { BaseAuditor, createUniformRemediationPhases } from "../../core/auditorB
 import { isProductionEnvironment } from "../../core/auditorEnvironment.js";
 import { getProcessCliArgs } from "../../core/cli/cittyHarness.js";
 import { toPosixRelative } from "../../core/safePath.js";
-import { safeJsonParse, tryOrNull } from "../../core/safeUtils.js";
+import { safeJsonParse, safeReadFileSync, tryOrNull } from "../../core/safeUtils.js";
 // src/suites/architecture/validate_similar_code.ts
 /**
 * packages/auditor/src/suites/architecture/validate_similar_code.ts
@@ -53,6 +53,33 @@ const SIMILAR_CODE_RULE_CAPABILITIES = {
 };
 const DEFAULT_SIMILAR_CODE_THRESHOLD = .95;
 const WINDOWS_UNBLOCK_TIMEOUT_MS = 5e3;
+function extractSemverMajor(version) {
+	if (!version) return null;
+	const match = version.trim().match(/^v?(\d+)\./);
+	return match ? Number.parseInt(match[1], 10) : null;
+}
+function readInstalledFallowVersion(projectRoot = process.cwd()) {
+	const candidates = [path.resolve(projectRoot, "node_modules/fallow/package.json"), path.resolve(process.cwd(), "node_modules/fallow/package.json")];
+	for (const pkgPath of candidates) {
+		const raw = safeReadFileSync(pkgPath);
+		if (!raw) continue;
+		const parsed = safeJsonParse(raw);
+		if (parsed?.version) return parsed.version;
+	}
+	return null;
+}
+/**
+* Validates that the companion `fallow-similar-code` major version matches the installed
+* `fallow` major version (required by Fallow 4+). Returns an error message on mismatch or null.
+*/
+function validateSimilarCodeCompanionLockstep(status, installedFallowVersion) {
+	if (!status?.companion_version || !installedFallowVersion) return null;
+	const companionMajor = extractSemverMajor(status.companion_version);
+	const fallowMajor = extractSemverMajor(installedFallowVersion);
+	if (companionMajor === null || fallowMajor === null) return null;
+	if (companionMajor !== fallowMajor) return `Companion version mismatch: fallow ${installedFallowVersion} requires fallow-similar-code major ${fallowMajor}, found ${status.companion_version}. Upgrade fallow-similar-code to match fallow ${fallowMajor}.x.`;
+	return null;
+}
 function resolveFallowBinary(projectRoot = process.cwd()) {
 	return resolvePackageBin("fallow", {
 		projectRoot,
@@ -97,7 +124,8 @@ function checkOrInitializeModel(fallowBin, projectRoot, isFix = false) {
 			});
 		});
 	}
-	if (tryOrNull(() => {
+	let lockstepError = null;
+	const statusReady = tryOrNull(() => {
 		const statusOut = childProcess.execSync(`node "${fallowBin}" similar-code status --format json`, {
 			cwd: projectRoot,
 			encoding: "utf8",
@@ -108,8 +136,12 @@ function checkOrInitializeModel(fallowBin, projectRoot, isFix = false) {
 			],
 			timeout: 0
 		});
-		return safeJsonParse(statusOut)?.model_ready === true;
-	})) return true;
+		const parsed = safeJsonParse(statusOut);
+		lockstepError = validateSimilarCodeCompanionLockstep(parsed, readInstalledFallowVersion(projectRoot));
+		return parsed?.model_ready === true;
+	});
+	if (lockstepError) throw new Error(lockstepError);
+	if (statusReady) return true;
 	if (process.env.VITEST || process.env.AUDIT_SUBPROCESS) return false;
 	process.stdout.write(styleText("cyan", "📦 The local embeddings model for Fallow similar-code is not initialized. Downloading and initializing automatically...\n"));
 	try {
@@ -355,4 +387,4 @@ var ValidateSimilarCodeAuditor = class extends BaseAuditor {
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateSimilarCodeAuditor());
-export { DEFAULT_SIMILAR_CODE_THRESHOLD, SIMILAR_CODE_RULES, SIMILAR_CODE_RULE_CAPABILITIES, ValidateSimilarCodeAuditor, WINDOWS_UNBLOCK_TIMEOUT_MS, checkOrInitializeModel, ensureSimilarCodeCacheDir, evaluateSimilarCodeCandidates, isFastPresetActive, isSimilarCodeSkipped, resolveFallowBinary, resolveFallowUserCacheDir };
+export { DEFAULT_SIMILAR_CODE_THRESHOLD, SIMILAR_CODE_RULES, SIMILAR_CODE_RULE_CAPABILITIES, ValidateSimilarCodeAuditor, WINDOWS_UNBLOCK_TIMEOUT_MS, checkOrInitializeModel, ensureSimilarCodeCacheDir, evaluateSimilarCodeCandidates, isFastPresetActive, isSimilarCodeSkipped, readInstalledFallowVersion, resolveFallowBinary, resolveFallowUserCacheDir, validateSimilarCodeCompanionLockstep };

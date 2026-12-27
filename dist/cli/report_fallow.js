@@ -176,12 +176,49 @@ function runFallowCommand(command, extraArgs = []) {
 	}
 	return parsed;
 }
+function getV4Findings(data) {
+	return Array.isArray(data?.findings) ? data.findings : [];
+}
+function getV4DetailsByRules(data, rules) {
+	const result = [];
+	for (const entry of getV4Findings(data)) if (entry.rule && rules.has(entry.rule) && entry.details) result.push(entry.details);
+	return result;
+}
+function getV4FindingsByRules(data, rules) {
+	return getV4Findings(data).filter((entry) => Boolean(entry.rule && rules.has(entry.rule)));
+}
+const DUPE_RULES = /* @__PURE__ */ new Set(["code-duplication"]);
+const UNUSED_DEP_RULES = /* @__PURE__ */ new Set([
+	"unused-dependency",
+	"unused-dev-dependency",
+	"unused-optional-dependency"
+]);
+const CYCLE_RULES = /* @__PURE__ */ new Set([
+	"circular-dependency",
+	"re-export-cycle",
+	"package-cycle"
+]);
+const BOUNDARY_RULES = /* @__PURE__ */ new Set([
+	"boundary-violation",
+	"boundary-coverage",
+	"boundary-call-violation",
+	"policy-violation"
+]);
+const COMPLEXITY_RULES = /* @__PURE__ */ new Set([
+	"high-cognitive-complexity",
+	"high-cyclomatic-complexity",
+	"high-crap-score",
+	"long-file"
+]);
 function reportDupes(top, json, human = false) {
-	const groups = runFallowCommand("dupes")?.clone_groups || [];
+	const data = runFallowCommand("duplication");
+	const groups = getV4DetailsByRules(data, DUPE_RULES);
+	const mirroredDirectories = Array.isArray(data?.mirrored_directories) ? data.mirrored_directories : [];
 	if (json) {
 		console.log(JSON.stringify({
 			totalGroups: groups.length,
-			groups: groups.slice(0, top)
+			groups: groups.slice(0, top),
+			mirrored_directories: mirroredDirectories
 		}, null, 2));
 		return;
 	}
@@ -191,57 +228,75 @@ function reportDupes(top, json, human = false) {
 			const locs = (g.instances || []).map((i) => `${path.basename(i.path || i.file || "")}:${i.start_line || i.line || 0}`).join(", ");
 			console.log(`  [Clone] tokens=${g.token_count || g.duplicated_tokens || 0} locations=${locs}`);
 		}
+		if (mirroredDirectories.length > 0) {
+			console.log(`[Fallow] Mirrored directories: ${mirroredDirectories.length}`);
+			for (const m of mirroredDirectories) console.log(`  [Mirrored] ${m.dir_a} <-> ${m.dir_b} (${m.shared_files.length} files, ${m.total_lines} lines)`);
+		}
 		return;
 	}
 	console.log("\n" + renderBanner("CODE DUPLICATION & CLONES (FALLOW)", `Detected groups: ${groups.length}`));
-	if (groups.length === 0) {
+	if (groups.length === 0 && mirroredDirectories.length === 0) {
 		console.log("\n  " + styleText(["bold", "green"], "[OK] Zero duplicate code blocks found.\n"));
 		return;
 	}
-	console.log(`\n[Notice] Top ${Math.min(top, groups.length)} duplicate groups:\n`);
-	const dupeCols = [
-		{
-			header: "#",
-			width: 3,
-			align: "center",
-			key: "index"
-		},
-		{
-			header: "TYPE",
-			width: 14,
-			align: "center",
-			key: "type"
-		},
-		{
-			header: "TOKENS",
-			width: 8,
-			align: "right",
-			key: "tokens"
-		},
-		{
-			header: "CLONED CODE LOCATIONS",
-			width: 41,
-			align: "left",
-			key: "locations"
-		}
-	];
-	const dupeRows = groups.slice(0, top).map((g, idx) => {
-		const tokens = g.token_count || g.duplicated_tokens || 0;
-		const instances = g.instances || [];
-		const typeLabel = instances.length >= 3 ? styleText("yellow", "TRIPLICATE") : styleText("cyan", "DUPLICATE");
-		const locs = instances.map((i) => `${path.basename(i.path || i.file || "")}:${i.start_line || i.line || 0}`).join(", ");
-		return {
-			index: String(idx + 1),
-			type: typeLabel,
-			tokens: String(tokens),
-			locations: locs
-		};
-	});
-	console.log(renderBoxTable(dupeCols, dupeRows));
-	console.log("");
+	if (groups.length > 0) {
+		console.log(`\n[Notice] Top ${Math.min(top, groups.length)} duplicate groups:\n`);
+		const dupeCols = [
+			{
+				header: "#",
+				width: 3,
+				align: "center",
+				key: "index"
+			},
+			{
+				header: "TYPE",
+				width: 14,
+				align: "center",
+				key: "type"
+			},
+			{
+				header: "TOKENS",
+				width: 8,
+				align: "right",
+				key: "tokens"
+			},
+			{
+				header: "CLONED CODE LOCATIONS",
+				width: 41,
+				align: "left",
+				key: "locations"
+			}
+		];
+		const dupeRows = groups.slice(0, top).map((g, idx) => {
+			const tokens = g.token_count || g.duplicated_tokens || 0;
+			const instances = g.instances || [];
+			const typeLabel = instances.length >= 3 ? styleText("yellow", "TRIPLICATE") : styleText("cyan", "DUPLICATE");
+			const locs = instances.map((i) => `${path.basename(i.path || i.file || "")}:${i.start_line || i.line || 0}`).join(", ");
+			return {
+				index: String(idx + 1),
+				type: typeLabel,
+				tokens: String(tokens),
+				locations: locs
+			};
+		});
+		console.log(renderBoxTable(dupeCols, dupeRows));
+		console.log("");
+	}
+	if (mirroredDirectories.length > 0) {
+		console.log(`\n[Notice] Mirrored directories (${mirroredDirectories.length}):\n`);
+		for (const m of mirroredDirectories) console.log(`  • ${m.dir_a} <-> ${m.dir_b} (${m.shared_files.length} shared files, ${m.total_lines} lines)`);
+		console.log("");
+	}
 }
 function reportSecurity(top, json, human = false) {
-	const rawFindings = runFallowCommand("security")?.security_findings || [];
+	const data = runFallowCommand("security");
+	const rawFindings = (Array.isArray(data?.findings) ? data.findings : []).map((entry) => ({
+		path: entry.location.path,
+		line: entry.location.line ?? 1,
+		cwe: entry.details.cwe ?? void 0,
+		kind: entry.details.category ?? entry.rule,
+		evidence: entry.details.evidence
+	}));
 	const config = getAuditConfig();
 	const findings = rawFindings.filter((f) => {
 		const norm = toPosixRelative(process.cwd(), f.path || "");
@@ -309,39 +364,42 @@ function printCircularCycles(circular) {
 		console.log(`  [${idx + 1}] ${formatCycleString(c)}`);
 	});
 }
-function getArrayField(data, field) {
-	if (!data) return [];
-	const val = data[field];
-	return Array.isArray(val) ? val : [];
-}
-function parseDeadCodeStructural(data) {
+function parseDeadCodeStructural(data, archData) {
 	return {
-		unusedFiles: getArrayField(data, "unused_files"),
-		unusedExports: getArrayField(data, "unused_exports"),
-		unusedDeps: getArrayField(data, "unused_dependencies"),
-		circular: getArrayField(data, "circular_dependencies"),
-		boundaryViolations: getArrayField(data, "boundary_violations"),
-		unresolvedImports: getArrayField(data, "unresolved_imports"),
-		unlistedBinaries: getArrayField(data, "unlisted_binaries")
+		unusedFiles: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unused-file"])),
+		unusedExports: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unused-export"])),
+		unusedDeps: getV4DetailsByRules(data, UNUSED_DEP_RULES),
+		circular: getV4DetailsByRules(archData, CYCLE_RULES),
+		boundaryViolations: getV4DetailsByRules(archData, BOUNDARY_RULES),
+		unresolvedImports: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unresolved-import"])),
+		unlistedBinaries: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unlisted-binary"]))
 	};
+}
+function extractDuplicateExportAliases(data) {
+	return getV4DetailsByRules(data, /* @__PURE__ */ new Set(["duplicate-export-alias"])).map((a) => ({
+		export_name: a.export_names?.[0] ?? a.local_name ?? "",
+		alias_name: a.export_names?.[1] ?? a.export_names?.[0] ?? "",
+		path: a.path,
+		line: a.line
+	}));
 }
 function parseDeadCodeComponent(data) {
 	return {
-		unusedStoreMembers: getArrayField(data, "unused_store_members"),
-		unusedClassMembers: getArrayField(data, "unused_class_members"),
-		unusedNamespaceMembers: getArrayField(data, "unused_namespace_members"),
-		unusedTypes: getArrayField(data, "unused_types"),
-		unusedEmits: getArrayField(data, "unused_component_emits"),
-		unlistedDeps: getArrayField(data, "unlisted_dependencies"),
-		duplicateExports: getArrayField(data, "duplicate_exports"),
-		duplicateExportAliases: getArrayField(data, "duplicate_export_aliases"),
-		unusedProps: getArrayField(data, "unused_component_props"),
-		unrenderedComponents: getArrayField(data, "unrendered_components"),
-		unprovidedInjects: getArrayField(data, "unprovided_injects")
+		unusedStoreMembers: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unused-store-member"])),
+		unusedClassMembers: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unused-class-member"])),
+		unusedNamespaceMembers: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unused-namespace-member"])),
+		unusedTypes: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unused-type"])),
+		unusedEmits: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unused-component-emit"])),
+		unlistedDeps: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unlisted-dependency"])),
+		duplicateExports: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["duplicate-export"])),
+		duplicateExportAliases: extractDuplicateExportAliases(data),
+		unusedProps: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unused-component-prop"])),
+		unrenderedComponents: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unrendered-component"])),
+		unprovidedInjects: getV4DetailsByRules(data, /* @__PURE__ */ new Set(["unprovided-inject"]))
 	};
 }
-function parseDeadCodeReportData(data) {
-	const structural = parseDeadCodeStructural(data);
+function parseDeadCodeReportData(data, archData) {
+	const structural = parseDeadCodeStructural(data, archData);
 	const component = parseDeadCodeComponent(data);
 	const totalGranular = structural.unusedFiles.length + structural.unusedExports.length + structural.unusedDeps.length + structural.circular.length + structural.boundaryViolations.length + structural.unlistedBinaries.length + component.unusedStoreMembers.length + component.unusedClassMembers.length + component.unusedNamespaceMembers.length + component.unusedTypes.length + component.unusedEmits.length + component.unlistedDeps.length + component.duplicateExports.length + component.duplicateExportAliases.length + component.unusedProps.length + component.unrenderedComponents.length + component.unprovidedInjects.length;
 	return {
@@ -564,7 +622,7 @@ function printDeadCodeSymbols(report, top) {
 	}
 }
 function reportDeadCode(top, json, human = false) {
-	const report = parseDeadCodeReportData(runFallowCommand("dead-code"));
+	const report = parseDeadCodeReportData(runFallowCommand("dead-code"), runFallowCommand("architecture"));
 	if (json) {
 		renderDeadCodeJson(report, top);
 		return;
@@ -592,7 +650,7 @@ function reportDeadCode(top, json, human = false) {
 	console.log("");
 }
 function reportCircular(json, human = false) {
-	const circular = runFallowCommand("dead-code", ["--circular-deps"])?.circular_dependencies || [];
+	const circular = getV4DetailsByRules(runFallowCommand("architecture", ["--only-rules", "cycles"]), CYCLE_RULES);
 	if (json) {
 		console.log(JSON.stringify({
 			circularDepsCount: circular.length,
@@ -615,7 +673,7 @@ function reportCircular(json, human = false) {
 	console.log("");
 }
 function reportExports(top, json, human = false) {
-	const unusedExports = runFallowCommand("dead-code", ["--unused-exports"])?.unused_exports || [];
+	const unusedExports = getV4DetailsByRules(runFallowCommand("dead-code", ["--only-rules", "unused-export"]), /* @__PURE__ */ new Set(["unused-export"]));
 	if (json) {
 		console.log(JSON.stringify({
 			unusedExportsCount: unusedExports.length,
@@ -664,7 +722,7 @@ function reportExports(top, json, human = false) {
 	console.log("");
 }
 function reportAliases(top, json, human = false) {
-	const aliases = runFallowCommand("dead-code", ["--duplicate-export-aliases"])?.duplicate_export_aliases || [];
+	const aliases = extractDuplicateExportAliases(runFallowCommand("dead-code", ["--only-rules", "duplicate-export-alias"]));
 	if (json) {
 		console.log(JSON.stringify({
 			duplicateExportAliasesCount: aliases.length,
@@ -720,8 +778,7 @@ function reportAliases(top, json, human = false) {
 	console.log("");
 }
 function reportBoundaries(json, human = false) {
-	const archData = runFallowCommand("architecture");
-	const boundaries = (archData && (archData.boundary_violations || archData.circular_dependencies) ? archData : runFallowCommand("dead-code"))?.boundary_violations || [];
+	const boundaries = getV4DetailsByRules(runFallowCommand("architecture", ["--only-rules", "boundaries"]), BOUNDARY_RULES);
 	if (json) {
 		console.log(JSON.stringify({
 			totalBoundaries: boundaries.length,
@@ -970,33 +1027,33 @@ function countArrayItems(record, key) {
 	return Array.isArray(val) ? val.length : 0;
 }
 function extractHealthMetrics(healthData) {
-	const summaryObj = healthData && typeof healthData.summary === "object" && healthData.summary !== null ? healthData.summary : null;
 	return {
-		maintainability: summaryObj?.average_maintainability ?? summaryObj?.maintainability_index ?? 0,
-		complexityCount: countArrayItems(healthData, "findings"),
+		maintainability: (healthData && typeof healthData.vital_signs === "object" && healthData.vital_signs !== null ? healthData.vital_signs : null)?.maintainability_avg ?? 0,
+		complexityCount: getV4FindingsByRules(healthData, COMPLEXITY_RULES).length,
 		largeCount: countArrayItems(healthData, "large_functions"),
 		targetsCount: countArrayItems(healthData, "targets"),
 		hotspotsCount: countArrayItems(healthData, "hotspots")
 	};
 }
-function extractDeadCodeMetrics(deadCodeData) {
-	const unusedDeps = countArrayItems(deadCodeData, "unused_dependencies") + countArrayItems(deadCodeData, "unused_dev_dependencies");
+function extractDeadCodeMetrics(deadCodeData, archData) {
+	const unusedDeps = getV4FindingsByRules(deadCodeData, UNUSED_DEP_RULES).length;
 	return {
-		circularCount: countArrayItems(deadCodeData, "circular_dependencies"),
-		boundaryCount: countArrayItems(deadCodeData, "boundary_violations"),
-		unusedFilesCount: countArrayItems(deadCodeData, "unused_files"),
-		unusedExportsCount: countArrayItems(deadCodeData, "unused_exports"),
-		unresolvedImportsCount: countArrayItems(deadCodeData, "unresolved_imports"),
+		circularCount: getV4FindingsByRules(archData, CYCLE_RULES).length,
+		boundaryCount: getV4FindingsByRules(archData, BOUNDARY_RULES).length,
+		unusedFilesCount: getV4FindingsByRules(deadCodeData, /* @__PURE__ */ new Set(["unused-file"])).length,
+		unusedExportsCount: getV4FindingsByRules(deadCodeData, /* @__PURE__ */ new Set(["unused-export"])).length,
+		unresolvedImportsCount: getV4FindingsByRules(deadCodeData, /* @__PURE__ */ new Set(["unresolved-import"])).length,
 		unusedDepsCount: unusedDeps
 	};
 }
 function collectSummaryMetrics() {
 	const health = extractHealthMetrics(runFallowCommand("health"));
-	const deadCode = extractDeadCodeMetrics(runFallowCommand("dead-code"));
-	const dupesData = runFallowCommand("dupes");
+	const archData = runFallowCommand("architecture");
+	const deadCode = extractDeadCodeMetrics(runFallowCommand("dead-code"), archData);
+	const dupesData = runFallowCommand("duplication");
 	const securityData = runFallowCommand("security");
-	const dupeGroupsCount = (dupesData?.clone_groups)?.length ?? 0;
-	const securityCount = (securityData?.security_findings)?.length ?? 0;
+	const dupeGroupsCount = getV4FindingsByRules(dupesData, DUPE_RULES).length;
+	const securityCount = getV4Findings(securityData).length;
 	const totalWarnings = health.complexityCount + health.largeCount + health.targetsCount + deadCode.unusedFilesCount + deadCode.unusedExportsCount + deadCode.unresolvedImportsCount + deadCode.unusedDepsCount + dupeGroupsCount + securityCount;
 	return {
 		...health,

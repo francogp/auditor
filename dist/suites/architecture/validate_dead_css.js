@@ -7,7 +7,7 @@ import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
 import { BaseAuditor, createRuleCapabilities, createUniformRemediationPhases } from "../../core/auditorBase.js";
 import { isTestPath } from "../../core/auditTestPredicates.js";
 import { toPosixRelative } from "../../core/safePath.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
+import { parseVueSfc } from "../../core/vueSfcParser.js";
 // src/suites/architecture/validate_dead_css.ts
 /**
 * packages/auditor/src/suites/architecture/validate_dead_css.ts
@@ -106,7 +106,7 @@ function collectGlobalCodeTokens(projectRoot, srcFiles) {
 	return globalTokens;
 }
 function extractComponentLogic(rawContent) {
-	const sfc = parseVueSfcBlocks(rawContent);
+	const sfc = parseVueSfc(rawContent);
 	const componentLogic = `${sfc.template?.content ?? ""}\n${sfc.scripts.map((s) => s.content).join("\n")}`;
 	const dynamicPrefixes = /* @__PURE__ */ new Set();
 	const dynamicClassRegex = /`([\w-]+-)\$\{/g;

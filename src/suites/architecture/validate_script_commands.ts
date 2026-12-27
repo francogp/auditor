@@ -367,7 +367,5 @@ export class ValidateScriptCommandsAuditor extends BaseAuditor<ScriptCommandsRul
   }
 }
 
-export { ValidateScriptCommandsAuditor as ScriptCommandsAuditor };
-
 // ─── CLI Entrypoint ─────────────────────────────────────────────────────────
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateScriptCommandsAuditor());

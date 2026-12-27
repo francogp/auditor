@@ -3,7 +3,7 @@ import path from "node:path";
 import "../../core/auditConfig.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, FileScanAuditor, createRuleCapabilities, createUniformRemediationPhases, resolveFileScanRoots } from "../../core/auditorBase.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../../core/vueSfcParser.js";
+import { parseVueSfc } from "../../core/vueSfcParser.js";
 // src/suites/architecture/validate_template_ids.ts
 /**
 * scripts/auditors/architecture/validate_template_ids.ts
@@ -159,7 +159,7 @@ var TemplateIdAuditor = class extends FileScanAuditor {
 		};
 	}
 	scanFile(relPath, content) {
-		const sfc = parseVueSfcBlocks(content);
+		const sfc = parseVueSfc(content);
 		if (!sfc.template || !sfc.template.content) return;
 		const ctx = {
 			content,

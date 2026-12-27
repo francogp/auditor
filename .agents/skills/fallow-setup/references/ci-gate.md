@@ -24,6 +24,45 @@ Start with the changed-code gate. `fallow audit` uses `--gate new-only` by defau
 
 The `version` input of the Action defaults to `^4`. The version in `package.json` does not select the CLI version. To start in report-only mode, add `report-only: true`. Remove it when the team accepts the gate.
 
+## Dependency update bots
+
+Group updates for `fallow`, `fallow-type-aware`, and `fallow-rs/fallow` into one pull request so the npm package, the companion, and the GitHub Action stay on the same major version.
+
+Renovate (`renovate.json`):
+
+```json
+{
+  "packageRules": [
+    {
+      "groupName": "fallow",
+      "matchPackageNames": ["fallow", "fallow-type-aware", "fallow-rs/fallow"]
+    }
+  ]
+}
+```
+
+Dependabot (`.github/dependabot.yml`):
+
+```yaml
+version: 2
+multi-ecosystem-groups:
+  fallow:
+    schedule:
+      interval: "weekly"
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    multi-ecosystem-group: "fallow"
+    patterns:
+      - "fallow"
+      - "fallow-type-aware"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    multi-ecosystem-group: "fallow"
+    patterns:
+      - "fallow-rs/fallow"
+```
+
 ## GitLab CI
 
 ```yaml
@@ -43,7 +82,7 @@ Replace `<version>` with the installed Fallow version. When the runners cannot r
 Run the CLI directly after the dependencies are installed:
 
 ```bash
-npx fallow@3.59.1 audit --base origin/main --format json --quiet
+npx fallow@4.0.1 audit --base origin/main --format json --quiet
 ```
 
 Use the runner of the detected package manager, for example `pnpm exec fallow`.
@@ -60,4 +99,4 @@ fallow duplication --format json --quiet --report-only --save-baseline fallow-ba
 
 `--report-only` makes each baseline save exit 0 on an existing backlog. Omit `--report-only` on later `--baseline` runs so CI enforces new findings.
 
-Commit the baseline files. Pass each file to the matching command with `--baseline <path>`. On bare `fallow`, `--baseline` holds the dead-code baseline only: set `baselines.health` and `baselines.duplication` in the config for the other two files. The GitHub Action takes one baseline file as the `baseline` input, and the GitLab template as `FALLOW_BASELINE`. `fallow audit` uses `--dead-code-baseline`, `--health-baseline`, and `--duplication-baseline` instead. `--fail-on-baseline-growth` makes a committed baseline shrink-only. After a fix, `fallow config baselines prune` removes entries that match no current finding and tightens downgraded health severity buckets, so `--fail-on-stale-baseline` stays green. Point `baselines.dead_code`, `baselines.health` and `baselines.duplication` in the config at the files. Then every command reads its baseline without a flag, and one `fallow config baselines prune` prunes all three. `--no-baseline` turns the config baselines off for one run. Tell the user how many findings the baseline contains, and suggest that the team removes them by category.
+Commit the baseline files. Pass each file to the matching command with `--baseline <path>`. On bare `fallow`, `--baseline` holds the dead-code baseline only: set `baselines.health` and `baselines.duplication` in the config for the other two files. The GitHub Action takes one baseline file as the `baseline` input, and the GitLab template as `FALLOW_BASELINE`. `fallow audit` uses `--dead-code-baseline`, `--health-baseline`, and `--duplication-baseline` instead. `--fail-on-baseline-growth` makes a committed baseline shrink-only. After a fix, `fallow config baselines prune` removes entries that match no current finding and tightens downgraded health severity buckets, so `--fail-on-stale-baseline` stays green. Point `baselines.deadCode`, `baselines.health` and `baselines.duplication` in the config at the files. Then every command reads its baseline without a flag, and one `fallow config baselines prune` prunes all three. `--no-baseline` turns the config baselines off for one run. Tell the user how many findings the baseline contains, and suggest that the team removes them by category.

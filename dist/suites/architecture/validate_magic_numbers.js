@@ -299,4 +299,4 @@ var ValidateMagicNumbersAuditor = class extends FileScanAuditor {
 	}
 };
 await FileScanAuditor.runCliIfMain(import.meta.url, new ValidateMagicNumbersAuditor());
-export { MAGIC_NUMBERS_RULES, ValidateMagicNumbersAuditor as MagicNumbersAuditor, ValidateMagicNumbersAuditor, resolveSignedNumericLiteral };
+export { MAGIC_NUMBERS_RULES, ValidateMagicNumbersAuditor, resolveSignedNumericLiteral };

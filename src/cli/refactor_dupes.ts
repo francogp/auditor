@@ -156,10 +156,13 @@ export function handleDupesInspect(
     process.exit(1);
   }
 
-  const dupes = runFallowJson<FallowDupesOutput>('dupes', [], projectRoot);
-  const group = dupes.clone_groups.find(
-    (g) => g.fingerprint === fp || g.fingerprint === `dup:${fp}`
+  const dupes = runFallowJson<FallowDupesOutput>('duplication', [], projectRoot);
+  const matchingFinding = dupes.findings.find(
+    (entry) =>
+      entry.rule === 'code-duplication' &&
+      (entry.details.fingerprint === fp || entry.details.fingerprint === `dup:${fp}`)
   );
+  const group = matchingFinding?.rule === 'code-duplication' ? matchingFinding.details : undefined;
 
   if (!group) {
     console.error(styleText('red', `[Error] Clone group not found for fingerprint: "${fp}".`));

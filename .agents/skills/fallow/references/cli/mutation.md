@@ -16,7 +16,7 @@ A candidate does not prove safe removal. Baseline-failing tests cannot become ca
 Tests with runtime coverage and no observed kills appear separately. Zero kills do not prove that a test has no assertions.
 Sole-file notes use observed instrumented-file coverage. Public-export notes use static test-file reach, without per-test export coverage claims.
 
-The `mutation` and `mutation-inspect` JSON envelopes use schema version `"2"`. The `mutation-plan` envelope and verdict document keep schema version `"1"`.
+The mutation JSON envelopes use the integer schema version `1`. The verdict document uses the string `"1"`.
 
 The `kill_matrix` object has these fields:
 
@@ -68,7 +68,24 @@ An authored mutant is an edit that you write, for example a retry that skips its
 - `fallow mutation --recheck --mutants authored.json` runs each open authored mutant (including whole-file overlays) again, also with `--mutant <id>`. Each entry must have the `patch_sha256` of the report (else exit `2`, `FALLOW_MUTATION_AUTHORED_INVALID`), and its file the `source_sha256` of the report (else `FALLOW_MUTATION_SOURCE_CHANGED`). The merged report keeps `result.mode` on new and carried entries. Earlier `does_not_apply` entries (including `not-switchable` entries from older reports) are not selected; run `fallow mutation --mutants authored.json` again to run them.
 - In `--verdicts`, a `review_key` can be the entry `id` or the `mutant_id` of an authored mutant. A verdict for a `survived` overlay result gives `equivalent`, and a verdict for `no-runtime-change` is `deferred`. The verdict changes only the `authored` section.
 - `--typecheck` checks whole-file overlay edits too. An overlay edit that fails type-checking reports `does_not_apply` with `reason: "type-error"`.
+- `--typecheck` checks the survivors after their tests. `--typecheck=all` (config `mutation.typecheck: "all"`) checks each covered mutant before its tests: a mutant with a new type error is `compile_error` with `rejected_before_tests: true` and runs no test. Such a mutant makes the evidence of `--kill-matrix` incomplete, so use `--typecheck` without `all` for matrix evidence. `--typecheck=all` also removes type-invalid mutants that a test would kill from the score, so compare scores of the same `typecheck.mode` only.
 - `--mutants` does not combine with `--plan`.
+
+## `mutation tasks`: Read the covering tests and the recheck command
+
+Each entry of `tasks` has two optional fields for the next test:
+
+| Field | Meaning |
+|---|---|
+| `covering_tests` | The test files that reached the mutant, as `{ "file", "tests" }`. The highest `tests` count is first, then the path order. Absent when no test reached the mutant. |
+| `recheck` | The shell command that runs only this mutant again. Absent for a stale task. |
+
+- For a new test, look first at the first file of `covering_tests`.
+- A task does not say that a mutant is static. Find the `mutant_id` in `mutants[]` of the run report. When that entry has `static_mutant: true`, use `test_reach` of the task instead of `covering_tests`. Each test that loads the module covers a static mutant.
+- Write the test, then run `recheck` from the project root. Add `--format json --quiet` to read the result.
+- `recheck` repeats the `--report` and `--config` of the `tasks` call. For an authored task, it also repeats `--mutants`.
+- A recheck runs the project tests. The result is in `recheck.mutants[0].outcome`. The exit code is `0` also when the mutant survives.
+- `covering_test_files` has the same files in path order.
 
 ## `mutation claims`: Check a defect claim against a control
 
@@ -197,6 +214,10 @@ The project needs `fallow` in `devDependencies` (the version of the CLI) and `pl
 fallow mutation --min-score 80 --min-coverage 80 --format json --quiet
 ```
 
+- When `errors[]` has the code `unreliable-baseline`, tests that passed in the dry run and in a later run also failed with no active mutant, for example because the host had no free network port. A run with a minimum then exits `2` with `FALLOW_MUTATION_UNRELIABLE_BASELINE`, and its gate entries are `skipped`. The completion is `partial`. Do not use the results. Run again, for example with a lower `--concurrency`. A report without this code is not proof of a reliable run.
+- When the tests share files, a database or a port, parallel companions can cause wrong kills. After the retries, one companion runs the doubtful kills again. A kill after an earlier pass that does not repeat is `survived`, and each other one is `flaky`. Some wrong kills can stay, and the score does not count a `flaky` mutant. For an exact score of such a project, use `--concurrency 1 --no-cache`.
+- When `errors[]` has the code `unproven-kill`, no control run proves the kill of that mutant: its killing test also fails with no active mutant, or the control runs gave no result. The mutant is `runtime_error` and not in `summary.score`, but the `--min-score` gate counts it as a survivor. The gate entry gives their number in `observed_adjustment.count`. When each kill of a run is unproven, `summary.score` is `null` and the gate compares 0%. Repair the flaky test, then run again.
+- `summary.unchecked_kills` counts `pending` mutants whose kill had no control run before the time budget or a signal ended the run (`pending_reason` `time-budget` or `interrupted`). `summary.no_passing_test` counts `pending` mutants that did not run because their tests no longer pass (`pending_reason` `no-passing-test`). The gates leave both groups out, so read these counts before you trust a passed gate.
 - `--min-score <0-100>` (or `mutation.minScore`) compares `summary.score * 100` against the minimum and emits `gate_outcomes["mutation-min-score"]`. `no_coverage` mutants stay out of `summary.score`.
 - `--min-coverage <0-100>` (or `mutation.minCoverage`) compares `summary.coverage * 100` against the minimum and emits `gate_outcomes["mutation-min-coverage"]`. Because `summary.coverage` measures the full plan, this gate works on both capped (`--max-mutants`) and uncapped runs.
 - Each CLI flag overrides its config key. Either failing gate exits with code `1`. When the measured value is `null`, that gate reports `status: "skipped"` and exits `0`. `--recheck` conflicts with both flags and ignores both config keys.
@@ -215,3 +236,14 @@ fallow mutation --min-score 80 --min-coverage 80 --format json --quiet
 - `summary.coverage` still counts them as covered because the dry run proved test reach.
 - Uncovered static mutants stay `no_coverage`. Authored mutants (`--mutants`) stay unaffected.
 - `--plan` rejects `--ignore-static` and `--no-ignore-static` with exit code `2` because static mutants require a dry run. `--recheck` rejects both flags and ignores `mutation.ignoreStatic`.
+
+## `mutation --plan --skipped`: List the equivalent mutants
+
+```bash
+fallow mutation --plan --skipped --format json --quiet
+```
+
+A plan and a run leave out the mutants that a syntactic rule proves equivalent, such as `x * 1` to `x / 1`. No test can kill these mutants, so do not write a test for them.
+The reason `literal-truth` also has duplicates: the edit of `if ("a")` to `if ("")` gives the same program as the kept `negate-condition` mutant `if (false)`. A test can kill both. Write the test for the kept mutant in `mutants`.
+This command runs no code. It adds `skipped` (`mutant_id`, `operator`, `reason`, `location`, `change`) and `counts.skipped_by_reason`. The records are not in `mutants` or `counts.total`.
+The reasons are `identity-operand`, `literal-truth`, `void-operand`, `bare-string`, `proven-comparison`, and `never-nullish`. `--skipped` without `--plan` exits with code 2.

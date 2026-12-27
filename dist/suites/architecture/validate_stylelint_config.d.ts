@@ -53,4 +53,3 @@ export declare class ValidateStylelintConfigAuditor extends BaseAuditor<Stylelin
   private pruneRemovedStylelint18Rules;
   runAudit(): Promise<void>;
 }
-export { ValidateStylelintConfigAuditor as StylelintConfigAuditor };

@@ -14,7 +14,14 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { AuditFindingAttribution, BoundaryViolationFinding } from 'fallow/types';
+import type {
+  CheckFinding,
+  DuplicationFinding,
+  HealthReportFinding,
+  SecurityReportFinding,
+  SuppressionOrigin,
+  WorkspaceDiagnostic
+} from 'fallow/types';
 
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES } from '../../cli/cliUtils.ts';
 import { ensureMandatoryDirectoriesExist } from '../../core/auditBootstrap.ts';
@@ -45,6 +52,7 @@ export const FALLOW_RULES = [
   'fallow-duplicate-code',
   'fallow-triplicate-code',
   'fallow-unused-exports',
+  'fallow-duplicate-export-alias',
   'fallow-unused-files',
   'fallow-unused-dependencies',
   'fallow-circular-dependencies',
@@ -113,6 +121,14 @@ export const FALLOW_RULE_CAPABILITIES: Record<FallowRuleId, AuditorRuleCapabilit
     changedOnly: true,
     critical: false
   },
+  'fallow-duplicate-export-alias': {
+    speed: ['light', 'full'],
+    phase: 'normal',
+    md: false,
+    ast: false,
+    changedOnly: true,
+    critical: false
+  },
   'fallow-unused-files': {
     speed: ['light', 'full'],
     phase: 'normal',
@@ -152,6 +168,7 @@ export const FALLOW_RULE_DESCRIPTIONS: Record<FallowRuleId, string> = {
   'fallow-duplicate-code': 'Duplicate code detected',
   'fallow-triplicate-code': 'Critical triplicate code',
   'fallow-unused-exports': 'Unused exports in code',
+  'fallow-duplicate-export-alias': 'Duplicate export aliases',
   'fallow-unused-files': 'Dead or unused files',
   'fallow-unused-dependencies': 'Unused dependencies',
   'fallow-circular-dependencies': 'Circular dependencies',
@@ -321,12 +338,25 @@ export const FALLOW_RULE_REMEDIATIONS: Record<FallowRuleId, string> = {
     '2. For path containment (CWE-22), always use "path.resolve()" + "path.relative()" from node:path.\n' +
     '3. Sanitize and escape arguments before interpolating into commands or queries.\n\n' +
     '4. Example / Auto-fix command:\n' +
-    '  npm run auditor:fallow:security'
+    '  npm run auditor:fallow:security',
+
+  'fallow-duplicate-export-alias':
+    '1. Root Cause:\n' +
+    'The same local binding is exported under two or more different export names (e.g. "export class Foo" and "export { Foo as Bar }"), ' +
+    'creating ambiguous public APIs.\n\n' +
+    '2. Diagnosis:\n' +
+    'Run "npm run auditor:fallow category=aliases" to inspect the local binding and all exported names.\n\n' +
+    '3. Canonical Solution:\n' +
+    '1. Keep a single canonical export name for the binding and remove the duplicate alias.\n' +
+    '2. Update importers to reference the canonical export name.\n\n' +
+    '4. Example / Auto-fix command:\n' +
+    '  npm run auditor:fallow category=aliases'
 };
 
 export const FALLOW_RULE_REMEDIATION_PHASES: Record<FallowRuleId, RemediationPhaseId> = {
   'fallow-unused-files': 'prune',
   'fallow-unused-exports': 'prune',
+  'fallow-duplicate-export-alias': 'prune',
   'fallow-unused-dependencies': 'prune',
   'fallow-duplicate-code': 'dedup',
   'fallow-triplicate-code': 'dedup',
@@ -376,27 +406,6 @@ const FALLOW_TRIPLETS_CONFIG = [
   '60'
 ] as const;
 
-export interface FallowCloneGroup {
-  readonly instances: Array<{ file: string; start_line: number }>;
-  readonly duplicated_tokens?: number;
-  readonly token_count?: number;
-  readonly location?: 'source' | 'test' | 'mixed';
-}
-
-export interface FallowComplexityFinding {
-  readonly path: string;
-  readonly name?: string;
-  readonly line: number;
-  readonly cyclomatic?: number;
-  readonly cognitive?: number;
-  readonly line_count?: number;
-  readonly exceeded?: string;
-  readonly rule_id?: string;
-  readonly message?: string;
-  readonly attribution?: AuditFindingAttribution;
-  readonly worsened_metrics?: readonly string[];
-}
-
 export interface FallowTarget {
   readonly path: string;
   readonly priority?: number;
@@ -405,46 +414,28 @@ export interface FallowTarget {
   readonly category?: string;
 }
 
-export interface FallowDeadCodeData {
-  readonly unused_files?: Array<{ path: string }>;
-  readonly unused_exports?: Array<{ path: string; export_name: string; line: number }>;
-  readonly unused_dependencies?: Array<{ path?: string; package_name: string; line?: number }>;
-  readonly unused_dev_dependencies?: Array<{ path?: string; package_name: string; line?: number }>;
-  readonly circular_dependencies?: Array<{
-    files?: string[];
-    cycle?: string[];
-    path?: string;
-    line?: number;
-    message?: string;
-  }>;
-  readonly stale_suppressions?: Array<{
-    path?: string;
-    file?: string;
-    line?: number;
-    message?: string;
-    kind?: string;
-    origin?: { issue_kind?: string; kind_known?: boolean };
-  }>;
-  readonly duplicate_exports?: Array<{
-    export_name?: string;
-    name?: string;
-    locations?: Array<{ path?: string; file?: string; line?: number }>;
-    path?: string;
-    file?: string;
-    line?: number;
-  }>;
-  readonly workspace_diagnostics?: Array<{ kind?: string; message?: string; path?: string }>;
-  readonly unlisted_dependencies?: Array<{ path: string; package_name: string; line: number }>;
-  readonly unresolved_imports?: Array<{ path: string; specifier: string; line: number }>;
-  readonly boundary_violations?: readonly BoundaryViolationFinding[];
+export interface FallowGateOutcome {
+  readonly status: string;
+  readonly enforced?: boolean;
+  readonly threshold_label?: string;
 }
 
-export interface FallowAuditData extends FallowDeadCodeData {
-  readonly clone_groups?: FallowCloneGroup[];
-  readonly findings?: FallowComplexityFinding[];
-  readonly dead_code?: FallowDeadCodeData;
-  readonly targets?: FallowTarget[];
-  readonly complexity?: { findings?: FallowComplexityFinding[] };
+export interface FallowAuditData {
+  readonly kind?: string;
+  readonly findings?: ReadonlyArray<
+    CheckFinding | DuplicationFinding | HealthReportFinding | SecurityReportFinding
+  >;
+  readonly dead_code?: {
+    readonly findings?: readonly CheckFinding[];
+    readonly workspace_diagnostics?: readonly WorkspaceDiagnostic[];
+  };
+  readonly architecture?: {
+    readonly findings?: readonly CheckFinding[];
+    readonly workspace_diagnostics?: readonly WorkspaceDiagnostic[];
+  };
+  readonly workspace_diagnostics?: readonly WorkspaceDiagnostic[];
+  readonly targets?: readonly FallowTarget[];
+  readonly gate_outcomes?: Record<string, FallowGateOutcome>;
 }
 
 export interface FallowFindingItem {
@@ -456,23 +447,30 @@ export interface FallowFindingItem {
   readonly severity: FindingSeverity;
 }
 
+export const FALLOW_RUNTIME_COMPANIONS: ReadonlySet<string> = new Set<string>([
+  'fallow-similar-code'
+]);
+
+const FALLOW_CONFIG_DIAGNOSTIC_REGEX = /pattern|redundant|config|ignore|entry|override/;
+
 function mapCloneFindings(
-  cloneGroups: readonly FallowCloneGroup[] | undefined,
+  findings: readonly DuplicationFinding[] | undefined,
   isTriplets: boolean,
   projectRoot: string
 ): FallowFindingItem[] {
-  const findings: FallowFindingItem[] = [];
+  const result: FallowFindingItem[] = [];
   const ruleId: FallowRuleId = isTriplets ? 'fallow-triplicate-code' : 'fallow-duplicate-code';
   const label = isTriplets
     ? 'Critical triplicate code detected by Fallow'
     : 'Duplicate code detected by Fallow';
   const context = isTriplets ? 'fallow-triplets' : 'fallow-dupes';
 
-  for (const group of cloneGroups || []) {
-    const tokens = group.token_count ?? group.duplicated_tokens ?? 0;
-    const locationTag = group.location ? ` [${group.location}]` : '';
-    for (const inst of group.instances || []) {
-      findings.push({
+  for (const entry of findings ?? []) {
+    if (entry.rule !== 'code-duplication') continue;
+    const tokens = entry.details.token_count;
+    const locationTag = entry.details.location ? ` [${entry.details.location}]` : '';
+    for (const inst of entry.details.instances) {
+      result.push({
         file: path.resolve(projectRoot, inst.file),
         line: inst.start_line,
         message: `${label}${locationTag} (${tokens} tokens)`,
@@ -482,21 +480,23 @@ function mapCloneFindings(
       });
     }
   }
-  return findings;
+  return result;
 }
 
 function mapSecurityFindings(
-  findings: readonly FallowComplexityFinding[] | undefined,
+  findings: readonly SecurityReportFinding[] | undefined,
   projectRoot: string
 ): FallowFindingItem[] {
   const res: FallowFindingItem[] = [];
-  for (const f of findings || []) {
-    if (isCliPath(f.path)) continue;
+  for (const f of findings ?? []) {
+    if (isCliPath(f.location.path)) continue;
+    const label = f.details.category ?? f.rule;
+    const cweTag = f.details.cwe ? ` (CWE-${f.details.cwe})` : '';
     res.push({
-      file: path.resolve(projectRoot, f.path),
-      line: f.line || 1,
-      message: `Fallow security vulnerability: ${f.message || f.rule_id || 'CWE Sink'}`,
-      context: f.rule_id || 'cwe',
+      file: path.resolve(projectRoot, f.location.path),
+      line: f.location.line ?? 1,
+      message: `Fallow security vulnerability: ${label}${cweTag}`,
+      context: f.rule,
       ruleId: 'fallow-security-cwe',
       severity: 'error'
     });
@@ -504,157 +504,29 @@ function mapSecurityFindings(
   return res;
 }
 
-function mapUnusedFileFindings(
-  files: readonly { path: string }[] | undefined,
-  projectRoot: string
-): FallowFindingItem[] {
-  return (files || []).map((f) => ({
-    file: path.resolve(projectRoot, f.path),
-    line: 1,
-    message: `Orphan unused file (Fallow Dead Code): '${f.path}'`,
-    context: f.path,
-    ruleId: 'fallow-unused-files',
-    severity: 'error'
-  }));
-}
-
-function mapUnusedExportFindings(
-  exports: readonly { path: string; export_name: string; line: number }[] | undefined,
-  projectRoot: string
-): FallowFindingItem[] {
-  return (exports || []).map((x) => ({
-    file: path.resolve(projectRoot, x.path),
-    line: x.line || 1,
-    message: `Unused export (Fallow): '${x.export_name}'`,
-    context: x.export_name,
-    ruleId: 'fallow-unused-exports',
-    severity: 'error'
-  }));
-}
-
-export const FALLOW_RUNTIME_COMPANIONS: ReadonlySet<string> = new Set<string>([
-  'fallow-similar-code'
-]);
-
-function mapUnusedDepFindings(
-  deps: readonly { path?: string; package_name: string; line?: number }[] | undefined,
-  projectRoot: string
-): FallowFindingItem[] {
-  return (deps || [])
-    .filter((d) => !FALLOW_RUNTIME_COMPANIONS.has(d.package_name))
-    .map((d) => ({
-      file: path.resolve(projectRoot, d.path || 'package.json'),
-      line: d.line || 1,
-      message: `Unused dependency in package.json (Fallow): '${d.package_name}'`,
-      context: d.package_name,
-      ruleId: 'fallow-unused-dependencies',
-      severity: 'error'
-    }));
-}
-
-function mapCircularDepFindings(
-  circulars:
-    | readonly {
-        files?: string[];
-        cycle?: string[];
-        path?: string;
-        line?: number;
-        message?: string;
-      }[]
-    | undefined,
-  projectRoot: string
-): FallowFindingItem[] {
-  return (circulars || []).map((c) => {
-    const filesList = c.files || c.cycle || [];
-    const filePath = c.path || filesList[0] || 'src';
-    return {
-      file: path.resolve(projectRoot, filePath),
-      line: c.line || 1,
-      message: `Critical circular dependency (Fallow): ${filesList.join(' → ') || c.message || filePath}`,
-      context: filePath,
-      ruleId: 'fallow-circular-dependencies',
-      severity: 'error'
-    };
-  });
-}
-
-function mapBoundaryFindings(
-  boundaries: readonly BoundaryViolationFinding[] | undefined,
-  projectRoot: string
-): FallowFindingItem[] {
-  return (boundaries || []).map((b) => {
-    const viaSuffix = b.via_path ? ` via ${b.via_path}` : '';
-    const reasonSuffix = b.reason ? ` [${b.reason}]` : '';
-    const summary = `${b.from_zone} -> ${b.to_zone} (${b.import_specifier}${viaSuffix}${reasonSuffix})`;
-    return {
-      file: path.resolve(projectRoot, b.from_path),
-      line: b.line || 1,
-      message: `Architectural boundary violation (Fallow): ${summary}`,
-      context: summary,
-      ruleId: 'fallow-boundary-violations',
-      severity: 'error'
-    };
-  });
-}
-
-function mapStaleSuppressions(
-  suppressions:
-    | readonly {
-        path?: string;
-        file?: string;
-        line?: number;
-        message?: string;
-        kind?: string;
-        origin?: { issue_kind?: string; kind_known?: boolean };
-      }[]
-    | undefined,
-  projectRoot: string
-): FallowFindingItem[] {
-  const findings: FallowFindingItem[] = [];
-  for (const s of suppressions || []) {
-    if (s.origin?.issue_kind?.startsWith('cwe-') || s.origin?.kind_known === false) continue;
-    findings.push({
-      file: path.resolve(projectRoot, s.path || s.file || 'src'),
-      line: s.line || 1,
-      message: `Stale Fallow suppression: ${s.message || s.kind || ''}`,
-      context: s.path || s.file || '',
-      ruleId: 'fallow-stale-suppressions',
-      severity: 'error'
-    });
-  }
-  return findings;
-}
-
-const FALLOW_CONFIG_DIAGNOSTIC_REGEX = /pattern|redundant|config|ignore|entry|override/;
-
-function resolveWorkspaceDiagFile(
-  diag: { kind?: string; path?: string },
-  projectRoot: string
-): string {
+function resolveWorkspaceDiagFile(diag: WorkspaceDiagnostic, projectRoot: string): string {
   if (diag.path && diag.path !== '.') {
     return path.resolve(projectRoot, diag.path);
   }
-  // Diagnostic kinds related to config entries or workspace structure belong to .fallowrc.json
-  const kind = typeof diag.kind === 'string' ? diag.kind : '';
-  if (FALLOW_CONFIG_DIAGNOSTIC_REGEX.test(kind)) {
+  if (FALLOW_CONFIG_DIAGNOSTIC_REGEX.test(diag.kind)) {
     return path.resolve(projectRoot, '.fallowrc.json');
   }
   return path.resolve(projectRoot, 'package.json');
 }
 
 function mapWorkspaceDiagFindings(
-  diagnostics: readonly { kind?: string; message?: string; path?: string }[] | undefined,
+  diagnostics: readonly WorkspaceDiagnostic[] | undefined,
   projectRoot: string
 ): FallowFindingItem[] {
   const findings: FallowFindingItem[] = [];
-  for (const diag of diagnostics || []) {
-    if (diag.kind === 'boundaries-not-configured' || diag.kind === 'rule-packs-not-configured')
-      continue;
+  for (const diag of diagnostics ?? []) {
+    // In Fallow 4+, degrades_analysis is omitted when false; only diagnostics with degrades_analysis === true degrade analysis.
+    if (diag.degrades_analysis !== true) continue;
     findings.push({
       file: resolveWorkspaceDiagFile(diag, projectRoot),
       line: 1,
-      message: `Workspace diagnostic (Fallow): [${diag.kind || 'diagnostic'}] ${diag.message || ''}`,
-      context: diag.kind || 'diagnostic',
+      message: `Workspace diagnostic (Fallow): [${diag.kind}] ${diag.message}`,
+      context: diag.kind,
       ruleId: 'fallow-workspace-diagnostic',
       severity: 'error'
     });
@@ -663,36 +535,186 @@ function mapWorkspaceDiagFindings(
 }
 
 function mergeWorkspaceDiagnostics(
-  rootDiagnostics: FallowDeadCodeData['workspace_diagnostics'],
-  nestedDiagnostics: FallowDeadCodeData['workspace_diagnostics']
-): FallowDeadCodeData['workspace_diagnostics'] {
-  const combined = [...(rootDiagnostics ?? []), ...(nestedDiagnostics ?? [])];
+  ...groups: ReadonlyArray<readonly WorkspaceDiagnostic[] | undefined>
+): readonly WorkspaceDiagnostic[] | undefined {
+  const combined = groups.flatMap((group) => group ?? []);
   if (combined.length === 0) return undefined;
   const seen = new Set<string>();
   return combined.filter((diag) => {
-    const key = JSON.stringify([diag.kind ?? '', diag.path ?? '', diag.message ?? '']);
+    const key = JSON.stringify([diag.kind, diag.path, diag.message]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
 }
 
-function mapDeadCodeFindings(data: FallowAuditData, projectRoot: string): FallowFindingItem[] {
-  const dc = data.dead_code || data;
-  const allDeps = [...(dc.unused_dependencies || []), ...(dc.unused_dev_dependencies || [])];
+function isExemptedRuntimeCompanionDep(packageName: string): boolean {
+  return FALLOW_RUNTIME_COMPANIONS.has(packageName);
+}
 
-  return [
-    ...mapUnusedFileFindings(dc.unused_files, projectRoot),
-    ...mapUnusedExportFindings(dc.unused_exports, projectRoot),
-    ...mapUnusedDepFindings(allDeps, projectRoot),
-    ...mapCircularDepFindings(dc.circular_dependencies, projectRoot),
-    ...mapBoundaryFindings(dc.boundary_violations, projectRoot),
-    ...mapStaleSuppressions(dc.stale_suppressions, projectRoot),
-    ...mapWorkspaceDiagFindings(
-      mergeWorkspaceDiagnostics(data.workspace_diagnostics, data.dead_code?.workspace_diagnostics),
-      projectRoot
-    )
-  ];
+function isFilteredStaleSuppressionOrigin(origin: SuppressionOrigin): boolean {
+  return (
+    origin.type === 'comment' &&
+    (origin.finding_kind?.startsWith('cwe-') || origin.kind_known === false)
+  );
+}
+
+function mapUnusedDepEntry(
+  entry: Extract<
+    CheckFinding,
+    { rule: 'unused-dependency' | 'unused-dev-dependency' | 'unused-optional-dependency' }
+  >,
+  projectRoot: string
+): FallowFindingItem | null {
+  const pkgName = entry.details.package_name;
+  if (isExemptedRuntimeCompanionDep(pkgName)) return null;
+  return {
+    file: path.resolve(projectRoot, entry.location.path || 'package.json'),
+    line: entry.location.line ?? 1,
+    message: `Unused dependency in package.json (Fallow): '${pkgName}'`,
+    context: pkgName,
+    ruleId: 'fallow-unused-dependencies',
+    severity: 'error'
+  };
+}
+
+function mapCycleEntry(
+  entry: Extract<CheckFinding, { rule: 'circular-dependency' | 're-export-cycle' }>,
+  projectRoot: string
+): FallowFindingItem {
+  const filesList = entry.details.files;
+  const filePath = entry.location.path || filesList[0] || 'src';
+  return {
+    file: path.resolve(projectRoot, filePath),
+    line: entry.location.line ?? 1,
+    message: `Critical circular dependency (Fallow): ${filesList.join(' → ') || filePath}`,
+    context: filePath,
+    ruleId: 'fallow-circular-dependencies',
+    severity: 'error'
+  };
+}
+
+function mapBoundaryRuleEntry(
+  entry: Extract<CheckFinding, { rule: 'boundary-coverage' | 'boundary-call-violation' }>,
+  projectRoot: string
+): FallowFindingItem {
+  const summary = `${entry.rule} (${entry.location.path})`;
+  return {
+    file: path.resolve(projectRoot, entry.location.path),
+    line: entry.location.line ?? 1,
+    message: `Architectural boundary violation (Fallow): ${summary}`,
+    context: summary,
+    ruleId: 'fallow-boundary-violations',
+    severity: 'error'
+  };
+}
+
+type CheckFindingHandler<R extends CheckFinding['rule']> = (
+  entry: Extract<CheckFinding, { rule: R }>,
+  projectRoot: string
+) => FallowFindingItem | null;
+
+const CHECK_FINDING_MAPPERS: {
+  readonly [
+    R in Exclude<CheckFinding['rule'], 'stale-suppression' | 'missing-suppression-reason'>
+  ]?: CheckFindingHandler<R>;
+} = {
+  'unused-file': (entry, projectRoot) => ({
+    file: path.resolve(projectRoot, entry.location.path),
+    line: 1,
+    message: `Orphan unused file (Fallow Dead Code): '${entry.location.path}'`,
+    context: entry.location.path,
+    ruleId: 'fallow-unused-files',
+    severity: 'error'
+  }),
+  'unused-export': (entry, projectRoot) => ({
+    file: path.resolve(projectRoot, entry.location.path),
+    line: entry.location.line ?? 1,
+    message: `Unused export (Fallow): '${entry.details.export_name}'`,
+    context: entry.details.export_name,
+    ruleId: 'fallow-unused-exports',
+    severity: 'error'
+  }),
+  'duplicate-export-alias': (entry, projectRoot) => {
+    const names = entry.details.export_names.join(', ');
+    return {
+      file: path.resolve(projectRoot, entry.location.path),
+      line: entry.location.line ?? 1,
+      message: `Duplicate export alias (Fallow): '${entry.details.local_name}' exported as [${names}]`,
+      context: entry.details.local_name,
+      ruleId: 'fallow-duplicate-export-alias',
+      severity: 'error'
+    };
+  },
+  'unused-dependency': (entry, projectRoot) => mapUnusedDepEntry(entry, projectRoot),
+  'unused-dev-dependency': (entry, projectRoot) => mapUnusedDepEntry(entry, projectRoot),
+  'unused-optional-dependency': (entry, projectRoot) => mapUnusedDepEntry(entry, projectRoot),
+  'circular-dependency': (entry, projectRoot) => mapCycleEntry(entry, projectRoot),
+  're-export-cycle': (entry, projectRoot) => mapCycleEntry(entry, projectRoot),
+  'package-cycle': (entry, projectRoot) => {
+    const packages = entry.details.packages;
+    const filePath = entry.location.path || packages[0] || 'package.json';
+    return {
+      file: path.resolve(projectRoot, filePath),
+      line: entry.location.line ?? 1,
+      message: `Critical circular dependency (Fallow): ${packages.join(' → ') || filePath}`,
+      context: filePath,
+      ruleId: 'fallow-circular-dependencies',
+      severity: 'error'
+    };
+  },
+  'boundary-violation': (entry, projectRoot) => {
+    const d = entry.details;
+    const viaSuffix = d.via_path ? ` via ${d.via_path}` : '';
+    const reasonSuffix = d.reason ? ` [${d.reason}]` : '';
+    const summary = `${d.from_zone} -> ${d.to_zone} (${d.import_specifier}${viaSuffix}${reasonSuffix})`;
+    return {
+      file: path.resolve(projectRoot, d.from_path),
+      line: d.line || entry.location.line || 1,
+      message: `Architectural boundary violation (Fallow): ${summary}`,
+      context: summary,
+      ruleId: 'fallow-boundary-violations',
+      severity: 'error'
+    };
+  },
+  'boundary-coverage': (entry, projectRoot) => mapBoundaryRuleEntry(entry, projectRoot),
+  'boundary-call-violation': (entry, projectRoot) => mapBoundaryRuleEntry(entry, projectRoot)
+};
+
+function mapCheckFinding(entry: CheckFinding, projectRoot: string): FallowFindingItem | null {
+  if (entry.rule === 'stale-suppression') {
+    const origin = entry.details.origin;
+    if (isFilteredStaleSuppressionOrigin(origin)) {
+      return null;
+    }
+    const label =
+      origin.type === 'comment' ? (origin.finding_kind ?? 'blanket') : origin.export_name;
+    return {
+      file: path.resolve(projectRoot, entry.location.path || 'src'),
+      line: entry.location.line ?? 1,
+      message: `Stale Fallow suppression: ${label}`,
+      context: entry.location.path,
+      ruleId: 'fallow-stale-suppressions',
+      severity: 'error'
+    };
+  }
+  if (entry.rule === 'missing-suppression-reason') return null;
+  const handler = CHECK_FINDING_MAPPERS[entry.rule] as
+    | ((item: CheckFinding, root: string) => FallowFindingItem | null)
+    | undefined;
+  return handler ? handler(entry, projectRoot) : null;
+}
+
+function mapCheckFindings(
+  findings: readonly CheckFinding[] | undefined,
+  projectRoot: string
+): FallowFindingItem[] {
+  const result: FallowFindingItem[] = [];
+  for (const entry of findings ?? []) {
+    const mapped = mapCheckFinding(entry, projectRoot);
+    if (mapped) result.push(mapped);
+  }
+  return result;
 }
 
 function mapHealthFindings(data: FallowAuditData, projectRoot: string): FallowFindingItem[] {
@@ -700,15 +722,13 @@ function mapHealthFindings(data: FallowAuditData, projectRoot: string): FallowFi
   const cfg = getAuditConfig(projectRoot);
   if (cfg.fallow?.enforceTargets) {
     const minThreshold = resolveFallowTargetMinThreshold(cfg.fallow.maxTargetPriority);
-
-    for (const t of data.targets || []) {
+    for (const t of data.targets ?? []) {
       // Fallow treats resolve_hidden_coupling (git co-change) as advisory and never gates on it
       if (t.category === 'resolve_hidden_coupling' && !cfg.fallow?.enforceTemporalCoupling) {
         continue;
       }
       const priority = t.priority ?? 0;
       if (priority < minThreshold) continue;
-
       findings.push({
         file: path.resolve(projectRoot, t.path),
         line: 1,
@@ -720,23 +740,77 @@ function mapHealthFindings(data: FallowAuditData, projectRoot: string): FallowFi
     }
   }
 
-  const rawComplexityList = data.complexity?.findings ?? data.findings ?? [];
-  for (const cf of rawComplexityList) {
-    if (cf.rule_id === 'complexity-file-lines' || cf.rule_id === 'fallow/long-file') {
-      findings.push({
-        file: path.resolve(projectRoot, cf.path),
-        line: cf.line || 1,
-        message:
-          cf.message ||
-          `File length exceeds configured threshold (Fallow [${cf.line_count ?? 'N/A'} lines])`,
-        context: 'fallow-file-lines',
-        ruleId: 'fallow-refactoring-targets',
-        severity: 'warning'
-      });
-    }
+  for (const cf of (data.findings ?? []) as readonly HealthReportFinding[]) {
+    if (cf.rule !== 'long-file') continue;
+    findings.push({
+      file: path.resolve(projectRoot, cf.location.path),
+      line: cf.location.line ?? 1,
+      message: `File length exceeds configured threshold (Fallow [${cf.details.line_count ?? 'N/A'} lines])`,
+      context: 'fallow-file-lines',
+      ruleId: 'fallow-refactoring-targets',
+      severity: 'error'
+    });
   }
 
   return findings;
+}
+
+function mapFailedGateOutcomes(
+  gateOutcomes: Record<string, FallowGateOutcome> | undefined,
+  projectRoot: string
+): FallowFindingItem[] {
+  const result: FallowFindingItem[] = [];
+  for (const [gateName, outcome] of Object.entries(gateOutcomes ?? {})) {
+    if (outcome.enforced === true && outcome.status === 'fail') {
+      result.push({
+        file: path.resolve(projectRoot, '.fallowrc.json'),
+        line: 1,
+        message: `Fallow gate failed [${gateName}] (threshold: ${outcome.threshold_label ?? 'error'})`,
+        context: gateName,
+        ruleId: 'fallow-workspace-diagnostic',
+        severity: 'error'
+      });
+    }
+  }
+  return result;
+}
+
+function isIntentionallyFilteredFinding(
+  entry: CheckFinding | DuplicationFinding | HealthReportFinding | SecurityReportFinding
+): boolean {
+  if (entry.rule === 'missing-suppression-reason') {
+    return true;
+  }
+  if (
+    entry.rule === 'unused-dependency' ||
+    entry.rule === 'unused-dev-dependency' ||
+    entry.rule === 'unused-optional-dependency'
+  ) {
+    return isExemptedRuntimeCompanionDep(entry.details.package_name);
+  }
+  if (entry.rule === 'stale-suppression') {
+    return isFilteredStaleSuppressionOrigin(entry.details.origin);
+  }
+  return false;
+}
+
+function collectRawFindings(
+  command: string,
+  data: FallowAuditData
+): readonly (CheckFinding | DuplicationFinding | HealthReportFinding | SecurityReportFinding)[] {
+  if (command === 'architecture') {
+    return data.architecture?.findings ?? data.findings ?? [];
+  }
+  if (command === 'dead-code') {
+    return data.dead_code?.findings ?? data.findings ?? [];
+  }
+  if (command === 'audit') {
+    return [
+      ...(data.dead_code?.findings ?? data.findings ?? []),
+      ...(data.architecture?.findings ?? [])
+    ];
+  }
+  return data.findings ?? [];
 }
 
 export function mapFallowJson(
@@ -744,13 +818,87 @@ export function mapFallowJson(
   data: FallowAuditData,
   projectRoot: string = process.cwd()
 ): FallowFindingItem[] {
-  if (command === 'dupes') return mapCloneFindings(data.clone_groups, false, projectRoot);
-  if (command === 'triplets') return mapCloneFindings(data.clone_groups, true, projectRoot);
-  if (command === 'security') return mapSecurityFindings(data.findings, projectRoot);
-  if (command === 'dead-code') return mapDeadCodeFindings(data, projectRoot);
-  if (command === 'health') return mapHealthFindings(data, projectRoot);
+  const mapped = mapFallowJsonFindings(command, data, projectRoot);
+  if (mapped.length === 0) {
+    const rawFindings = collectRawFindings(command, data);
+    const allFiltered =
+      rawFindings.length > 0 && rawFindings.every((entry) => isIntentionallyFilteredFinding(entry));
+    if (!allFiltered) {
+      return mapFailedGateOutcomes(data.gate_outcomes, projectRoot);
+    }
+  }
+  return mapped;
+}
+
+function mapFallowJsonFindings(
+  command: string,
+  data: FallowAuditData,
+  projectRoot: string
+): FallowFindingItem[] {
+  if (command === 'dupes') {
+    return mapCloneFindings(
+      data.findings as readonly DuplicationFinding[] | undefined,
+      false,
+      projectRoot
+    );
+  }
+  if (command === 'triplets') {
+    return mapCloneFindings(
+      data.findings as readonly DuplicationFinding[] | undefined,
+      true,
+      projectRoot
+    );
+  }
+  if (command === 'security') {
+    return [
+      ...mapSecurityFindings(
+        data.findings as readonly SecurityReportFinding[] | undefined,
+        projectRoot
+      ),
+      ...mapWorkspaceDiagFindings(data.workspace_diagnostics, projectRoot)
+    ];
+  }
+  if (command === 'architecture') {
+    const arch = data.architecture ?? data;
+    return [
+      ...mapCheckFindings(arch.findings as readonly CheckFinding[] | undefined, projectRoot),
+      ...mapWorkspaceDiagFindings(arch.workspace_diagnostics, projectRoot)
+    ];
+  }
+  if (command === 'dead-code') {
+    const dc = data.dead_code ?? data;
+    return [
+      ...mapCheckFindings(dc.findings as readonly CheckFinding[] | undefined, projectRoot),
+      ...mapWorkspaceDiagFindings(
+        mergeWorkspaceDiagnostics(
+          data.workspace_diagnostics,
+          data.dead_code?.workspace_diagnostics
+        ),
+        projectRoot
+      )
+    ];
+  }
+  if (command === 'health') {
+    return [
+      ...mapHealthFindings(data, projectRoot),
+      ...mapWorkspaceDiagFindings(data.workspace_diagnostics, projectRoot)
+    ];
+  }
   if (command === 'audit') {
-    return [...mapDeadCodeFindings(data, projectRoot), ...mapHealthFindings(data, projectRoot)];
+    const dc = data.dead_code ?? data;
+    return [
+      ...mapCheckFindings(dc.findings as readonly CheckFinding[] | undefined, projectRoot),
+      ...(data.architecture ? mapCheckFindings(data.architecture.findings, projectRoot) : []),
+      ...mapWorkspaceDiagFindings(
+        mergeWorkspaceDiagnostics(
+          data.workspace_diagnostics,
+          data.dead_code?.workspace_diagnostics,
+          data.architecture?.workspace_diagnostics
+        ),
+        projectRoot
+      ),
+      ...mapHealthFindings(data, projectRoot)
+    ];
   }
   return [];
 }
@@ -771,24 +919,24 @@ function tryParseFallowJson(raw: string | Buffer | undefined): FallowAuditData |
 export type FallowDuplicationMode = NonNullable<AuditFallowDuplicatesConfig['mode']>;
 
 const FALLOW_CLI_DUPLICATION_MODE_MAP = {
-  exact: 'mild',
-  loose: 'semantic'
+  strict: 'exact',
+  weak: 'structural'
 } as const;
 
 /**
- * Translates Fallow v4 config mode names to the CLI `--mode` flags accepted by fallow 3.59.1
- * (`strict | mild | weak | semantic`; passing `exact`/`loose` exits with FALLOW_INVALID_CLI_ARGUMENTS).
+ * Translates auditor config mode names to the CLI `--mode` flags accepted by Fallow 4.x
+ * (`exact | structural | loose`).
  */
 export function toFallowCliDuplicationMode(
   mode: FallowDuplicationMode
-): 'strict' | 'mild' | 'weak' | 'semantic' {
-  if (mode === 'exact') return FALLOW_CLI_DUPLICATION_MODE_MAP.exact;
-  if (mode === 'loose') return FALLOW_CLI_DUPLICATION_MODE_MAP.loose;
+): 'exact' | 'structural' | 'loose' {
+  if (mode === 'strict') return FALLOW_CLI_DUPLICATION_MODE_MAP.strict;
+  if (mode === 'weak') return FALLOW_CLI_DUPLICATION_MODE_MAP.weak;
   return mode;
 }
 
 /**
- * Builds deterministic CLI arguments for Fallow 3.55+ subcommands using `--format json`
+ * Builds deterministic CLI arguments for Fallow 4+ subcommands using `--format json`
  * and `--no-baseline` (on baseline-capable subcommands).
  */
 export function buildFallowCliArgs(command: string, extraArgs: readonly string[]): string[] {
@@ -962,9 +1110,10 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
       profiles: {
         light: ['--no-type-aware'],
         full: ((): string[] => {
-          const args: string[] = [
-            config.fallow?.typeAware === true ? '--type-aware' : '--no-type-aware'
-          ];
+          const args: string[] =
+            config.fallow?.typeAware === true
+              ? ['--type-aware', '--type-aware-require', 'complete']
+              : ['--no-type-aware'];
           if (config.fallow?.showCascade !== false) {
             args.push('--show-cascade');
           }
@@ -976,10 +1125,15 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
     const deadCodeArgs = this.resolveCommandArgs(deadCodeProfile);
     const deadCodeRules: readonly FallowRuleId[] = [
       'fallow-unused-exports',
+      'fallow-duplicate-export-alias',
       'fallow-unused-files',
-      'fallow-boundary-violations',
+      'fallow-unused-dependencies',
       'fallow-stale-suppressions',
       'fallow-workspace-diagnostic'
+    ];
+    const architectureRules: readonly FallowRuleId[] = [
+      'fallow-circular-dependencies',
+      'fallow-boundary-violations'
     ];
 
     const executeFallowSecurity = (): void => {
@@ -1019,11 +1173,12 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
       allFindings.push(...deadCode.filter((f) => this.isRuleActiveForCurrentRun(f.ruleId)));
     }
 
-    const healthRules: readonly FallowRuleId[] = [
-      'fallow-refactoring-targets',
-      'fallow-circular-dependencies',
-      'fallow-unused-dependencies'
-    ];
+    if (architectureRules.some((r) => this.isRuleActiveForCurrentRun(r))) {
+      const arch = this.runFallowSubCommand('architecture', [], architectureRules);
+      allFindings.push(...arch.filter((f) => this.isRuleActiveForCurrentRun(f.ruleId)));
+    }
+
+    const healthRules: readonly FallowRuleId[] = ['fallow-refactoring-targets'];
     if (healthRules.some((r) => this.isRuleActiveForCurrentRun(r))) {
       const healthArgs: string[] = [];
       healthArgs.push('--targets', '--report-only');

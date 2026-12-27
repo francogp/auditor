@@ -220,4 +220,4 @@ var ValidateScriptCommandsAuditor = class extends BaseAuditor {
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateScriptCommandsAuditor());
-export { SCRIPT_COMMANDS_RULES, ValidateScriptCommandsAuditor as ScriptCommandsAuditor, ValidateScriptCommandsAuditor };
+export { SCRIPT_COMMANDS_RULES, ValidateScriptCommandsAuditor };

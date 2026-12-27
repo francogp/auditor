@@ -46,12 +46,13 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       expect(auditor.capabilities.changedOnly).toBe(true);
     });
 
-    it('declares exactly 11 active rules without deprecated micro-complexity rules', () => {
-      expect(FALLOW_RULES).toHaveLength(11);
+    it('declares exactly 12 active rules without deprecated micro-complexity rules', () => {
+      expect(FALLOW_RULES).toHaveLength(12);
       expect(FALLOW_RULES).not.toContain('fallow-complexity');
       expect(FALLOW_RULES).not.toContain('fallow-cognitive-complexity');
       expect(FALLOW_RULES).not.toContain('fallow-cyclomatic-complexity');
       expect(FALLOW_RULES).toContain('fallow-refactoring-targets');
+      expect(FALLOW_RULES).toContain('fallow-duplicate-export-alias');
     });
 
     it('declares 100% of rules in ruleDescriptions matching FALLOW_RULES', () => {
@@ -84,14 +85,24 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
 
   describe('mapFallowJson - Clone Groups', () => {
     it('maps duplicate code clone groups as error severity', () => {
-      const data = {
-        clone_groups: [
+      const data: FallowAuditData = {
+        findings: [
           {
-            instances: [
-              { file: 'src/moduleA.ts', start_line: 10 },
-              { file: 'src/moduleB.ts', start_line: 25 }
-            ],
-            duplicated_tokens: 120
+            rule: 'code-duplication',
+            finding_id: 'dup:1',
+            severity: 'error',
+            location: { path: 'src/moduleA.ts', line: 10 },
+            actions: [],
+            details: {
+              fingerprint: 'dup:1',
+              spread: 0,
+              instances: [
+                { file: 'src/moduleA.ts', start_line: 10, end_line: 20, start_col: 0, end_col: 0 },
+                { file: 'src/moduleB.ts', start_line: 25, end_line: 35, start_col: 0, end_col: 0 }
+              ],
+              token_count: 120,
+              line_count: 10
+            }
           }
         ]
       };
@@ -103,15 +114,25 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
     });
 
     it('maps triplicate code clone groups as error severity', () => {
-      const data = {
-        clone_groups: [
+      const data: FallowAuditData = {
+        findings: [
           {
-            instances: [
-              { file: 'src/a.ts', start_line: 1 },
-              { file: 'src/b.ts', start_line: 1 },
-              { file: 'src/c.ts', start_line: 1 }
-            ],
-            duplicated_tokens: 200
+            rule: 'code-duplication',
+            finding_id: 'dup:2',
+            severity: 'error',
+            location: { path: 'src/a.ts', line: 1 },
+            actions: [],
+            details: {
+              fingerprint: 'dup:2',
+              spread: 0,
+              instances: [
+                { file: 'src/a.ts', start_line: 1, end_line: 12, start_col: 0, end_col: 0 },
+                { file: 'src/b.ts', start_line: 1, end_line: 12, start_col: 0, end_col: 0 },
+                { file: 'src/c.ts', start_line: 1, end_line: 12, start_col: 0, end_col: 0 }
+              ],
+              token_count: 200,
+              line_count: 12
+            }
           }
         ]
       };
@@ -122,24 +143,44 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       expect(violations[0]!.message).toContain('Critical triplicate code');
     });
 
-    it('extracts token_count and location classification (source/test/mixed) from Fallow 3.55 clone groups', () => {
+    it('extracts token_count and location classification (source/test/mixed) from Fallow 4 clone groups', () => {
       const data: FallowAuditData = {
-        clone_groups: [
+        findings: [
           {
-            instances: [
-              { file: 'src/moduleA.ts', start_line: 10 },
-              { file: 'src/moduleB.ts', start_line: 25 }
-            ],
-            token_count: 85,
-            location: 'source'
+            rule: 'code-duplication',
+            finding_id: 'dup:3',
+            severity: 'error',
+            location: { path: 'src/moduleA.ts', line: 10 },
+            actions: [],
+            details: {
+              fingerprint: 'dup:3',
+              spread: 0,
+              instances: [
+                { file: 'src/moduleA.ts', start_line: 10, end_line: 20, start_col: 0, end_col: 0 },
+                { file: 'src/moduleB.ts', start_line: 25, end_line: 35, start_col: 0, end_col: 0 }
+              ],
+              token_count: 85,
+              line_count: 10,
+              location: 'source'
+            }
           },
           {
-            instances: [
-              { file: 'tests/a.test.ts', start_line: 5 },
-              { file: 'tests/b.test.ts', start_line: 5 }
-            ],
-            token_count: 60,
-            location: 'test'
+            rule: 'code-duplication',
+            finding_id: 'dup:4',
+            severity: 'error',
+            location: { path: 'tests/a.test.ts', line: 5 },
+            actions: [],
+            details: {
+              fingerprint: 'dup:4',
+              spread: 0,
+              instances: [
+                { file: 'tests/a.test.ts', start_line: 5, end_line: 15, start_col: 0, end_col: 0 },
+                { file: 'tests/b.test.ts', start_line: 5, end_line: 15, start_col: 0, end_col: 0 }
+              ],
+              token_count: 60,
+              line_count: 10,
+              location: 'test'
+            }
           }
         ]
       };
@@ -166,54 +207,140 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
 
   describe('mapFallowJson - Security CWE Sinks', () => {
     it('maps security findings while ignoring CLI paths', () => {
-      const data = {
+      const data: FallowAuditData = {
         findings: [
-          { path: 'src/server.ts', line: 42, rule_id: 'cwe-022', message: 'Path traversal' },
           {
-            path: 'src/cli/tool.ts',
-            line: 10,
-            rule_id: 'cwe-078',
-            message: 'Command injection in CLI'
+            rule: 'path-traversal',
+            finding_id: 'sec:1',
+            severity: 'error',
+            location: { path: 'src/server.ts', line: 42 },
+            actions: [],
+            details: {
+              kind: 'tainted-sink',
+              category: 'path-traversal',
+              cwe: 22,
+              path: 'src/server.ts',
+              line: 42,
+              col: 0,
+              evidence: 'fs.readFile(req.query.file)',
+              severity: 'high',
+              trace: [],
+              candidate: {
+                sink: {
+                  path: 'src/server.ts',
+                  line: 42,
+                  col: 0,
+                  category: 'path-traversal',
+                  cwe: 22
+                },
+                boundary: { client_server: false, cross_module: false }
+              }
+            }
+          },
+          {
+            rule: 'command-injection',
+            finding_id: 'sec:2',
+            severity: 'error',
+            location: { path: 'src/cli/tool.ts', line: 10 },
+            actions: [],
+            details: {
+              kind: 'tainted-sink',
+              category: 'command-injection',
+              cwe: 78,
+              path: 'src/cli/tool.ts',
+              line: 10,
+              col: 0,
+              evidence: 'execSync(cmd)',
+              severity: 'high',
+              trace: [],
+              candidate: {
+                sink: {
+                  path: 'src/cli/tool.ts',
+                  line: 10,
+                  col: 0,
+                  category: 'command-injection',
+                  cwe: 78
+                },
+                boundary: { client_server: false, cross_module: false }
+              }
+            }
           }
         ]
       };
       const violations = mapFallowJson('security', data, tempDir);
       expect(violations).toHaveLength(1);
       expect(violations[0]!.ruleId).toBe('fallow-security-cwe');
-      expect(violations[0]!.message).toContain('Path traversal');
+      expect(violations[0]!.message).toContain('path-traversal (CWE-22)');
     });
   });
 
   describe('mapFallowJson - Dead Code, Exports & Dependencies', () => {
     it('maps unused files and unused exports', () => {
-      const data = {
-        unused_files: [{ path: 'src/legacy.ts' }],
-        unused_exports: [{ path: 'src/math.ts', export_name: 'oldCalc', line: 15 }]
+      const data: FallowAuditData = {
+        findings: [
+          {
+            rule: 'unused-file',
+            finding_id: 'dc1:unused-file:1',
+            severity: 'error',
+            location: { path: 'src/legacy.ts' },
+            actions: [],
+            details: { path: 'src/legacy.ts' }
+          },
+          {
+            rule: 'unused-export',
+            finding_id: 'dc1:unused-export:1',
+            severity: 'error',
+            location: { path: 'src/math.ts', line: 15, col: 0 },
+            actions: [],
+            details: {
+              path: 'src/math.ts',
+              export_name: 'oldCalc',
+              is_type_only: false,
+              is_re_export: false,
+              line: 15,
+              col: 0,
+              span_start: 0
+            }
+          }
+        ]
       };
       const violations = mapFallowJson('dead-code', data, tempDir);
       expect(violations.some((v) => v.ruleId === 'fallow-unused-files')).toBe(true);
       expect(violations.some((v) => v.ruleId === 'fallow-unused-exports')).toBe(true);
     });
 
-    it('maps circular dependencies and boundary violations', () => {
+    it('maps circular dependencies and boundary violations from architecture report', () => {
       const data: FallowAuditData = {
-        circular_dependencies: [{ cycle: ['src/a.ts', 'src/b.ts', 'src/a.ts'], line: 1 }],
-        boundary_violations: [
+        findings: [
           {
-            from_path: 'src/core/a.ts',
-            to_path: 'src/ui/panel.ts',
-            from_zone: 'core',
-            to_zone: 'ui',
-            import_specifier: 'src/ui/panel.ts',
-            via_path: 'src/ui/index.ts',
-            line: 10,
-            col: 0,
-            reason: 'disallowed_zone',
-            actions: []
+            rule: 'circular-dependency',
+            finding_id: 'dc1:circular-dependency:1',
+            severity: 'error',
+            location: { path: 'src/a.ts' },
+            actions: [],
+            details: { files: ['src/a.ts', 'src/b.ts', 'src/a.ts'], length: 2, line: 1, col: 0 }
+          },
+          {
+            rule: 'boundary-violation',
+            finding_id: 'dc1:boundary-violation:1',
+            severity: 'error',
+            location: { path: 'src/core/a.ts', line: 10, col: 0 },
+            actions: [],
+            details: {
+              from_path: 'src/core/a.ts',
+              to_path: 'src/ui/panel.ts',
+              from_zone: 'core',
+              to_zone: 'ui',
+              import_specifier: 'src/ui/panel.ts',
+              via_path: 'src/ui/index.ts',
+              line: 10,
+              col: 0,
+              reason: 'disallowed_zone'
+            }
           }
         ]
       };
-      const violations = mapFallowJson('dead-code', data, tempDir);
+      const violations = mapFallowJson('architecture', data, tempDir);
       expect(violations.some((v) => v.ruleId === 'fallow-circular-dependencies')).toBe(true);
       const boundary = violations.find((v) => v.ruleId === 'fallow-boundary-violations');
       expect(boundary).toBeDefined();
@@ -227,9 +354,31 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
     });
 
     it('maps unused package dependencies and workspace diagnostics', () => {
-      const data = {
-        unused_dependencies: [{ package_name: 'lodash', line: 1 }],
-        workspace_diagnostics: [{ kind: 'unresolved-package', message: 'Missing type definition' }]
+      const data: FallowAuditData = {
+        findings: [
+          {
+            rule: 'unused-dependency',
+            finding_id: 'dc1:unused-dependency:1',
+            severity: 'error',
+            location: { path: 'package.json', line: 1 },
+            actions: [],
+            details: {
+              package_name: 'lodash',
+              location: 'dependencies',
+              path: 'package.json',
+              line: 1
+            }
+          }
+        ],
+        workspace_diagnostics: [
+          {
+            kind: 'workspace-pattern-dir-missing',
+            pattern: 'packages/*',
+            path: 'package.json',
+            message: 'Missing workspace dir',
+            degrades_analysis: true
+          }
+        ]
       };
       const violations = mapFallowJson('dead-code', data, tempDir);
       expect(violations.some((v) => v.ruleId === 'fallow-unused-dependencies')).toBe(true);
@@ -237,34 +386,67 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
     });
 
     it('maps stale suppressions as error severity', () => {
-      const data = {
-        stale_suppressions: [{ path: 'src/old.ts', line: 10, message: 'Unneeded suppression' }]
+      const data: FallowAuditData = {
+        findings: [
+          {
+            rule: 'stale-suppression',
+            finding_id: 'dc1:stale-suppression:1',
+            severity: 'error',
+            location: { path: 'src/old.ts', line: 10, col: 0 },
+            actions: [],
+            details: {
+              path: 'src/old.ts',
+              line: 10,
+              col: 0,
+              origin: {
+                type: 'comment',
+                finding_kind: 'unused-export',
+                is_file_level: false,
+                kind_known: true
+              }
+            }
+          }
+        ]
       };
       const violations = mapFallowJson('dead-code', data, tempDir);
       expect(violations.some((v) => v.ruleId === 'fallow-stale-suppressions')).toBe(true);
     });
 
     it('maps root-level workspace_diagnostics in audit JSON even when dead_code is present', () => {
-      const data = {
+      const data: FallowAuditData = {
         dead_code: {
-          unused_files: [],
+          findings: [],
           workspace_diagnostics: [
-            { kind: 'flag-no-effect', message: 'Duplicate diag', path: 'package.json' }
+            {
+              kind: 'workspace-pattern-dir-missing',
+              pattern: 'packages/*',
+              message: 'Duplicate diag',
+              path: 'package.json',
+              degrades_analysis: true
+            }
           ]
         },
         workspace_diagnostics: [
-          { kind: 'flag-no-effect', message: 'Duplicate diag', path: 'package.json' },
           {
-            kind: 'unknown-security-category',
-            message: 'Unknown category foo',
-            path: '.fallowrc.json'
+            kind: 'workspace-pattern-dir-missing',
+            pattern: 'packages/*',
+            message: 'Duplicate diag',
+            path: 'package.json',
+            degrades_analysis: true
+          },
+          {
+            kind: 'workspace-pattern-dir-missing',
+            pattern: 'apps/*',
+            message: 'Unknown workspace dir',
+            path: '.fallowrc.json',
+            degrades_analysis: true
           }
         ]
       };
       const violations = mapFallowJson('audit', data, tempDir);
       const diagViolations = violations.filter((v) => v.ruleId === 'fallow-workspace-diagnostic');
       expect(diagViolations).toHaveLength(2);
-      expect(diagViolations.some((v) => v.context === 'unknown-security-category')).toBe(true);
+      expect(diagViolations.some((v) => v.context === 'workspace-pattern-dir-missing')).toBe(true);
     });
   });
 
@@ -287,23 +469,46 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
     });
 
     it('ignores raw micro-complexity findings and produces zero violations for metric breaching functions', () => {
-      const data = {
+      const data: FallowAuditData = {
         findings: [
           {
-            path: 'src/complex.ts',
-            line: 20,
-            name: 'heavyFunc',
-            exceeded: 'cognitive',
-            cognitive: 25
+            rule: 'high-cognitive-complexity',
+            finding_id: 'h:1',
+            severity: 'warn',
+            location: { path: 'src/complex.ts', line: 20, col: 0 },
+            actions: [],
+            details: {
+              path: 'src/complex.ts',
+              name: 'heavyFunc',
+              line: 20,
+              col: 0,
+              cognitive: 25,
+              cyclomatic: 10,
+              line_count: 40,
+              param_count: 2,
+              exceeded: 'cognitive',
+              severity: 'moderate'
+            }
           },
           {
-            path: 'src/branchy.ts',
-            line: 50,
-            name: 'switchFunc',
-            exceeded: 'cyclomatic',
-            cyclomatic: 30
-          },
-          { path: 'src/large.ts', line: 80, name: 'largeFunc', line_count: 120 }
+            rule: 'high-cyclomatic-complexity',
+            finding_id: 'h:2',
+            severity: 'warn',
+            location: { path: 'src/branchy.ts', line: 50, col: 0 },
+            actions: [],
+            details: {
+              path: 'src/branchy.ts',
+              name: 'switchFunc',
+              line: 50,
+              col: 0,
+              cognitive: 10,
+              cyclomatic: 30,
+              line_count: 50,
+              param_count: 2,
+              exceeded: 'cyclomatic',
+              severity: 'moderate'
+            }
+          }
         ]
       };
       const violations = mapFallowJson('health', data, tempDir);
@@ -529,7 +734,7 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       expect(dispatchedArgs.dupes).toBeDefined();
       expect(dispatchedArgs.dupes).toContain('--near');
       expect(dispatchedArgs.dupes).toContain('--mode');
-      expect(dispatchedArgs.dupes).toContain('semantic');
+      expect(dispatchedArgs.dupes).toContain('loose');
     });
 
     it('always dispatches --no-type-aware in dead-code delegating type checking to Oxlint', async () => {
@@ -707,8 +912,8 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
 
         await auditor.runAudit();
 
-        // security and dead-code are dispatched in fast lint profile
-        expect(dispatchedCommands).toEqual(['security', 'dead-code']);
+        // security, dead-code, and architecture are dispatched in fast lint profile
+        expect(dispatchedCommands).toEqual(['security', 'dead-code', 'architecture']);
         expect(dispatchedCommands).not.toContain('dupes');
         expect(dispatchedCommands).not.toContain('triplets');
         expect(dispatchedCommands).not.toContain('health');
@@ -822,14 +1027,14 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       }
     });
 
-    it('maps Fallow v4 duplication modes to fallow 3.59.1 CLI --mode flags', () => {
-      expect(toFallowCliDuplicationMode('exact')).toBe('mild');
-      expect(toFallowCliDuplicationMode('loose')).toBe('semantic');
-      expect(toFallowCliDuplicationMode('strict')).toBe('strict');
-      expect(toFallowCliDuplicationMode('weak')).toBe('weak');
+    it('maps auditor duplication modes to Fallow 4.x CLI --mode flags', () => {
+      expect(toFallowCliDuplicationMode('exact')).toBe('exact');
+      expect(toFallowCliDuplicationMode('loose')).toBe('loose');
+      expect(toFallowCliDuplicationMode('strict')).toBe('exact');
+      expect(toFallowCliDuplicationMode('weak')).toBe('structural');
     });
 
-    it('CANARY: maps real fallow boundary_violations from dead-code without crashing and passes when resolved', async () => {
+    it('CANARY: maps real fallow boundary_violations from architecture without crashing and passes when resolved', async () => {
       const prevPreset = process.env.AUDITOR_PRESET;
       const prevHome = process.env.AUDITOR_HOME_DIR;
       process.env.AUDITOR_PRESET = 'lint';
@@ -929,6 +1134,202 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
         const cleanResult = await cleanAuditor.audit();
         expect(cleanResult.findings).toEqual([]);
         expect(cleanResult.status).toBe('passed');
+      } finally {
+        if (prevHome !== undefined) {
+          process.env.AUDITOR_HOME_DIR = prevHome;
+        } else {
+          delete process.env.AUDITOR_HOME_DIR;
+        }
+        if (prevPreset !== undefined) {
+          process.env.AUDITOR_PRESET = prevPreset;
+        } else {
+          delete process.env.AUDITOR_PRESET;
+        }
+      }
+    });
+
+    it('maps degrades_analysis omitted/false as informational and true as error', () => {
+      const infoOnly = mapFallowJson(
+        'dead-code',
+        {
+          workspace_diagnostics: [
+            {
+              kind: 'workspace-pattern-dir-missing',
+              pattern: 'packages/*',
+              path: 'package.json',
+              message: 'Informational omitted flag'
+            },
+            {
+              kind: 'workspace-pattern-dir-missing',
+              pattern: 'apps/*',
+              path: 'package.json',
+              message: 'Explicit false flag',
+              degrades_analysis: false
+            }
+          ]
+        },
+        tempDir
+      );
+      expect(infoOnly).toHaveLength(0);
+
+      const degrading = mapFallowJson(
+        'dead-code',
+        {
+          workspace_diagnostics: [
+            {
+              kind: 'workspace-pattern-dir-missing',
+              pattern: 'apps/*',
+              path: 'package.json',
+              message: 'Degrading diagnostic',
+              degrades_analysis: true
+            }
+          ]
+        },
+        tempDir
+      );
+      expect(degrading).toHaveLength(1);
+      expect(degrading[0]!.ruleId).toBe('fallow-workspace-diagnostic');
+      expect(degrading[0]!.severity).toBe('error');
+    });
+
+    it('emits fallow-workspace-diagnostic when gate_outcomes reports an enforced failure without mapped findings', () => {
+      const violations = mapFallowJson(
+        'dead-code',
+        {
+          findings: [],
+          gate_outcomes: {
+            'error-severity-findings': {
+              status: 'fail',
+              enforced: true,
+              threshold_label: 'error'
+            }
+          }
+        },
+        tempDir
+      );
+      expect(violations).toHaveLength(1);
+      expect(violations[0]!.ruleId).toBe('fallow-workspace-diagnostic');
+      expect(violations[0]!.severity).toBe('error');
+      expect(violations[0]!.file).toBe(path.resolve(tempDir, '.fallowrc.json'));
+      expect(violations[0]!.context).toBe('error-severity-findings');
+      expect(violations[0]!.message).toContain('error-severity-findings');
+    });
+
+    it('maps duplicate-export-alias finding as error severity', () => {
+      const violations = mapFallowJson(
+        'dead-code',
+        {
+          findings: [
+            {
+              rule: 'duplicate-export-alias',
+              finding_id: 'dc1:duplicate-export-alias:1',
+              severity: 'warn',
+              location: { path: 'src/foo.ts', line: 5, col: 0 },
+              actions: [],
+              details: {
+                path: 'src/foo.ts',
+                local_name: 'Foo',
+                export_names: ['Foo', 'FooAlias'],
+                line: 5,
+                col: 0,
+                locations: [{ export_name: 'Foo', line: 5, col: 0 }]
+              }
+            }
+          ]
+        },
+        tempDir
+      );
+      expect(violations).toHaveLength(1);
+      expect(violations[0]!.ruleId).toBe('fallow-duplicate-export-alias');
+      expect(violations[0]!.severity).toBe('error');
+      expect(violations[0]!.message).toContain('Foo, FooAlias');
+    });
+
+    it('CANARY: flags real fallow duplicate-export-alias and circular-dependency and passes when clean', async () => {
+      const prevPreset = process.env.AUDITOR_PRESET;
+      const prevHome = process.env.AUDITOR_HOME_DIR;
+      delete process.env.AUDITOR_PRESET;
+      process.env.AUDITOR_HOME_DIR = process.cwd();
+      try {
+        await fs.symlink(
+          path.join(process.cwd(), 'node_modules'),
+          path.join(tempDir, 'node_modules'),
+          process.platform === 'win32' ? 'junction' : 'dir'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'package.json'),
+          JSON.stringify({
+            name: 'fallow-v4-alias-cycle-canary',
+            version: '1.0.0',
+            type: 'module',
+            main: 'src/index.ts',
+            exports: { '.': './src/index.ts' }
+          }),
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'tsconfig.json'),
+          JSON.stringify({
+            compilerOptions: { target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext' },
+            include: ['src/**/*']
+          }),
+          'utf-8'
+        );
+        await fs.mkdir(path.join(tempDir, 'src'), { recursive: true });
+        await fs.writeFile(
+          path.join(tempDir, 'src/a.ts'),
+          'import { b } from "./b.ts";\nexport const a = b + 1;\n',
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'src/b.ts'),
+          'import { a } from "./a.ts";\nexport const b = a + 1;\n',
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'src/index.ts'),
+          'import { a } from "./a.ts";\nexport class Foo { public v = a; }\nexport { Foo as Bar };\n',
+          'utf-8'
+        );
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'fallow-v4-alias-cycle-canary',
+            paths: { codeRoots: ['src'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false }
+          })
+        );
+
+        const badAuditor = new FallowArchitectureAuditor({ projectRoot: tempDir });
+        const badResult = await badAuditor.audit();
+        expect(badResult.status).toBe('failed');
+        expect(badResult.findings.some((f) => f.ruleId === 'fallow-duplicate-export-alias')).toBe(
+          true
+        );
+        expect(badResult.findings.some((f) => f.ruleId === 'fallow-circular-dependencies')).toBe(
+          true
+        );
+
+        // Clean both cycle and duplicate alias -> pass
+        await fs.writeFile(path.join(tempDir, 'src/b.ts'), 'export const b = 1;\n', 'utf-8');
+        await fs.writeFile(
+          path.join(tempDir, 'src/index.ts'),
+          'import { a } from "./a.ts";\nexport class Foo { public v = a; }\n',
+          'utf-8'
+        );
+        const cleanAuditor = new FallowArchitectureAuditor({ projectRoot: tempDir });
+        const cleanResult = await cleanAuditor.audit();
+        expect(cleanResult.findings.some((f) => f.ruleId === 'fallow-duplicate-export-alias')).toBe(
+          false
+        );
+        expect(cleanResult.findings.some((f) => f.ruleId === 'fallow-circular-dependencies')).toBe(
+          false
+        );
       } finally {
         if (prevHome !== undefined) {
           process.env.AUDITOR_HOME_DIR = prevHome;

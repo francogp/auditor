@@ -892,7 +892,5 @@ export class ValidatePackageScriptsAuditor extends BaseAuditor<PackageScriptsRul
   }
 }
 
-export { ValidatePackageScriptsAuditor as PackageScriptsAuditor };
-
 // ─── CLI Entrypoint ─────────────────────────────────────────────────────────
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidatePackageScriptsAuditor());

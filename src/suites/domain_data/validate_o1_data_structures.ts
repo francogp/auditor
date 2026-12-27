@@ -398,7 +398,5 @@ export class O1DataStructuresAuditor extends FileScanAuditor<O1RuleId> {
   }
 }
 
-export { O1DataStructuresAuditor as ValidateO1DataStructuresAuditor };
-
 // ─── CLI Entrypoint ─────────────────────────────────────────────────────────
 await BaseAuditor.runCliIfMain(import.meta.url, new O1DataStructuresAuditor());

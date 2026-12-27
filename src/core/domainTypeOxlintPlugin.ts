@@ -3689,4 +3689,7 @@ function isSassRequireCall(node: OxlintAstNode | undefined): boolean {
   );
 }
 
-export default domainTypeOxlintPlugin;
+export default {
+  meta: domainTypeOxlintPlugin.meta,
+  rules: domainTypeOxlintPlugin.rules
+};

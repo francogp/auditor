@@ -1,9 +1,9 @@
 import fsSync from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { MagicNumbersAuditor as ValidateMagicNumbersAuditor, resolveSignedNumericLiteral } from "../../suites/architecture/validate_magic_numbers.js";
+import { ValidateMagicNumbersAuditor, resolveSignedNumericLiteral } from "../../suites/architecture/validate_magic_numbers.js";
 import { safeReadFileSync, tryOrNull } from "../safeUtils.js";
-import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
+import { parseVueSfcBlocks } from "../vueSfcParser.js";
 import { BaseRefactorEngine, assertValidRefactorEngineOptions } from "./baseRefactorEngine.js";
 import { MagicNumberHarness } from "./magicNumberHarness.js";
 import { ESTIMATED_TOKENS_PER_CHAR } from "./refactorContracts.js";

@@ -541,4 +541,4 @@ var ValidatePackageScriptsAuditor = class extends BaseAuditor {
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidatePackageScriptsAuditor());
-export { PACKAGE_SCRIPTS_RULES, ValidatePackageScriptsAuditor as PackageScriptsAuditor, ValidatePackageScriptsAuditor, fixBuildScriptChaining, fixMissingRecommendedScripts, fixObsoleteScripts, fixRemovedCommitGate };
+export { PACKAGE_SCRIPTS_RULES, ValidatePackageScriptsAuditor, fixBuildScriptChaining, fixMissingRecommendedScripts, fixObsoleteScripts, fixRemovedCommitGate };

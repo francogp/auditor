@@ -72,6 +72,8 @@ Section flags (`--score`, `--trend`, `--file-scores`, `--hotspots`, `--ownership
 
 `--no-findings-gate` (`findings-gate: false` in the GitHub Action, `FALLOW_FINDINGS_GATE: "false"` in GitLab CI) reports `health-findings` with `enforced: false` while leaving explicit gates such as `--min-score` active. `--report-only` keeps every gate verdict with `enforced: false`. Input and comparison errors still exit 2. `--fail-on-findings` and `--ci` promote configured `warn` rules (including `untested-file` and `untested-export`) while rules set to `off` never gate. `--min-score` only adds `health-min-score` and does not disable `health-findings`, `--runtime-coverage`, or coverage-gap gates. When a failing run displays no finding row, stderr names the failed gate, blocking count, and `fallow health --complexity`. For gating only newly-introduced complexity, use `fallow audit --gate new-only`.
 
+`--min-score` with `--hotspots`, `--targets`, `--trend`, or `--save-snapshot` needs full Git history. Without Git history or on a shallow clone, the missing hotspot penalty (up to 10 points) can move the score below the limit. When that missing penalty can change the result, `health-min-score` reports `skipped` and the run exits 2 (also with `--report-only`). Check out full history (`fetch-depth: 0` or `GIT_DEPTH: "0"`), pass `--churn-file`, or remove `--hotspots`, `--targets`, `--trend`, and `--save-snapshot`.
+
 ## Examples
 
 ```bash
@@ -110,7 +112,7 @@ fallow health --format json --quiet --save-baseline fallow-baselines/health.json
 fallow health --format json --quiet --baseline fallow-baselines/health.json
 
 # CI: fail if any function is too complex
-fallow health --max-cyclomatic 25 --max-cognitive 20 --quiet
+fallow health --max-cyclomatic 25 --max-cognitive 20 --fail-on-findings --quiet
 
 # Hotspot analysis (complex + frequently changing files)
 fallow health --format json --quiet --hotspots
@@ -160,7 +162,7 @@ The excerpt omits actions and unrelated report fields.
     "enabled": false,
     "version": null
   },
-  "version": "4.0.0",
+  "version": "4.1.0",
   "elapsed_ms": 0,
   "summary": {
     "total_findings": 2,
@@ -288,7 +290,7 @@ With `--hotspots`, the JSON output includes a `hotspots` array and `hotspot_summ
 ```json
 {
   "hotspot_summary": {
-    "since": "6m",
+    "since": "6 months",
     "min_commits": 3,
     "files_analyzed": 482,
     "files_excluded": 312,
@@ -309,7 +311,7 @@ With `--hotspots`, the JSON output includes a `hotspots` array and `hotspot_summ
       "lines_deleted": 180,
       "complexity_density": 0.22,
       "fan_in": 8,
-      "trend": "Accelerating",
+      "trend": "accelerating",
       "median_files_per_commit": 3,
       "median_lines_per_commit": 42
     }
@@ -352,7 +354,7 @@ When the hotspots section runs on git history, the JSON output also includes a `
 
 `degree` is `shared_revisions` divided by the mean of `revisions_a` and `revisions_b`, rounded to two decimals. A pair is `strong` when the rounded `degree` reaches `strong_degree` (0.5). `pairs` is cut to `--top`, and `total_pairs` keeps the full count. The `health.changeCoupling` config object changes the thresholds: `minRevisions` (default 5), `minSharedRevisions` (default 5), `minDegree` (from 0 to 1, default 0.3) and `maxFilesPerCommit` (default 30). Without `--since`, the section reads 12 months of history. The section is advisory: it has no weight in the health score and never gates. A shallow clone, or a window with fewer analyzed commits than `minRevisions`, gives an empty `pairs` list and a `workspace_diagnostics[]` entry with kind `change-coupling-skipped` and `cause` `shallow-clone` or `too-few-commits`.
 
-Hotspot score formula: `normalized_churn × normalized_complexity × 100`, scaled 0–100. Higher means more urgent to refactor. The `trend` field indicates recent change velocity: `Accelerating` (increasing churn), `Stable` (constant), or `Cooling` (decreasing). Files below `--min-commits` are excluded. The `shallow_clone` field warns when git history is truncated (shallow clone), which may undercount commits. The `clock` object reports the single instant `weighted_commits` and ownership `stale_days` were measured against: `source` is `head_commit` (the default, identical for every run over one commit), `environment` (pinned with `FALLOW_CLOCK_EPOCH`), or `wall_clock` (no commit timestamp was readable, so the numbers drift between runs and `reproducible` is false). Pass `epoch_secs` back as `FALLOW_CLOCK_EPOCH` to reproduce a run's churn-derived numbers.
+Hotspot score formula: `normalized_churn × normalized_complexity × 100`, scaled 0–100. Higher means more urgent to refactor. The `trend` field indicates recent change velocity: `accelerating` (increasing churn), `stable` (constant), or `cooling` (decreasing). Files below `--min-commits` are excluded. The `shallow_clone` field warns when git history is truncated (shallow clone), which may undercount commits. The `clock` object reports the single instant `weighted_commits` and ownership `stale_days` were measured against: `source` is `head_commit` (the default, identical for every run over one commit), `environment` (pinned with `FALLOW_CLOCK_EPOCH`), or `wall_clock` (no commit timestamp was readable, so the numbers drift between runs and `reproducible` is false). Pass `epoch_secs` back as `FALLOW_CLOCK_EPOCH` to reproduce a run's churn-derived numbers.
 
 With `--targets`, the JSON output includes a `targets` array with ranked refactoring recommendations:
 
@@ -400,7 +402,7 @@ The `resolve_hidden_coupling` category fires for a file that has a strong hidden
 
 ## Vital Signs
 
-All `health` JSON output includes a `vital_signs` object with project-wide metrics:
+The full `health` JSON output includes a `vital_signs` object with project-wide metrics. A run that selects only `--score` omits it:
 
 ```json
 {
@@ -439,7 +441,7 @@ All `health` JSON output includes a `vital_signs` object with project-wide metri
 
 Fields are `null` when the corresponding data source is not available (e.g., `hotspot_count` is null without `--hotspots` or when git is not available).
 
-Health score formula v4 retains the v3 scale-invariant density, tail, and thresholded hotspot penalties (`critical_complexity_pct`, `maintainability_low_pct`, `unused_deps_per_k_files`, `circular_deps_per_k_files`, `functions_over_60_loc_per_k`, and `hotspot_count`) and resets score trend comparisons after removing React hook-density and prop-count weight from cognitive complexity. The hotspot penalty is `hotspot_count / max(ceil(total_files × 0.01), 1) × 10`, capped at 10. Only files with a hotspot score of at least 50 enter `hotspot_count`; an empty scope has no hotspot penalty. `hotspot_top_pct_count` remains a rank diagnostic and does not determine the penalty.
+Health score formula v5 retains the v3 scale-invariant density, tail, and thresholded hotspot penalties (`critical_complexity_pct`, `maintainability_low_pct`, `unused_deps_per_k_files`, `circular_deps_per_k_files`, `functions_over_60_loc_per_k`, and `hotspot_count`) and resets score trend comparisons because version 4 corrects the complexity counts (each `?.`, and operator sequences). Formula v4 did the same after it removed React hook-density and prop-count weight from cognitive complexity. The hotspot penalty is `hotspot_count / max(ceil(total_files × 0.01), 1) × 10`, capped at 10. Only files with a hotspot score of at least 50 enter `hotspot_count`; an empty scope has no hotspot penalty. `hotspot_top_pct_count` remains a rank diagnostic and does not determine the penalty.
 
 The `unit_size_profile` and `unit_interfacing_profile` are risk distribution histograms (low risk / medium risk / high risk / very high risk as percentages). `p95_fan_in` is the 95th percentile of incoming dependencies. `coupling_high_pct` is the percentage of files above the effective coupling threshold.
 
@@ -448,7 +450,7 @@ With `--score`, the JSON output includes a `health_score` object:
 ```json
 {
   "health_score": {
-    "formula_version": 4,
+    "formula_version": 5,
     "score": 72.9,
     "grade": "B",
     "penalties": {
@@ -481,7 +483,7 @@ With `--trend`, the JSON output includes a `health_trend` object comparing curre
       "git_sha": "a1b2c3d",
       "score": 70.2,
       "grade": "B",
-      "score_formula_version": 4
+      "score_formula_version": 5
     },
     "metrics": [
       {
@@ -521,7 +523,7 @@ Metrics tracked: `score`, `dead_file_pct`, `dead_export_pct`, `avg_cyclomatic`, 
 {
   "snapshot_schema_version": 12,
   "timestamp": "2025-12-01T10:30:00Z",
-  "score_formula_version": 4,
+  "score_formula_version": 5,
   "vital_signs": {
     "dead_file_pct": 3.2,
     "dead_export_pct": 8.1,

@@ -1,7 +1,7 @@
 import fsSync from "node:fs";
 import path from "node:path";
 import MagicString from "magic-string";
-import { parseVueSfc as parseVueSfcBlocks } from "../vueSfcParser.js";
+import { parseVueSfcBlocks } from "../vueSfcParser.js";
 // src/core/refactor/magicNumberHarness.ts
 /**
 * src/core/refactor/magicNumberHarness.ts
