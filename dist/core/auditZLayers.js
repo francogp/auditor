@@ -18,7 +18,7 @@ function resolveZLayersScssPath(projectRoot = process.cwd()) {
 	const rawTarget = config.styles?.zLayersScssFile ?? config.styles?.baseScssFile;
 	if (rawTarget) {
 		const configuredPath = path.resolve(projectRoot, rawTarget);
-		if (fsSync.existsSync(configuredPath)) return configuredPath;
+		return fsSync.existsSync(configuredPath) ? configuredPath : void 0;
 	}
 	const stylesRoots = config.paths.stylesRoots;
 	const baseNames = [
@@ -120,13 +120,69 @@ function parseZLayersFromSource(content) {
 	}
 	return null;
 }
+function formatUnknownError(err) {
+	return err instanceof Error ? err.message : String(err);
+}
+/**
+* Parses a TypeScript Z_LAYERS file and returns a discriminated result distinguishing
+* missing file, read error, and unparseable declaration.
+*/
 function parseZLayersFromTs(tsPath) {
-	if (!fsSync.existsSync(tsPath)) return null;
+	if (!fsSync.existsSync(tsPath)) return {
+		status: "error",
+		reason: "missing"
+	};
+	let content;
 	try {
-		return parseZLayersFromSource(fsSync.readFileSync(tsPath, "utf-8"));
-	} catch {
-		return null;
+		content = fsSync.readFileSync(tsPath, "utf-8");
+	} catch (err) {
+		return {
+			status: "error",
+			reason: "read-error",
+			detail: formatUnknownError(err)
+		};
 	}
+	try {
+		const parsed = parseZLayersFromSource(content);
+		if (!parsed) return {
+			status: "error",
+			reason: "unparseable"
+		};
+		return {
+			status: "ok",
+			layers: parsed
+		};
+	} catch (err) {
+		return {
+			status: "error",
+			reason: "unparseable",
+			detail: formatUnknownError(err)
+		};
+	}
+}
+/**
+* Single point of truth for Z-Layers precedence and TS file diagnostics:
+* 1. Non-empty config.styles.zLayers takes priority (TS file is not read).
+* 2. Configured config.styles.zLayersTsFile / config.domain.zLayersFile.
+* 3. Canonical in-memory Z_LAYERS fallback (never throws).
+*/
+function resolveEffectiveZLayersWithStatus(projectRoot = process.cwd()) {
+	const config = getAuditConfig(projectRoot);
+	if (config.styles?.zLayers && Object.keys(config.styles.zLayers).length > 0) return { layers: config.styles.zLayers };
+	const rawTsTarget = config.styles?.zLayersTsFile ?? config.domain?.zLayersFile;
+	if (rawTsTarget) {
+		const parsed = parseZLayersFromTs(path.resolve(projectRoot, rawTsTarget));
+		if (parsed.status === "ok") return { layers: parsed.layers };
+		return {
+			layers: Z_LAYERS,
+			tsError: {
+				tsFile: rawTsTarget,
+				reason: parsed.reason,
+				detail: parsed.detail
+			}
+		};
+	}
+	return { layers: Z_LAYERS };
 }
 /**
 * Resolves the effective Z-Layers dictionary from config.styles.zLayers,
@@ -134,13 +190,6 @@ function parseZLayersFromTs(tsPath) {
 * or falls back to the default Z_LAYERS.
 */
 function getEffectiveZLayers(projectRoot = process.cwd()) {
-	const config = getAuditConfig(projectRoot);
-	if (config.styles?.zLayers && Object.keys(config.styles.zLayers).length > 0) return config.styles.zLayers;
-	const rawTsTarget = config.styles?.zLayersTsFile ?? config.domain?.zLayersFile;
-	if (rawTsTarget) {
-		const parsed = parseZLayersFromTs(path.resolve(projectRoot, rawTsTarget));
-		if (parsed) return parsed;
-	}
-	return Z_LAYERS;
+	return resolveEffectiveZLayersWithStatus(projectRoot).layers;
 }
-export { Z_LAYERS, getEffectiveZLayers, parseZLayersFromSource, resolveZLayersScssPath };
+export { Z_LAYERS, getEffectiveZLayers, parseZLayersFromSource, resolveEffectiveZLayersWithStatus, resolveZLayersScssPath };

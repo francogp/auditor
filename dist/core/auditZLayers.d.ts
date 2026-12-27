@@ -17,6 +17,23 @@ export declare const Z_LAYERS: Readonly<Record<string, number>>;
  * and `resolveModalZLayers({ ... })` factory calls with custom domain keys.
  */
 export declare function parseZLayersFromSource(content: string): Record<string, number> | null;
+export type ZLayersTsErrorReason = 'missing' | 'read-error' | 'unparseable';
+export interface ZLayersTsError {
+  readonly tsFile: string;
+  readonly reason: ZLayersTsErrorReason;
+  readonly detail?: string;
+}
+export interface ZLayersResolutionResult {
+  readonly layers: Record<string, number>;
+  readonly tsError?: ZLayersTsError;
+}
+/**
+ * Single point of truth for Z-Layers precedence and TS file diagnostics:
+ * 1. Non-empty config.styles.zLayers takes priority (TS file is not read).
+ * 2. Configured config.styles.zLayersTsFile / config.domain.zLayersFile.
+ * 3. Canonical in-memory Z_LAYERS fallback (never throws).
+ */
+export declare function resolveEffectiveZLayersWithStatus(projectRoot?: string): ZLayersResolutionResult;
 /**
  * Resolves the effective Z-Layers dictionary from config.styles.zLayers,
  * or by parsing the TypeScript file defined in config.styles.zLayersTsFile or config.domain.zLayersFile,

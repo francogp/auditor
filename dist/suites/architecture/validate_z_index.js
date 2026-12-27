@@ -8,9 +8,9 @@ import { FileScanAuditor, createRuleCapabilities, createUniformRemediationPhases
 import { AUDIT_CONFIG_FILE } from "../../core/auditConfigTypes.js";
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { isTestPath } from "../../core/auditTestPredicates.js";
-import { Z_LAYERS, getEffectiveZLayers, resolveZLayersScssPath } from "../../core/auditZLayers.js";
 import { isExemptFile } from "../../core/auditPathPredicates.js";
 import { deriveCoverageFromRoots } from "../../core/auditCoverage.js";
+import { Z_LAYERS, getEffectiveZLayers, resolveEffectiveZLayersWithStatus, resolveZLayersScssPath } from "../../core/auditZLayers.js";
 // src/suites/architecture/validate_z_index.ts
 /**
 * scripts/auditors/architecture/validate_z_index.ts
@@ -104,8 +104,10 @@ const ISOLATED_Z_INDEX_CONST_REGEX = /const\s+(\w*Z_INDEX\w*)\s*=\s*(?:'[^']+'|"
 async function fixZIndexVariables(context) {
 	const scssPath = resolveZLayersScssPath(context.projectRoot);
 	if (!scssPath) return false;
+	const resolvedLayers = resolveEffectiveZLayersWithStatus(context.projectRoot);
+	if (resolvedLayers.tsError) return false;
 	try {
-		const result = auditZIndexParity(await fs.readFile(scssPath, "utf-8"), true, getEffectiveZLayers(context.projectRoot));
+		const result = auditZIndexParity(await fs.readFile(scssPath, "utf-8"), true, resolvedLayers.layers);
 		if (result.modified) {
 			await fs.writeFile(scssPath, result.scssContent, "utf-8");
 			return true;
@@ -127,10 +129,9 @@ function formatVueZIndexPropMessage(rawMatch, exactKey, nearestKey) {
 }
 var ZIndexAuditor = class extends FileScanAuditor {
 	scssPath;
-	isExplicit;
+	hasInjectedScssPath;
 	constructor(options = {}) {
 		const { effectiveRoot, targetRoots } = resolveFileScanRoots(options, (config) => options.scssPath ? [path.dirname(options.scssPath)] : config.paths.srcRoots);
-		const config = getAuditConfig(effectiveRoot);
 		super({
 			ruleFixers: {
 				"z-index-missing-var": fixZIndexVariables,
@@ -179,7 +180,7 @@ var ZIndexAuditor = class extends FileScanAuditor {
 			ruleRemediations: {
 				"z-index-missing-var": "📖 REMEDIATION GUIDE: z-index-missing-var\n1. Root Cause: A stacking layer was declared in TypeScript (`Z_LAYERS` in `src/types/zLayers.ts` or in `audit.config.ts`), but lacks its matching `--z-<layer>` CSS custom property in the base styles file (`src/styles/_base.scss`).\n2. Diagnosis: Compare `Z_LAYERS` keys against `:root` `--z-*` custom properties declared in `_base.scss`.\n3. Canonical Solution: Add the corresponding `--z-<layer>` CSS custom property inside `:root` in `_base.scss` matching the numeric value in TypeScript, or run `npm run auditor:fix`.\n4. Example / Auto-fix command:\n   - In TS: `Z_LAYERS = { DROPDOWN: 7000 }`\n   - In SCSS (`:root`): `--z-dropdown: 7000;`",
 				"z-index-mismatch": "📖 REMEDIATION GUIDE: z-index-mismatch\n1. Root Cause: Numerical divergence exists between the z-index value defined in TypeScript (`Z_LAYERS`) and the value in the CSS custom property (`--z-*`) for the same stacking layer.\n2. Diagnosis: Review the error message indicating which layer and values diverge (e.g., TS=11000 vs SCSS=10000).\n3. Canonical Solution: Unify both values by updating the `--z-*` property in `_base.scss` to match the canonical TypeScript constant.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`",
-				"z-index-read-error": "📖 REMEDIATION GUIDE: z-index-read-error\n1. Root Cause: The base styles file specified in `config.styles.baseScssFile` or `config.styles.zLayersScssFile` was not found on disk or has syntax errors.\n2. Diagnosis: Verify the physical path configured in `.auditor/audit.config.ts` exists and is readable.\n3. Canonical Solution: Correct the path in `audit.config.ts` or fix SCSS syntax errors in the base stylesheet.\n4. Example / Auto-fix command:\n   Verify `styles.baseScssFile` in `.auditor/audit.config.ts`.",
+				"z-index-read-error": "📖 REMEDIATION GUIDE: z-index-read-error\n1. Root Cause: The base styles file specified in `config.styles.baseScssFile` or `config.styles.zLayersScssFile` (or the TS file in `styles.zLayersTsFile` / `domain.zLayersFile`) was not found on disk, could not be read, or could not be parsed.\n2. Diagnosis: Verify the physical paths configured in `.auditor/audit.config.ts` exist, are readable, and declare `Z_LAYERS` properly.\n3. Canonical Solution: Correct the paths in `audit.config.ts`, fix syntax errors, or explicitly set `styles.zLayersEnabled: false` if this project does not use Z-layers.\n4. Example / Auto-fix command:\n   Verify `styles.zLayersScssFile` / `styles.zLayersTsFile` in `.auditor/audit.config.ts`.",
 				"z-index-hardcoded-literal": "📖 REMEDIATION GUIDE: z-index-hardcoded-literal\n1. Root Cause: A raw numeric literal was assigned to z-index (e.g. `z-index: 9999`, `zIndex: 100`, or `:z-index=\"13000\"`) instead of using canonical `Z_LAYERS` tokens or `--z-*` CSS custom properties. Hardcoded values trigger specificity wars and modal z-fighting.\n2. Diagnosis: Look for numeric literals in CSS/SCSS `z-index` properties, JS inline styles, or Vue template `:z-index` props.\n3. Canonical Solution:\n   a) In CSS/SCSS: replace the number with official custom properties: `z-index: var(--z-modal);`.\n   b) In TypeScript/Vue props: bind canonical layers (`Z_LAYERS.MODAL`) or modal stack `zIndex` / `zIndexOffset`.\n4. Example / Auto-fix command:\n   ❌ Incorrect: `.tooltip { z-index: 15000; }`\n   ✅ Correct:   `.tooltip { z-index: var(--z-tooltip); }`",
 				"z-index-isolated-constant": "📖 REMEDIATION GUIDE: z-index-isolated-constant\n1. Root Cause: An isolated numeric z-index constant was defined outside the unified `Z_LAYERS` catalog (e.g. `const MODAL_Z = 5000` in a local file).\n2. Diagnosis: Locate the constant declared in the reported file.\n3. Canonical Solution: Delete the isolated constant and import the canonical value from `Z_LAYERS` (`src/types/zLayers.ts`).\n4. Example / Auto-fix command:\n   `import { Z_LAYERS } from \"@/types/zLayers\";`"
 			},
@@ -187,10 +188,10 @@ var ZIndexAuditor = class extends FileScanAuditor {
 		});
 		if (options.scssPath) {
 			this.scssPath = options.scssPath;
-			this.isExplicit = true;
+			this.hasInjectedScssPath = true;
 		} else {
 			this.scssPath = resolveZLayersScssPath(this.projectRoot);
-			this.isExplicit = !!(config.styles?.zLayersScssFile ?? config.styles?.baseScssFile);
+			this.hasInjectedScssPath = false;
 		}
 		this.declareFileSubAuditor("z-index-hardcoded-literal", (doc) => {
 			this.auditDocumentHardcodedZIndex(doc);
@@ -294,41 +295,57 @@ var ZIndexAuditor = class extends FileScanAuditor {
 			});
 		}
 	}
+	formatMissingScssMessage() {
+		const config = getAuditConfig(this.projectRoot);
+		const configuredScss = config.styles?.zLayersScssFile ?? config.styles?.baseScssFile;
+		if (configuredScss) return `Configured Z-Layers SCSS file was not found: '${configuredScss}'. Verify 'styles.zLayersScssFile' / 'styles.baseScssFile' in audit.config.ts or set 'styles.zLayersEnabled: false'.`;
+		return "No Z-Layers SCSS file configured or detected in project. Define 'styles.zLayersScssFile' pointing to your base SCSS file, or explicitly configure 'styles.zLayersEnabled: false' if this project does not use SCSS Z-layers.";
+	}
+	formatTsLayersErrorMessage(tsError) {
+		if (tsError.reason === "missing") return `Configured Z-Layers TypeScript file was not found: '${tsError.tsFile}'. Verify 'styles.zLayersTsFile' / 'domain.zLayersFile' in audit.config.ts.`;
+		if (tsError.reason === "read-error") return `Error reading configured Z-Layers TypeScript file '${tsError.tsFile}': ${tsError.detail ?? "unknown error"}.`;
+		return `Could not parse Z_LAYERS declaration in '${tsError.tsFile}'${tsError.detail ? `: ${tsError.detail}` : ""}.`;
+	}
 	async runAudit() {
-		if (!this.isExplicit && this.isSuiteGatingDisabled("Z-Layers disabled in config")) return;
-		if (!this.scssPath) {
-			if (!this.isExplicit) {
-				for (const r of Z_INDEX_RULES) this.runSubAuditorSync(r, () => {
-					this.markRuleNotApplicable(r, "No SCSS stylesheets found in project");
-				});
-				this.markSkipped("No SCSS stylesheets found in project");
-				return;
-			}
+		if (!this.hasInjectedScssPath && this.isSuiteGatingDisabled("Z-Layers disabled in config")) return;
+		const resolvedLayers = resolveEffectiveZLayersWithStatus(this.projectRoot);
+		const tsError = resolvedLayers.tsError;
+		if (!this.scssPath || tsError) {
+			const missingScssMsg = this.scssPath ? void 0 : this.formatMissingScssMessage();
+			const tsErrorMsg = tsError ? this.formatTsLayersErrorMessage(tsError) : void 0;
 			this.runSubAuditorSync("z-index-read-error", () => {
-				this.addViolation({
+				if (missingScssMsg) this.addViolation({
 					ruleId: "z-index-read-error",
 					severity: "error",
 					file: AUDIT_CONFIG_FILE,
 					line: 1,
-					message: "Missing Z-Layers configuration in audit.config.ts: configured SCSS file was not found. Define 'styles.zLayersScssFile' pointing to your base SCSS file, or explicitly configure 'styles.zLayersEnabled: false' if this project does not use SCSS Z-layers.",
+					message: missingScssMsg,
 					context: AUDIT_CONFIG_FILE
 				});
+				if (tsError && tsErrorMsg) this.addViolation({
+					ruleId: "z-index-read-error",
+					severity: "error",
+					file: AUDIT_CONFIG_FILE,
+					line: 1,
+					message: tsErrorMsg,
+					context: tsError.tsFile
+				});
 			});
-			for (const r of [
-				"z-index-missing-var",
-				"z-index-mismatch",
-				"z-index-hardcoded-literal",
-				"z-index-isolated-constant"
-			]) this.runSubAuditorSync(r, () => {
-				this.markRuleNotApplicable(r, "Z-Layers not configured in project");
-			});
+			const skipReason = tsError ? "Configured Z-Layers TS file is missing or unparseable" : "Z-Layers SCSS file not configured or missing";
+			for (const r of Z_INDEX_RULES) {
+				if (r === "z-index-read-error") continue;
+				this.runSubAuditorSync(r, () => {
+					this.markRuleNotApplicable(r, skipReason);
+				});
+			}
 			this.redeclareCoverage({
 				include: [AUDIT_CONFIG_FILE],
 				source: "declared-only"
 			});
 			return;
 		}
-		const relTarget = path.relative(this.projectRoot, this.scssPath).split(path.sep).join(path.posix.sep);
+		const scssPath = this.scssPath;
+		const relTarget = path.relative(this.projectRoot, scssPath).split(path.sep).join(path.posix.sep);
 		const rootsCoverage = deriveCoverageFromRoots(this.roots, this.allowedExtensions);
 		this.redeclareCoverage({
 			include: Array.from(/* @__PURE__ */ new Set([relTarget, ...rootsCoverage.include])),
@@ -338,7 +355,7 @@ var ZIndexAuditor = class extends FileScanAuditor {
 		let scssContent = null;
 		let readErr = null;
 		try {
-			scssContent = await fs.readFile(this.scssPath, "utf-8");
+			scssContent = await fs.readFile(scssPath, "utf-8");
 			this.recordScanned(relTarget);
 		} catch (err) {
 			readErr = err;
@@ -347,21 +364,21 @@ var ZIndexAuditor = class extends FileScanAuditor {
 			if (readErr) this.addViolation({
 				ruleId: "z-index-read-error",
 				severity: "error",
-				file: this.scssPath,
+				file: scssPath,
 				line: 1,
 				message: `Error leyendo _base.scss: ${readErr instanceof Error ? readErr.message : typeof readErr === "string" ? readErr : JSON.stringify(readErr)}`,
-				context: this.scssPath
+				context: scssPath
 			});
 		});
 		if (scssContent !== null) {
-			const effectiveLayers = getEffectiveZLayers(this.projectRoot);
+			const effectiveLayers = resolvedLayers.layers;
 			const result = auditZIndexParity(scssContent, isFixMode, effectiveLayers);
 			this.runSubAuditorSync("z-index-missing-var", () => {
 				const missingVars = result.violations.filter((v) => v.ruleId === "z-index-missing-var");
 				for (const v of missingVars) this.addViolation({
 					ruleId: "z-index-missing-var",
 					severity: "error",
-					file: this.scssPath,
+					file: scssPath,
 					line: 1,
 					message: v.message,
 					context: v.context,
@@ -373,14 +390,14 @@ var ZIndexAuditor = class extends FileScanAuditor {
 				for (const v of mismatches) this.addViolation({
 					ruleId: "z-index-mismatch",
 					severity: "error",
-					file: this.scssPath,
+					file: scssPath,
 					line: 1,
 					message: v.message,
 					context: v.context,
 					fixable: true
 				});
 			});
-			if (isFixMode && result.modified) await fs.writeFile(this.scssPath, result.scssContent, "utf-8");
+			if (isFixMode && result.modified) await fs.writeFile(scssPath, result.scssContent, "utf-8");
 			this.context.setMetric("Total Layers Checked", Object.keys(effectiveLayers).length);
 			this.context.setMetric("Status", result.modified ? "Auto-fixed" : "Synced");
 		} else {

@@ -18,6 +18,19 @@ import {
   fixZIndexLiteralMatch
 } from '../src/suites/architecture/validate_z_index.ts';
 
+function restoreCoverageEnv(prevRunId: string | undefined, prevRunMode: string | undefined): void {
+  if (prevRunId === undefined) {
+    delete process.env['AUDIT_COVERAGE_RUN_ID'];
+  } else {
+    process.env['AUDIT_COVERAGE_RUN_ID'] = prevRunId;
+  }
+  if (prevRunMode === undefined) {
+    delete process.env['AUDIT_COVERAGE_RUN_MODE'];
+  } else {
+    process.env['AUDIT_COVERAGE_RUN_MODE'] = prevRunMode;
+  }
+}
+
 describe('ZIndexAuditor', () => {
   let tempDir: string;
   let scssFile: string;
@@ -282,7 +295,7 @@ describe('ZIndexAuditor', () => {
     expect(result.status).toBe('skipped');
   });
 
-  it('clears runtime coverage when no SCSS stylesheets exist so coverage-declared-not-scanned is not triggered', async () => {
+  it('fails with z-index-read-error and declared-only coverage when zLayersEnabled is true and no SCSS stylesheets exist', async () => {
     const emptyAppDir = await fs.mkdtemp(path.join(os.tmpdir(), 'zindex-no-scss-'));
     const prevRunId = process.env['AUDIT_COVERAGE_RUN_ID'];
     const prevRunMode = process.env['AUDIT_COVERAGE_RUN_MODE'];
@@ -307,7 +320,9 @@ describe('ZIndexAuditor', () => {
       process.env['AUDIT_COVERAGE_RUN_MODE'] = 'full';
       const auditor = new ZIndexAuditor({ projectRoot: emptyAppDir, roots: ['src'] });
       const result = await auditor.audit();
-      expect(result.summary.errors).toBe(0);
+      expect(result.status).toBe('failed');
+      expect(result.summary.errors).toBe(1);
+      expect(result.findings.some((f) => f.ruleId === 'z-index-read-error')).toBe(true);
 
       const ledgerPath = path.join(
         emptyAppDir,
@@ -320,20 +335,184 @@ describe('ZIndexAuditor', () => {
         skipped: boolean;
         scanned: string[];
       };
-      expect(ledger.skipped).toBe(true);
+      expect(ledger.skipped).toBe(false);
       expect(ledger.scanned).toEqual([]);
     } finally {
-      if (prevRunId === undefined) {
-        delete process.env['AUDIT_COVERAGE_RUN_ID'];
-      } else {
-        process.env['AUDIT_COVERAGE_RUN_ID'] = prevRunId;
-      }
-      if (prevRunMode === undefined) {
-        delete process.env['AUDIT_COVERAGE_RUN_MODE'];
-      } else {
-        process.env['AUDIT_COVERAGE_RUN_MODE'] = prevRunMode;
-      }
+      restoreCoverageEnv(prevRunId, prevRunMode);
       await fs.rm(emptyAppDir, { recursive: true, force: true });
+    }
+  });
+
+  it('skips cleanly when styles.zLayersEnabled is false even if zLayersScssFile is configured', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'zindex-disabled-with-path-'));
+    try {
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'test-app',
+          paths: { srcRoots: ['src'] },
+          styles: {
+            zLayersEnabled: false,
+            zLayersScssFile: 'src/styles/missing.scss'
+          }
+        }),
+        appDir
+      );
+
+      const auditor = new ZIndexAuditor({ projectRoot: appDir, roots: ['src'] });
+      const result = await auditor.audit();
+
+      expect(result.summary.errors).toBe(0);
+      expect(result.status).toBe('skipped');
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('fails with z-index-read-error mentioning missing configured zLayersScssFile without falling back to stylesRoots', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'zindex-missing-configured-scss-'));
+    try {
+      await fs.mkdir(path.join(appDir, 'src', 'styles'), { recursive: true });
+      const fallbackScss = path.join(appDir, 'src', 'styles', '_base.scss');
+      const scssEntries = Object.entries(Z_LAYERS)
+        .map(([key, val]) => `  --z-${key.toLowerCase().replace(/_/g, '-')}: ${val};`)
+        .join('\n');
+      await fs.writeFile(fallbackScss, `:root {\n${scssEntries}\n}\n`, 'utf-8');
+
+      const missingRel = 'src/styles/does-not-exist.scss';
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'test-app',
+          paths: { srcRoots: ['src'], stylesRoots: ['src/styles'] },
+          styles: {
+            zLayersEnabled: true,
+            zLayersScssFile: missingRel
+          }
+        }),
+        appDir
+      );
+
+      const auditor = new ZIndexAuditor({ projectRoot: appDir, roots: ['src'] });
+      const result = await auditor.audit();
+
+      expect(result.status).toBe('failed');
+      expect(result.summary.errors).toBe(1);
+      const readErr = result.findings.find((f) => f.ruleId === 'z-index-read-error');
+      expect(readErr).toBeDefined();
+      expect(readErr?.message).toContain(missingRel);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    {
+      label: 'unparseable',
+      fileContent: 'export const NOT_Z = 1;\n',
+      expectMsg: 'Could not parse'
+    },
+    { label: 'missing', fileContent: null, expectMsg: 'was not found' }
+  ])(
+    'fails once with z-index-read-error, marks other 4 rules notApplicable, and skips fix writes when zLayersTsFile is $label',
+    async ({ fileContent, expectMsg }) => {
+      const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'zindex-invalid-ts-'));
+      const prevRunId = process.env['AUDIT_COVERAGE_RUN_ID'];
+      const prevRunMode = process.env['AUDIT_COVERAGE_RUN_MODE'];
+      try {
+        await fs.mkdir(path.join(appDir, 'src', 'styles'), { recursive: true });
+        const baseScssPath = path.join(appDir, 'src', 'styles', '_base.scss');
+        const originalScss = ':root {\n  --z-custom: 42;\n}\n';
+        await fs.writeFile(baseScssPath, originalScss, 'utf-8');
+
+        const tsRel = 'src/zLayers.ts';
+        if (fileContent !== null) {
+          await fs.writeFile(path.join(appDir, tsRel), fileContent, 'utf-8');
+        }
+
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'test-app',
+            paths: { srcRoots: ['src'], stylesRoots: ['src/styles'] },
+            styles: {
+              zLayersEnabled: true,
+              zLayersScssFile: 'src/styles/_base.scss',
+              zLayersTsFile: tsRel
+            }
+          }),
+          appDir
+        );
+
+        process.env['AUDIT_COVERAGE_RUN_ID'] = `test-zindex-ts-${Date.now()}`;
+        process.env['AUDIT_COVERAGE_RUN_MODE'] = 'full';
+        const auditInstance = new ZIndexAuditor({ projectRoot: appDir, roots: ['src'] });
+        const auditResult = await auditInstance.audit();
+        expect(auditResult.status).toBe('failed');
+        expect(auditResult.summary.errors).toBe(1);
+        expect(auditResult.findings.filter((f) => f.ruleId === 'z-index-read-error')).toHaveLength(
+          1
+        );
+        expect(auditResult.findings[0]?.message).toContain(tsRel);
+        expect(auditResult.findings[0]?.message).toContain(expectMsg);
+
+        const ledgerPath = path.join(
+          appDir,
+          'scratch',
+          'audits',
+          'coverage',
+          'validate_z_index.json'
+        );
+        const ledger = JSON.parse(await fs.readFile(ledgerPath, 'utf-8')) as {
+          skipped: boolean;
+          ruleEvaluations: Record<string, number>;
+          notApplicable: Record<string, string>;
+        };
+        expect(ledger.skipped).toBe(false);
+        expect(ledger.ruleEvaluations['z-index-read-error']).toBe(1);
+        for (const ruleId of [
+          'z-index-missing-var',
+          'z-index-mismatch',
+          'z-index-hardcoded-literal',
+          'z-index-isolated-constant'
+        ]) {
+          expect(ledger.notApplicable[ruleId]).toBeTruthy();
+        }
+
+        const fixInstance = new ZIndexAuditor({ projectRoot: appDir, roots: ['src'] });
+        await fixInstance.fix();
+        await expect(fs.readFile(baseScssPath, 'utf-8')).resolves.toBe(originalScss);
+      } finally {
+        restoreCoverageEnv(prevRunId, prevRunMode);
+        await fs.rm(appDir, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it('respects config.styles.zLayers precedence when zLayersTsFile is also configured but missing', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'zindex-inline-precedence-'));
+    try {
+      await fs.mkdir(path.join(appDir, 'src', 'styles'), { recursive: true });
+      const baseScssPath = path.join(appDir, 'src', 'styles', '_base.scss');
+      await fs.writeFile(baseScssPath, ':root {\n  --z-inline-layer: 123;\n}\n', 'utf-8');
+
+      setAuditConfig(
+        defineAuditConfig({
+          name: 'test-app',
+          paths: { srcRoots: ['src'], stylesRoots: ['src/styles'] },
+          styles: {
+            zLayersEnabled: true,
+            zLayersScssFile: 'src/styles/_base.scss',
+            zLayersTsFile: 'src/missing-z-layers.ts',
+            zLayers: { INLINE_LAYER: 123 }
+          }
+        }),
+        appDir
+      );
+
+      const auditor = new ZIndexAuditor({ projectRoot: appDir, roots: ['src'] });
+      const result = await auditor.audit();
+      expect(result.status).toBe('passed');
+      expect(result.summary.errors).toBe(0);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
     }
   });
 

@@ -65,11 +65,12 @@ describe('Fresh Project (Day 0) Initialization & Tolerance', () => {
       quiet: true
     });
 
-    // Sub-Auditor 1: validate_z_index (should NOT fail with z-index-read-error on project without SCSS)
+    // Sub-Auditor 1: validate_z_index (fails loudly with z-index-read-error when zLayersEnabled is true and no SCSS exists)
     const zIndexAuditor = new ZIndexAuditor({ projectRoot: tempDir });
     await zIndexAuditor.runAudit();
     const zErrors = zIndexAuditor.getFindings().filter((v) => v.severity === 'error');
-    expect(zErrors).toHaveLength(0);
+    expect(zErrors).toHaveLength(1);
+    expect(zErrors[0]?.ruleId).toBe('z-index-read-error');
 
     // Sub-Auditor 2: validate_package_scripts (should NOT fail on virgin git repo without commits)
     const scriptsAuditor = new ValidatePackageScriptsAuditor({ projectRoot: tempDir });

@@ -21,7 +21,7 @@ export function resolveZLayersScssPath(projectRoot: string = process.cwd()): str
   const rawTarget = config.styles?.zLayersScssFile ?? config.styles?.baseScssFile;
   if (rawTarget) {
     const configuredPath = path.resolve(projectRoot, rawTarget);
-    if (fs.existsSync(configuredPath)) return configuredPath;
+    return fs.existsSync(configuredPath) ? configuredPath : undefined;
   }
 
   const stylesRoots = config.paths.stylesRoots;
@@ -189,15 +189,79 @@ export function parseZLayersFromSource(content: string): Record<string, number> 
   return null;
 }
 
-function parseZLayersFromTs(tsPath: string): Record<string, number> | null {
-  if (!fs.existsSync(tsPath)) return null;
-  try {
-    const content = fs.readFileSync(tsPath, 'utf-8');
-    return parseZLayersFromSource(content);
-  } catch {
-    // Fallback to default on read or parse failure
-    return null;
+export type ZLayersTsErrorReason = 'missing' | 'read-error' | 'unparseable';
+
+export interface ZLayersTsError {
+  readonly tsFile: string;
+  readonly reason: ZLayersTsErrorReason;
+  readonly detail?: string;
+}
+
+export interface ZLayersResolutionResult {
+  readonly layers: Record<string, number>;
+  readonly tsError?: ZLayersTsError;
+}
+
+function formatUnknownError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Parses a TypeScript Z_LAYERS file and returns a discriminated result distinguishing
+ * missing file, read error, and unparseable declaration.
+ */
+function parseZLayersFromTs(
+  tsPath: string
+):
+  | { readonly status: 'ok'; readonly layers: Record<string, number> }
+  | { readonly status: 'error'; readonly reason: ZLayersTsErrorReason; readonly detail?: string } {
+  if (!fs.existsSync(tsPath)) {
+    return { status: 'error', reason: 'missing' };
   }
+  let content: string;
+  try {
+    content = fs.readFileSync(tsPath, 'utf-8');
+  } catch (err: unknown) {
+    return { status: 'error', reason: 'read-error', detail: formatUnknownError(err) };
+  }
+  try {
+    const parsed = parseZLayersFromSource(content);
+    if (!parsed) {
+      return { status: 'error', reason: 'unparseable' };
+    }
+    return { status: 'ok', layers: parsed };
+  } catch (err: unknown) {
+    return { status: 'error', reason: 'unparseable', detail: formatUnknownError(err) };
+  }
+}
+
+/**
+ * Single point of truth for Z-Layers precedence and TS file diagnostics:
+ * 1. Non-empty config.styles.zLayers takes priority (TS file is not read).
+ * 2. Configured config.styles.zLayersTsFile / config.domain.zLayersFile.
+ * 3. Canonical in-memory Z_LAYERS fallback (never throws).
+ */
+export function resolveEffectiveZLayersWithStatus(
+  projectRoot: string = process.cwd()
+): ZLayersResolutionResult {
+  const config = getAuditConfig(projectRoot);
+  if (config.styles?.zLayers && Object.keys(config.styles.zLayers).length > 0) {
+    return { layers: config.styles.zLayers };
+  }
+
+  const rawTsTarget = config.styles?.zLayersTsFile ?? config.domain?.zLayersFile;
+  if (rawTsTarget) {
+    const parsed = parseZLayersFromTs(path.resolve(projectRoot, rawTsTarget));
+    if (parsed.status === 'ok') {
+      return { layers: parsed.layers };
+    }
+    return {
+      layers: Z_LAYERS,
+      tsError: { tsFile: rawTsTarget, reason: parsed.reason, detail: parsed.detail }
+    };
+  }
+
+  return { layers: Z_LAYERS };
 }
 
 /**
@@ -206,16 +270,5 @@ function parseZLayersFromTs(tsPath: string): Record<string, number> | null {
  * or falls back to the default Z_LAYERS.
  */
 export function getEffectiveZLayers(projectRoot: string = process.cwd()): Record<string, number> {
-  const config = getAuditConfig(projectRoot);
-  if (config.styles?.zLayers && Object.keys(config.styles.zLayers).length > 0) {
-    return config.styles.zLayers;
-  }
-
-  const rawTsTarget = config.styles?.zLayersTsFile ?? config.domain?.zLayersFile;
-  if (rawTsTarget) {
-    const parsed = parseZLayersFromTs(path.resolve(projectRoot, rawTsTarget));
-    if (parsed) return parsed;
-  }
-
-  return Z_LAYERS;
+  return resolveEffectiveZLayersWithStatus(projectRoot).layers;
 }

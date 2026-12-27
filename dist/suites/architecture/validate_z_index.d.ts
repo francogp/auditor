@@ -38,12 +38,14 @@ export interface ZIndexAuditorOptions extends FileScanRootsOptions {
 export declare function fixZIndexVariables(context: RuleFixContext<'z-index-missing-var' | 'z-index-mismatch'>): Promise<boolean>;
 export declare class ZIndexAuditor extends FileScanAuditor<ZIndexRuleId> {
   private readonly scssPath?;
-  private readonly isExplicit;
+  private readonly hasInjectedScssPath;
   constructor(options?: ZIndexAuditorOptions);
   private auditDocumentHardcodedZIndex;
   private scanCssAndJsHardcodedLiterals;
   private scanVueTemplateHardcodedProps;
   private auditDocumentIsolatedZIndexConstants;
+  private formatMissingScssMessage;
+  private formatTsLayersErrorMessage;
   runAudit(): Promise<void>;
 }
 export { fixZIndexLiteral as fixZIndexLiteralMatch };
