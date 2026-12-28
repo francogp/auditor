@@ -625,4 +625,39 @@ describe('ModalStackManager & Customizable Z-Layer Governance', () => {
       stack.dispose();
     });
   });
+
+  describe('defaultUidFactory HTTP LAN fallback', () => {
+    it('falls back to crypto.getRandomValues hex UID when randomUUID is unavailable', () => {
+      const realCrypto = globalThis.crypto;
+      vi.stubGlobal('crypto', {
+        getRandomValues: realCrypto.getRandomValues.bind(realCrypto)
+      });
+      try {
+        const stack = createModalStack<GameModalKind, ModalPayload>();
+        const first = stack.open({ kind: 'Confirm' });
+        const second = stack.open({ kind: 'Settings' });
+        expect(first.modalUid).toMatch(/^modal-uid-[0-9a-f]{32}$/);
+        expect(second.modalUid).toMatch(/^modal-uid-[0-9a-f]{32}$/);
+        expect(first.modalUid).not.toBe(second.modalUid);
+        stack.dispose();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('falls back to monotonic counter UID when globalThis.crypto is unavailable', () => {
+      vi.stubGlobal('crypto', undefined);
+      try {
+        const stack = createModalStack<GameModalKind, ModalPayload>();
+        const first = stack.open({ kind: 'Confirm' });
+        const second = stack.open({ kind: 'Settings' });
+        expect(first.modalUid).toMatch(/^modal-uid-\d+$/);
+        expect(second.modalUid).toMatch(/^modal-uid-\d+$/);
+        expect(first.modalUid).not.toBe(second.modalUid);
+        stack.dispose();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
 });

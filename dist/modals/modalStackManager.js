@@ -29,8 +29,20 @@ const DEFAULT_MODAL_TIMER_DRIVER = { schedule(delayMs, callback) {
 		globalThis.clearTimeout(handle);
 	};
 } };
+const UID_RANDOM_BYTES = 16;
+const HEX_RADIX = 16;
+const HEX_BYTE_WIDTH = 2;
+let fallbackUidCounter = 0;
 function defaultUidFactory() {
-	return globalThis.crypto.randomUUID();
+	const webCrypto = globalThis.crypto;
+	if (typeof webCrypto?.randomUUID === "function") return webCrypto.randomUUID();
+	if (typeof webCrypto?.getRandomValues === "function") {
+		const bytes = new Uint8Array(UID_RANDOM_BYTES);
+		webCrypto.getRandomValues(bytes);
+		return `modal-uid-${Array.from(bytes, (byte) => byte.toString(HEX_RADIX).padStart(HEX_BYTE_WIDTH, "0")).join("")}`;
+	}
+	fallbackUidCounter += 1;
+	return `modal-uid-${fallbackUidCounter}`;
 }
 function noopDeferDone() {}
 function isReasonAllowedByDismissMode(dismissMode, reason) {

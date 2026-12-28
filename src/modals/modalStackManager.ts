@@ -87,8 +87,27 @@ const DEFAULT_MODAL_TIMER_DRIVER: ModalTimerDriver = {
   }
 };
 
+const UID_RANDOM_BYTES = 16;
+const HEX_RADIX = 16;
+const HEX_BYTE_WIDTH = 2;
+
+let fallbackUidCounter = 0;
+
 function defaultUidFactory(): string {
-  return globalThis.crypto.randomUUID();
+  const webCrypto = globalThis.crypto;
+  if (typeof webCrypto?.randomUUID === 'function') {
+    return webCrypto.randomUUID();
+  }
+  if (typeof webCrypto?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(UID_RANDOM_BYTES);
+    webCrypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (byte) =>
+      byte.toString(HEX_RADIX).padStart(HEX_BYTE_WIDTH, '0')
+    ).join('');
+    return `modal-uid-${hex}`;
+  }
+  fallbackUidCounter += 1;
+  return `modal-uid-${fallbackUidCounter}`;
 }
 
 function noopDeferDone(): void {
