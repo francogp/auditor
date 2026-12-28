@@ -23,6 +23,8 @@ import {
   parseBaselineMaturityFromMarkdown,
   resolveGuideBaselineMaturity,
   MIN_MODERN_WEB_GUIDANCE_VERSION,
+  buildNpmExecArgs,
+  findCachedNpxCli,
   type BaselineMaturity
 } from '../src/suites/architecture/validate_modern_web_guidance.ts';
 
@@ -854,5 +856,43 @@ describe('ValidateModernWebGuidanceAuditor', () => {
     expect(mixedSetupErrorRes.isSetupBlocking).toBe(true);
     expect(mixedSetupErrorRes.setupErrors).toBe(1);
     expect(mixedSetupErrorRes.setupResults).toHaveLength(1);
+  });
+
+  it('builds npm exec arguments with -c so npm does not intercept --help', () => {
+    const args = buildNpmExecArgs('1.0.5', ['legacy-scan', '--help', '--telemetry=false']);
+    expect(args).toContain('-c');
+    expect(args).not.toContain('--');
+    const callIdx = args.indexOf('-c');
+    expect(args[callIdx + 1]).toContain('modern-web-guidance legacy-scan --help --telemetry=false');
+  });
+
+  it('finds cached npx CLI in Windows AppData/Local/npm-cache under homeDir', () => {
+    const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'mwg-npx-home-'));
+    try {
+      const pkgBase = path.join(
+        fakeHome,
+        'AppData',
+        'Local',
+        'npm-cache',
+        '_npx',
+        'abc123',
+        'node_modules',
+        'modern-web-guidance'
+      );
+      const cliDir = path.join(pkgBase, 'skills', 'modern-web-guidance');
+      fs.mkdirSync(cliDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(pkgBase, 'package.json'),
+        JSON.stringify({ name: 'modern-web-guidance', version: '1.0.5' }),
+        'utf-8'
+      );
+      const cliPath = path.join(cliDir, 'modern-web.mjs');
+      fs.writeFileSync(cliPath, '// mock cli\n', 'utf-8');
+
+      const found = findCachedNpxCli(fakeHome, '1.0.5');
+      expect(found?.cli).toBe(cliPath);
+    } finally {
+      fs.rmSync(fakeHome, { recursive: true, force: true });
+    }
   });
 });

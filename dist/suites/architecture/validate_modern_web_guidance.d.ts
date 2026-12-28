@@ -40,6 +40,14 @@ export interface ResolveGuideMaturityOptions {
  * Resolves a guide's Baseline maturity dynamically from local package metadata or CLI retrieve.
  */
 export declare function resolveGuideBaselineMaturity(guideId: string, options?: ResolveGuideMaturityOptions): BaselineMaturity;
+/**
+ * Builds npm exec arguments using `-c` so npm never intercepts forwarded flags such as `--help`.
+ */
+export declare function buildNpmExecArgs(pkgVersion: string, args: readonly string[]): string[];
+export declare function findCachedNpxCli(homeDir: string, expectedVersion: string): {
+  readonly cli: string;
+  readonly pkgRoot: string;
+} | null;
 export declare class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuidanceRuleId> {
   private readonly homeDir?;
   private readonly extraPluginRoots;

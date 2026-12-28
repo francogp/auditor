@@ -293,6 +293,16 @@ function collectConfiguredWebRoots(
   return uniqueExisting;
 }
 
+/**
+ * Builds npm exec arguments using `-c` so npm never intercepts forwarded flags such as `--help`.
+ */
+export function buildNpmExecArgs(pkgVersion: string, args: readonly string[]): string[] {
+  const quoteIfNeeded = (arg: string): string => (/[\s"'$`]/.test(arg) ? JSON.stringify(arg) : arg);
+  const callCmd = ['modern-web-guidance', ...args].map(quoteIfNeeded).join(' ');
+  const wrappedCall = process.platform === 'win32' ? `"${callCmd.replace(/"/g, '\\"')}"` : callCmd;
+  return ['exec', '--yes', `--package=modern-web-guidance@${pkgVersion}`, '-c', wrappedCall];
+}
+
 function runRunnerCommand(
   runner: ResolvedCliRunner,
   args: readonly string[],
@@ -326,22 +336,12 @@ function runRunnerCommand(
     });
   } else {
     const pkgVersion = runner.version ?? MIN_MODERN_WEB_GUIDANCE_VERSION;
-    proc = runNpmCommandSync(
-      [
-        'exec',
-        '--yes',
-        `--package=modern-web-guidance@${pkgVersion}`,
-        '--',
-        'modern-web-guidance',
-        ...args
-      ],
-      {
-        cwd: projectRoot,
-        encoding: 'utf-8',
-        maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES,
-        timeout: SUBPROCESS_TIMEOUT_MS
-      }
-    );
+    proc = runNpmCommandSync(buildNpmExecArgs(pkgVersion, args), {
+      cwd: projectRoot,
+      encoding: 'utf-8',
+      maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES,
+      timeout: SUBPROCESS_TIMEOUT_MS
+    });
   }
   return {
     status: proc.status,
@@ -365,27 +365,41 @@ function findBinaryOnPath(binName: string): string | null {
   return firstLine && fs.existsSync(firstLine) ? firstLine : null;
 }
 
-function findCachedNpxCli(
+function collectNpxCacheRoots(homeDir: string): readonly string[] {
+  const candidates: string[] = [path.join(homeDir, '.npm', '_npx')];
+  if (homeDir === os.homedir()) {
+    const npmCacheEnv = process.env['npm_config_cache']?.trim();
+    if (npmCacheEnv) candidates.push(path.join(npmCacheEnv, '_npx'));
+    const localAppData = process.env['LOCALAPPDATA']?.trim();
+    if (localAppData) candidates.push(path.join(localAppData, 'npm-cache', '_npx'));
+  } else {
+    candidates.push(path.join(homeDir, 'AppData', 'Local', 'npm-cache', '_npx'));
+  }
+  return Array.from(new Set(candidates));
+}
+
+export function findCachedNpxCli(
   homeDir: string,
   expectedVersion: string
 ): { readonly cli: string; readonly pkgRoot: string } | null {
-  const npxRoot = path.join(homeDir, '.npm', '_npx');
-  const entries = tryOrNull(() =>
-    fs.existsSync(npxRoot) ? fs.readdirSync(npxRoot, { withFileTypes: true }) : []
-  );
-  if (!entries) return null;
+  for (const npxRoot of collectNpxCacheRoots(homeDir)) {
+    const entries = tryOrNull(() =>
+      fs.existsSync(npxRoot) ? fs.readdirSync(npxRoot, { withFileTypes: true }) : []
+    );
+    if (!entries) continue;
 
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const pkgBase = path.join(npxRoot, entry.name, 'node_modules', 'modern-web-guidance');
-    const pkgJsonRaw = safeReadFileSync(path.join(pkgBase, 'package.json'));
-    if (!pkgJsonRaw) continue;
-    const pkg = safeJsonParse<{ version?: unknown }>(pkgJsonRaw);
-    if (pkg?.version !== expectedVersion) continue;
-    const pkgRoot = path.join(pkgBase, 'skills', 'modern-web-guidance');
-    const cli = path.join(pkgRoot, 'modern-web.mjs');
-    if (fs.existsSync(cli)) {
-      return { cli, pkgRoot };
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const pkgBase = path.join(npxRoot, entry.name, 'node_modules', 'modern-web-guidance');
+      const pkgJsonRaw = safeReadFileSync(path.join(pkgBase, 'package.json'));
+      if (!pkgJsonRaw) continue;
+      const pkg = safeJsonParse<{ version?: unknown }>(pkgJsonRaw);
+      if (pkg?.version !== expectedVersion) continue;
+      const pkgRoot = path.join(pkgBase, 'skills', 'modern-web-guidance');
+      const cli = path.join(pkgRoot, 'modern-web.mjs');
+      if (fs.existsSync(cli)) {
+        return { cli, pkgRoot };
+      }
     }
   }
   return null;
@@ -648,11 +662,15 @@ export class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuida
       this.projectRoot
     );
     if (helpProbe.error || helpProbe.status !== 0 || !helpProbe.stdout.includes('--json')) {
+      const detail = helpProbe.error
+        ? helpProbe.error.message
+        : helpProbe.status !== 0
+          ? `exit ${helpProbe.status}${helpProbe.stderr.trim() ? `: ${helpProbe.stderr.trim().split(/\r?\n/)[0]}` : ''}`
+          : 'missing --json flag in legacy-scan help output';
       this.cachedReadiness = {
         ready: false,
         notApplicableReason: 'modern-web-guidance CLI compatibility probe failed',
-        setupWarning:
-          'modern-web-guidance CLI is unreachable or incompatible with legacy-scan --json; update the plugin in your IDE.'
+        setupWarning: `modern-web-guidance CLI is unreachable or incompatible with legacy-scan --json (${detail}); update the plugin in your IDE.`
       };
       return this.cachedReadiness;
     }
