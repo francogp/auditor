@@ -753,28 +753,31 @@ function runHostAuditorSubprocess(
     'node_modules/@francogp/auditor/dist/cli/audit_full.js'
   );
 
-  let cmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  let args = ['run', options.scriptName];
-
   if (!isSelf && fs.existsSync(hostAuditorPkg)) {
-    cmd = 'node';
-    args = [
-      '--disable-warning=PERM0002',
-      '--permission',
-      '--allow-fs-read=*',
-      '--allow-fs-write=*',
-      '--allow-child-process',
-      hostAuditorPkg,
-      options.directCliArg
-    ];
+    return childProcess.spawnSync(
+      process.execPath,
+      [
+        '--disable-warning=PERM0002',
+        '--permission',
+        '--allow-fs-read=*',
+        '--allow-fs-write=*',
+        '--allow-child-process',
+        hostAuditorPkg,
+        options.directCliArg
+      ],
+      {
+        cwd: projectRoot,
+        stdio: options.silent ? 'pipe' : 'inherit',
+        encoding: 'utf-8',
+        shell: false
+      }
+    );
   }
 
-  const isWindows = process.platform === 'win32';
-  return childProcess.spawnSync(cmd, args, {
+  return runNpmCommandSync(['run', options.scriptName], {
     cwd: projectRoot,
     stdio: options.silent ? 'pipe' : 'inherit',
-    encoding: 'utf-8',
-    shell: cmd === 'npm.cmd' && isWindows
+    encoding: 'utf-8'
   });
 }
 

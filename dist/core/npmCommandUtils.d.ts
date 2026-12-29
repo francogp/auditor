@@ -50,16 +50,16 @@ export interface GenericCommandViolation {
   readonly line: number;
 }
 export declare function evaluateGenericCommandViolation(cmd: ExtractedCommand, env: NpmCommandValidationEnv): GenericCommandViolation | null;
-export interface NpmCommandSpec {
-  readonly binary: string;
-  readonly shell: boolean;
-}
 /**
- * Resolves the platform-specific npm executable and shell requirement.
- * On Windows, npm is a batch script ('npm.cmd'). Node.js spawnSync requires 'npm.cmd'
- * with shell: true to prevent EINVAL (CVE-2024-27980 mitigation) or ENOENT errors.
+ * Joins a command and arguments into a single shell command line string so callers passing
+ * `shell: true` never pass an `args` array (preventing Node.js 26+ `DEP0190`).
  */
-export declare function getNpmCommand(): NpmCommandSpec;
+export declare function formatShellCommandLine(command: string, args: readonly string[], platform?: NodeJS.Platform): string;
+/**
+ * Resolves the underlying JavaScript `npm-cli.js` entrypoint so npm can be invoked directly
+ * via `process.execPath` with `shell: false` (eliminating `npm.cmd` + `shell: true` / `DEP0190` on Windows).
+ */
+export declare function resolveNpmCliScript(): string | null;
 export interface RunNpmCommandOptions {
   readonly cwd?: string;
   readonly stdio?: StdioOptions;
@@ -67,9 +67,10 @@ export interface RunNpmCommandOptions {
   readonly timeout?: number;
   readonly maxBuffer?: number;
   readonly env?: NodeJS.ProcessEnv;
+  readonly windowsHide?: boolean;
 }
 /**
  * Standardized cross-platform synchronous execution of npm commands.
- * Automatically resolves 'npm.cmd' and 'shell: true' on Windows.
+ * Prefers invoking `npm-cli.js` directly via `process.execPath` (`shell: false`) to prevent `DEP0190`.
  */
 export declare function runNpmCommandSync(args: readonly string[], options?: RunNpmCommandOptions): SpawnSyncReturns<string>;

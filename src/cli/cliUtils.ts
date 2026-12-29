@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { getAuditConfig, sanitizePath } from '../core/auditConfig.ts';
+import { formatShellCommandLine } from '../core/npmCommandUtils.ts';
 import { parseJsonObjectOutput } from '../core/reportUtils.ts';
 import { safeReadFileSync, safeJsonParse, tryOrNull, tryOrDefault } from '../core/safeUtils.ts';
 
@@ -380,15 +381,21 @@ export function executeCliToFile(
   const outFd = fs.openSync(outputFilePath, 'w');
   const needsShell =
     options?.shell ?? (process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(command));
+  const spawnOptions = {
+    cwd: options?.cwd || process.cwd(),
+    stdio: ['ignore', outFd, 'pipe'] as ['ignore', number, 'pipe'],
+    shell: needsShell,
+    encoding: 'utf-8' as const,
+    maxBuffer: options?.maxBuffer ?? DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES,
+    timeout: options?.timeout ?? DEFAULT_SUBPROCESS_TIMEOUT_MS,
+    windowsHide: true
+  };
   try {
-    spawnSync(command, args, {
-      cwd: options?.cwd || process.cwd(),
-      stdio: ['ignore', outFd, 'pipe'],
-      shell: needsShell,
-      encoding: 'utf-8',
-      maxBuffer: options?.maxBuffer ?? DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES,
-      timeout: options?.timeout ?? DEFAULT_SUBPROCESS_TIMEOUT_MS
-    });
+    if (needsShell) {
+      spawnSync(formatShellCommandLine(command, args), spawnOptions);
+    } else {
+      spawnSync(command, args, spawnOptions);
+    }
   } finally {
     fs.closeSync(outFd);
   }

@@ -162,8 +162,9 @@ describe('ValidateDependencyVulnerabilitiesAuditor & parseNpmAuditReport', () =>
       vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
         if (
           typeof cmd === 'string' &&
-          cmd.includes('npm') &&
           Array.isArray(args) &&
+          (cmd.includes('npm') ||
+            (typeof args[0] === 'string' && /npm-cli\.(?:c|m)?js$/i.test(args[0]))) &&
           args.includes('audit')
         ) {
           return {
@@ -242,8 +243,9 @@ describe('ValidateDependencyVulnerabilitiesAuditor & parseNpmAuditReport', () =>
       vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
         if (
           typeof cmd === 'string' &&
-          cmd.includes('npm') &&
           Array.isArray(args) &&
+          (cmd.includes('npm') ||
+            (typeof args[0] === 'string' && /npm-cli\.(?:c|m)?js$/i.test(args[0]))) &&
           args.includes('audit')
         ) {
           return {
@@ -317,8 +319,9 @@ describe('ValidateDependencyVulnerabilitiesAuditor & parseNpmAuditReport', () =>
       vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
         if (
           typeof cmd === 'string' &&
-          cmd.includes('npm') &&
           Array.isArray(args) &&
+          (cmd.includes('npm') ||
+            (typeof args[0] === 'string' && /npm-cli\.(?:c|m)?js$/i.test(args[0]))) &&
           args.includes('audit')
         ) {
           return {

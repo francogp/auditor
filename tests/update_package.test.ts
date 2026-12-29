@@ -33,6 +33,18 @@ import {
 import { getAuditorMinimumVersions, normalizeToCaretRange } from '../src/core/auditorMinimums.ts';
 import { ensureNpmrcAllowGit } from '../src/core/npmrcAllowGit.ts';
 
+function extractNpmArgs(cmd: string, args: unknown): string[] | null {
+  if (!Array.isArray(args)) return null;
+  const list = args.map(String);
+  if (list[0] && /npm-cli\.(?:c|m)?js$/i.test(list[0])) {
+    return list.slice(1);
+  }
+  if (/^npm(?:\.cmd)?$/i.test(path.basename(cmd))) {
+    return list;
+  }
+  return null;
+}
+
 describe('update_package CLI', () => {
   const sandboxDir = path.resolve(
     process.cwd(),
@@ -127,8 +139,9 @@ describe('update_package CLI', () => {
       );
 
       const spawnCalls: string[][] = [];
-      const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((_cmd, args) => {
-        spawnCalls.push(args as string[]);
+      const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
+        const npmArgs = extractNpmArgs(String(cmd), args);
+        if (npmArgs) spawnCalls.push(npmArgs);
         return {
           status: 0,
           stdout: Buffer.from(''),
@@ -162,8 +175,9 @@ describe('update_package CLI', () => {
       );
 
       const spawnCalls: string[][] = [];
-      const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((_cmd, args) => {
-        spawnCalls.push(args as string[]);
+      const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
+        const npmArgs = extractNpmArgs(String(cmd), args);
+        if (npmArgs) spawnCalls.push(npmArgs);
         return {
           status: 0,
           stdout: Buffer.from(''),
@@ -194,8 +208,9 @@ describe('update_package CLI', () => {
       );
 
       const spawnCalls: string[][] = [];
-      const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((_cmd, args) => {
-        spawnCalls.push(args as string[]);
+      const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
+        const npmArgs = extractNpmArgs(String(cmd), args);
+        if (npmArgs) spawnCalls.push(npmArgs);
         return {
           status: 0,
           stdout: Buffer.from(''),
@@ -473,7 +488,7 @@ describe('update_package CLI', () => {
       spy.mockRestore();
 
       expect(success).toBe(true);
-      expect(executedCmd).toBe('node');
+      expect(executedCmd).toBe(process.execPath);
       expect(executedArgs).toContain('--disable-warning=PERM0002');
       expect(executedArgs).not.toContain('--allow-addons');
     });
@@ -912,9 +927,9 @@ describe('preSyncHostPackageJson', () => {
 
     const npmInstallCalls: string[][] = [];
     const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
-      const argList = (args as string[]) ?? [];
-      if (String(cmd).startsWith('npm') && argList[0] === 'install') {
-        npmInstallCalls.push(argList);
+      const npmArgs = extractNpmArgs(String(cmd), args);
+      if (npmArgs?.[0] === 'install') {
+        npmInstallCalls.push(npmArgs);
       }
       return {
         status: 0,
@@ -961,13 +976,13 @@ describe('preSyncHostPackageJson', () => {
     );
 
     const npmInstallCalls: string[][] = [];
-    const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((_cmd, args) => {
-      const argList = Array.isArray(args) ? args.map(String) : [];
-      if (argList[0] === 'install') {
-        npmInstallCalls.push(argList);
+    const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
+      const npmArgs = extractNpmArgs(String(cmd), args);
+      if (npmArgs?.[0] === 'install') {
+        npmInstallCalls.push(npmArgs);
         if (
-          argList.includes('github:francogp/auditor#v99.0.0') &&
-          !argList.includes('--legacy-peer-deps')
+          npmArgs.includes('github:francogp/auditor#v99.0.0') &&
+          !npmArgs.includes('--legacy-peer-deps')
         ) {
           return {
             status: 1,
@@ -1031,8 +1046,9 @@ describe('preSyncHostPackageJson', () => {
 
     const spy = vi.spyOn(childProcess, 'spawnSync').mockImplementation((cmd, args) => {
       const argList = Array.isArray(args) ? args.map(String) : [];
+      const npmArgs = extractNpmArgs(String(cmd), argList);
       spawnCalls.push({ cmd: String(cmd), args: argList });
-      if (argList[0] === 'install') {
+      if (npmArgs?.[0] === 'install') {
         fs.mkdirSync(path.dirname(installedUpdater), { recursive: true });
         fs.writeFileSync(installedUpdater, '// compiled updater stub');
         fs.writeFileSync(

@@ -4,6 +4,7 @@
  * Unit tests for CLI utilities.
  */
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,7 @@ import {
   executeCliAndReadJson,
   resolveCoverageArgs
 } from '../src/cli/cliUtils.ts';
+import { formatShellCommandLine, resolveNpmCliScript } from '../src/core/npmCommandUtils.ts';
 
 describe('cliUtils', () => {
   let tempDir: string;
@@ -187,6 +189,83 @@ describe('cliUtils', () => {
       const args = resolveCoverageArgs(tempDir);
       expect(args).toContain('--coverage');
       expect(args[1]).toBe(path.resolve(covDir, 'coverage-final.json'));
+    });
+  });
+
+  describe('DEP0190-free npm and shell command execution', () => {
+    it('formatShellCommandLine quotes empty strings, empty-arg paths, and metacharacters safely per platform', () => {
+      expect(formatShellCommandLine('npm.cmd', ['run', 'auditor:fix'], 'win32')).toBe(
+        'npm.cmd run auditor:fix'
+      );
+      expect(formatShellCommandLine('C:\\Program Files\\tool.cmd', [], 'win32')).toBe(
+        '"C:\\Program Files\\tool.cmd"'
+      );
+      expect(
+        formatShellCommandLine(
+          'C:\\Program Files\\tool.cmd',
+          ['a b', '', 'x&y', '"quoted"'],
+          'win32'
+        )
+      ).toBe('"C:\\Program Files\\tool.cmd" "a b" "" "x&y" "quoted"');
+      expect(
+        formatShellCommandLine('echo', ['a|b', 'c"d', '$(id)', "it's", 'a;id', ''], 'linux')
+      ).toBe("echo 'a|b' 'c\"d' '$(id)' 'it'\\''s' 'a;id' ''");
+      expect(() => formatShellCommandLine('echo', ['line1\nline2'])).toThrow(/newline/i);
+      expect(() => formatShellCommandLine('echo', ['a" & calc'], 'win32')).toThrow(
+        /double quotes/i
+      );
+    });
+
+    it('resolveNpmCliScript locates an existing npm-cli.js script and ignores non-npm npm_execpath', () => {
+      const npmCli = resolveNpmCliScript();
+      expect(npmCli).not.toBeNull();
+      if (!npmCli) {
+        throw new Error('Expected resolveNpmCliScript() to locate npm-cli.js');
+      }
+      expect(npmCli).toMatch(/npm-cli\.(?:c|m)?js$/i);
+      expect(fs.existsSync(npmCli)).toBe(true);
+
+      const fakePnpmPath = path.join(tempDir, 'pnpm.cjs');
+      fs.writeFileSync(fakePnpmPath, '// fake pnpm', 'utf-8');
+      const prevNpmExecPath = process.env['npm_execpath'];
+      process.env['npm_execpath'] = fakePnpmPath;
+      try {
+        expect(resolveNpmCliScript()).not.toBe(fakePnpmPath);
+      } finally {
+        if (prevNpmExecPath !== undefined) {
+          process.env['npm_execpath'] = prevNpmExecPath;
+        } else {
+          delete process.env['npm_execpath'];
+        }
+      }
+    });
+
+    it('CANARY: node --throw-deprecation executes runNpmCommandSync and executeCliToFile(shell: true) with zero DEP0190', () => {
+      const outFile = path.join(tempDir, 'echo.out');
+      const npmUtilsUrl = pathToFileURL(
+        path.resolve(process.cwd(), 'src/core/npmCommandUtils.ts')
+      ).href;
+      const cliUtilsUrl = pathToFileURL(path.resolve(process.cwd(), 'src/cli/cliUtils.ts')).href;
+      const script = [
+        `import { runNpmCommandSync } from ${JSON.stringify(npmUtilsUrl)};`,
+        `import { executeCliToFile } from ${JSON.stringify(cliUtilsUrl)};`,
+        `const res = runNpmCommandSync(['--version']);`,
+        `if (res.status !== 0) { console.error('npm failed:', res.error, res.stderr); process.exit(1); }`,
+        `if (!/\\d+\\.\\d+\\.\\d+/.test((res.stdout ?? '').trim())) { console.error('unexpected npm version:', res.stdout); process.exit(1); }`,
+        `executeCliToFile('echo', ['dep0190-ok'], ${JSON.stringify(outFile)}, { shell: true });`
+      ].join('\n');
+      const proc = spawnSync(
+        process.execPath,
+        ['--throw-deprecation', '--input-type=module', '-e', script],
+        {
+          cwd: process.cwd(),
+          encoding: 'utf-8',
+          shell: false
+        }
+      );
+      expect(proc.stderr).not.toContain('DEP0190');
+      expect(proc.status).toBe(0);
+      expect(fs.readFileSync(outFile, 'utf-8').trim()).toBe('dep0190-ok');
     });
   });
 });

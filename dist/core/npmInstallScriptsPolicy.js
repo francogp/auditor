@@ -1,6 +1,6 @@
-import { spawnSync } from "node:child_process";
 import fsSync from "node:fs";
 import path from "node:path";
+import { runNpmCommandSync } from "./npmCommandUtils.js";
 import { safeJsonParse } from "./safeUtils.js";
 // src/core/npmInstallScriptsPolicy.ts
 const NPM_CLI_TIMEOUT_MS = 15e3;
@@ -23,11 +23,9 @@ function parseNpmInstallScriptsOutput(rawStdout) {
 	return pending;
 }
 function runNpmInstallScripts(projectRoot, args) {
-	const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
-	const result = spawnSync(npmBin, ["install-scripts", ...args], {
+	const result = runNpmCommandSync(["install-scripts", ...args], {
 		cwd: projectRoot,
 		encoding: "utf-8",
-		shell: process.platform === "win32",
 		timeout: NPM_CLI_TIMEOUT_MS,
 		windowsHide: true
 	});

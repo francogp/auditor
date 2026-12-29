@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import fsSync from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import semver from "semver";
+import { runNpmCommandSync } from "./npmCommandUtils.js";
 import { getPackageJson, writePackageJson } from "./packageJson.js";
 import { safeJsonParse, safeReadFileSync } from "./safeUtils.js";
 // src/core/auditorMinimums.ts
@@ -257,34 +257,34 @@ function evaluateLockfileSync(projectRoot, pkg, lock) {
 		inSync: false,
 		reason: mismatch
 	};
-	try {
-		execFileSync("npm", [
-			"ci",
-			"--dry-run",
-			"--ignore-scripts"
-		], {
-			cwd: path.resolve(projectRoot),
-			stdio: "pipe",
-			encoding: "utf8",
-			timeout: NPM_CI_DRY_RUN_TIMEOUT_MS,
-			shell: process.platform === "win32"
-		});
-		return {
-			inSync: true,
-			reason: null
-		};
-	} catch (err) {
-		return {
-			inSync: false,
-			reason: extractNpmCiDryRunError(err)
-		};
-	}
+	const res = runNpmCommandSync([
+		"ci",
+		"--dry-run",
+		"--ignore-scripts"
+	], {
+		cwd: path.resolve(projectRoot),
+		stdio: "pipe",
+		encoding: "utf8",
+		timeout: NPM_CI_DRY_RUN_TIMEOUT_MS
+	});
+	if (res.error || res.status !== 0) return {
+		inSync: false,
+		reason: extractNpmCiDryRunError({
+			stderr: res.stderr,
+			stdout: res.stdout,
+			message: res.error?.message
+		})
+	};
+	return {
+		inSync: true,
+		reason: null
+	};
 }
 /**
 * Runs `npm install --no-audit --no-fund` to resynchronize package-lock.json and node_modules.
 */
 function defaultLockfileInstaller(projectRoot) {
-	execFileSync("npm", [
+	const res = runNpmCommandSync([
 		"install",
 		"--no-audit",
 		"--no-fund"
@@ -292,9 +292,13 @@ function defaultLockfileInstaller(projectRoot) {
 		cwd: path.resolve(projectRoot),
 		stdio: "pipe",
 		encoding: "utf8",
-		timeout: NPM_INSTALL_TIMEOUT_MS,
-		shell: process.platform === "win32"
+		timeout: NPM_INSTALL_TIMEOUT_MS
 	});
+	if (res.error) throw res.error;
+	if (res.status !== 0) {
+		const detail = (res.stderr || res.stdout || "").trim();
+		throw new Error(`npm install --no-audit --no-fund exited with status ${String(res.status)}${detail ? `: ${detail}` : ""}`);
+	}
 }
 function readLockfileInstalledVersion(projectRoot, name) {
 	const lockPath = path.resolve(projectRoot, "package-lock.json");

@@ -494,26 +494,24 @@ function runHostAuditorSubprocess(projectRoot, options) {
 	const isSelf = isSelfProviderProject(projectRoot);
 	if (!options.silent) console.log(styleText("cyan", options.logMessage));
 	const hostAuditorPkg = path.join(projectRoot, "node_modules/@francogp/auditor/dist/cli/audit_full.js");
-	let cmd = process.platform === "win32" ? "npm.cmd" : "npm";
-	let args = ["run", options.scriptName];
-	if (!isSelf && fsSync.existsSync(hostAuditorPkg)) {
-		cmd = "node";
-		args = [
-			"--disable-warning=PERM0002",
-			"--permission",
-			"--allow-fs-read=*",
-			"--allow-fs-write=*",
-			"--allow-child-process",
-			hostAuditorPkg,
-			options.directCliArg
-		];
-	}
-	const isWindows = process.platform === "win32";
-	return childProcess.spawnSync(cmd, args, {
+	if (!isSelf && fsSync.existsSync(hostAuditorPkg)) return childProcess.spawnSync(process.execPath, [
+		"--disable-warning=PERM0002",
+		"--permission",
+		"--allow-fs-read=*",
+		"--allow-fs-write=*",
+		"--allow-child-process",
+		hostAuditorPkg,
+		options.directCliArg
+	], {
 		cwd: projectRoot,
 		stdio: options.silent ? "pipe" : "inherit",
 		encoding: "utf-8",
-		shell: cmd === "npm.cmd" && isWindows
+		shell: false
+	});
+	return runNpmCommandSync(["run", options.scriptName], {
+		cwd: projectRoot,
+		stdio: options.silent ? "pipe" : "inherit",
+		encoding: "utf-8"
 	});
 }
 function runAuditorSetupCheck(projectRoot, silent) {

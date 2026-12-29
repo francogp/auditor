@@ -90,9 +90,15 @@ describe('auditorEnvironment', () => {
       expect(childProcess.spawnSync).toHaveBeenCalledTimes(1);
 
       const [cmd, args, opts] = vi.mocked(childProcess.spawnSync).mock.calls[0]!;
-      const expectedNpm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-      expect(cmd).toBe(expectedNpm);
-      expect(args).toEqual(['run', 'build']);
+      const argList = Array.isArray(args) ? args.map(String) : [];
+      if (typeof argList[0] === 'string' && /npm-cli\.(?:c|m)?js$/i.test(argList[0])) {
+        expect(cmd).toBe(process.execPath);
+        expect(argList.slice(1)).toEqual(['run', 'build']);
+      } else {
+        const expectedNpm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+        expect(cmd).toBe(expectedNpm);
+        expect(argList).toEqual(['run', 'build']);
+      }
       expect(opts).toMatchObject({
         stdio: 'inherit',
         cwd: process.cwd()
@@ -113,7 +119,12 @@ describe('auditorEnvironment', () => {
 
       expect(exitCode).toBe(0);
       const [, args] = vi.mocked(childProcess.spawnSync).mock.calls[0]!;
-      expect(args).toEqual(['run', 'build', '--', '--mode', 'production']);
+      const argList = Array.isArray(args) ? args.map(String) : [];
+      const npmArgs =
+        typeof argList[0] === 'string' && /npm-cli\.(?:c|m)?js$/i.test(argList[0])
+          ? argList.slice(1)
+          : argList;
+      expect(npmArgs).toEqual(['run', 'build', '--', '--mode', 'production']);
     });
 
     it('propagates non-zero exit code from failed child build process', () => {

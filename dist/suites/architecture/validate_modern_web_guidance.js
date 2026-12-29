@@ -8,7 +8,7 @@ import { DEFAULT_MODERN_WEB_GUIDANCE_CONFIG } from "../../core/auditConfigDefaul
 import { getAuditConfig } from "../../core/auditConfigLoader.js";
 import { BaseAuditor, createRuleCapabilities, isPathIgnored } from "../../core/auditorBase.js";
 import { isProductionEnvironment } from "../../core/auditorEnvironment.js";
-import { runNpmCommandSync } from "../../core/npmCommandUtils.js";
+import { formatShellCommandLine, runNpmCommandSync } from "../../core/npmCommandUtils.js";
 import { isPathExempt } from "../../core/reportUtils.js";
 import { toPosixRelative } from "../../core/safePath.js";
 import { safeJsonParse, safeReadFileSync, tryOrNull } from "../../core/safeUtils.js";
@@ -194,16 +194,15 @@ function runRunnerCommand(runner, args, projectRoot) {
 	});
 	else if (runner.kind === "global-bin") {
 		const needsShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(runner.binPath);
-		const binCommand = needsShell && /\s/.test(runner.binPath) ? `"${runner.binPath}"` : runner.binPath;
-		const spawnArgs = needsShell ? args.map((arg) => /\s/.test(arg) ? `"${arg}"` : arg) : [...args];
-		proc = childProcess.spawnSync(binCommand, spawnArgs, {
+		const spawnOptions = {
 			cwd: projectRoot,
 			encoding: "utf-8",
 			shell: needsShell,
 			windowsHide: true,
 			maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES,
 			timeout: SUBPROCESS_TIMEOUT_MS
-		});
+		};
+		proc = needsShell ? childProcess.spawnSync(formatShellCommandLine(runner.binPath, args), spawnOptions) : childProcess.spawnSync(runner.binPath, [...args], spawnOptions);
 	} else {
 		const pkgVersion = runner.version ?? "1.0.4";
 		proc = runNpmCommandSync(buildNpmExecArgs(pkgVersion, args), {

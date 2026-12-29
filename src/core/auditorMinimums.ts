@@ -6,7 +6,6 @@
  * of `@francogp/auditor/package.json`. Zero hardcoded versions in code.
  */
 
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import type { DependencyLocation } from 'fallow/types';
 import semver from 'semver';
 
+import { runNpmCommandSync } from './npmCommandUtils.ts';
 import { getPackageJson, writePackageJson, type PackageJsonDTO } from './packageJson.ts';
 import { safeJsonParse, safeReadFileSync } from './safeUtils.ts';
 
@@ -420,31 +420,44 @@ export function evaluateLockfileSync(
   if (mismatch) {
     return { inSync: false, reason: mismatch };
   }
-  try {
-    execFileSync('npm', ['ci', '--dry-run', '--ignore-scripts'], {
-      cwd: path.resolve(projectRoot),
-      stdio: 'pipe',
-      encoding: 'utf8',
-      timeout: NPM_CI_DRY_RUN_TIMEOUT_MS,
-      shell: process.platform === 'win32'
-    });
-    return { inSync: true, reason: null };
-  } catch (err) {
-    return { inSync: false, reason: extractNpmCiDryRunError(err) };
+  const res = runNpmCommandSync(['ci', '--dry-run', '--ignore-scripts'], {
+    cwd: path.resolve(projectRoot),
+    stdio: 'pipe',
+    encoding: 'utf8',
+    timeout: NPM_CI_DRY_RUN_TIMEOUT_MS
+  });
+  if (res.error || res.status !== 0) {
+    return {
+      inSync: false,
+      reason: extractNpmCiDryRunError({
+        stderr: res.stderr,
+        stdout: res.stdout,
+        message: res.error?.message
+      })
+    };
   }
+  return { inSync: true, reason: null };
 }
 
 /**
  * Runs `npm install --no-audit --no-fund` to resynchronize package-lock.json and node_modules.
  */
 export function defaultLockfileInstaller(projectRoot: string): void {
-  execFileSync('npm', ['install', '--no-audit', '--no-fund'], {
+  const res = runNpmCommandSync(['install', '--no-audit', '--no-fund'], {
     cwd: path.resolve(projectRoot),
     stdio: 'pipe',
     encoding: 'utf8',
-    timeout: NPM_INSTALL_TIMEOUT_MS,
-    shell: process.platform === 'win32'
+    timeout: NPM_INSTALL_TIMEOUT_MS
   });
+  if (res.error) {
+    throw res.error;
+  }
+  if (res.status !== 0) {
+    const detail = (res.stderr || res.stdout || '').trim();
+    throw new Error(
+      `npm install --no-audit --no-fund exited with status ${String(res.status)}${detail ? `: ${detail}` : ''}`
+    );
+  }
 }
 
 function readLockfileInstalledVersion(projectRoot: string, name: string): string | null {

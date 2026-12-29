@@ -326,32 +326,68 @@ function evaluateGenericCommandViolation(cmd, env) {
 		default: return null;
 	}
 }
+const SHELL_METACHAR_REGEX = /[\s"&|<>^()%$`\\;'*?]/;
 /**
-* Resolves the platform-specific npm executable and shell requirement.
-* On Windows, npm is a batch script ('npm.cmd'). Node.js spawnSync requires 'npm.cmd'
-* with shell: true to prevent EINVAL (CVE-2024-27980 mitigation) or ENOENT errors.
+* Quotes a single token for shell command-line invocation when empty or containing whitespace/metacharacters.
+* Uses single-quote escaping on POSIX (neutralizing `$`, backticks, and `\`) and double-quoting on Windows
+* `cmd.exe` (rejecting newlines and embedded quotes, which `cmd.exe` cannot escape with `\`).
 */
-function getNpmCommand() {
-	const isWindows = process.platform === "win32";
-	return {
-		binary: isWindows ? "npm.cmd" : "npm",
-		shell: isWindows
-	};
+function quoteShellToken(token, platform) {
+	if (/[\r\n]/.test(token)) throw new Error("Shell command argument must not contain newline characters.");
+	if (token.length === 0) return platform === "win32" ? "\"\"" : "''";
+	if (platform === "win32") {
+		if (token.startsWith("\"") && token.endsWith("\"") && token.length >= 2 && !token.slice(1, -1).includes("\"")) return token;
+		if (token.includes("\"")) throw new Error("Windows cmd.exe argument must not contain embedded double quotes.");
+		return SHELL_METACHAR_REGEX.test(token) ? `"${token}"` : token;
+	}
+	if (!SHELL_METACHAR_REGEX.test(token)) return token;
+	return `'${token.replaceAll("'", "'\\''")}'`;
+}
+/**
+* Joins a command and arguments into a single shell command line string so callers passing
+* `shell: true` never pass an `args` array (preventing Node.js 26+ `DEP0190`).
+*/
+function formatShellCommandLine(command, args, platform = process.platform) {
+	return [command, ...args].map((token) => quoteShellToken(token, platform)).join(" ");
+}
+/**
+* Resolves the underlying JavaScript `npm-cli.js` entrypoint so npm can be invoked directly
+* via `process.execPath` with `shell: false` (eliminating `npm.cmd` + `shell: true` / `DEP0190` on Windows).
+*/
+function resolveNpmCliScript() {
+	const npmExecPath = process.env["npm_execpath"];
+	if (npmExecPath && /^npm-cli\.(?:c|m)?js$/i.test(path.basename(npmExecPath)) && fsSync.existsSync(npmExecPath)) return npmExecPath;
+	const nodeDir = path.dirname(process.execPath);
+	const candidates = [path.join(nodeDir, "node_modules", "npm", "bin", "npm-cli.js"), path.resolve(nodeDir, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js")];
+	for (const candidate of candidates) if (fsSync.existsSync(candidate)) return candidate;
+	return null;
 }
 /**
 * Standardized cross-platform synchronous execution of npm commands.
-* Automatically resolves 'npm.cmd' and 'shell: true' on Windows.
+* Prefers invoking `npm-cli.js` directly via `process.execPath` (`shell: false`) to prevent `DEP0190`.
 */
 function runNpmCommandSync(args, options = {}) {
-	const { binary, shell } = getNpmCommand();
-	return childProcess.spawnSync(binary, [...args], {
+	const baseOptions = {
 		cwd: options.cwd ?? process.cwd(),
 		stdio: options.stdio ?? "pipe",
 		encoding: options.encoding ?? "utf-8",
 		timeout: options.timeout,
 		maxBuffer: options.maxBuffer,
-		shell,
-		env: options.env ?? process.env
+		env: options.env ?? process.env,
+		windowsHide: options.windowsHide ?? true
+	};
+	const npmCli = resolveNpmCliScript();
+	if (npmCli) return childProcess.spawnSync(process.execPath, [npmCli, ...args], {
+		...baseOptions,
+		shell: false
+	});
+	if (process.platform === "win32") return childProcess.spawnSync(formatShellCommandLine("npm.cmd", args), {
+		...baseOptions,
+		shell: true
+	});
+	return childProcess.spawnSync("npm", [...args], {
+		...baseOptions,
+		shell: false
 	});
 }
-export { COMMAND_INVOCATION_TYPES, KNOWN_OPTIONAL_ENVIRONMENT_HOOKS, KNOWN_OPTIONAL_ENVIRONMENT_HOOKS_SET, NPM_DIRECT_REGEX, NPM_RUN_REGEX, NPX_REGEX, VALID_NPM_BUILTINS, VALID_VP_BUILTINS, VP_DIRECT_REGEX, VP_DLX_REGEX, VP_RUN_REGEX, cleanTarget, evaluateGenericCommandViolation, extractCommandsFromLine, getNpmCommand, isPlaceholder, loadPackageScriptsAndBins, runNpmCommandSync };
+export { COMMAND_INVOCATION_TYPES, KNOWN_OPTIONAL_ENVIRONMENT_HOOKS, KNOWN_OPTIONAL_ENVIRONMENT_HOOKS_SET, NPM_DIRECT_REGEX, NPM_RUN_REGEX, NPX_REGEX, VALID_NPM_BUILTINS, VALID_VP_BUILTINS, VP_DIRECT_REGEX, VP_DLX_REGEX, VP_RUN_REGEX, cleanTarget, evaluateGenericCommandViolation, extractCommandsFromLine, formatShellCommandLine, isPlaceholder, loadPackageScriptsAndBins, resolveNpmCliScript, runNpmCommandSync };

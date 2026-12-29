@@ -1091,5 +1091,119 @@ describe('ValidateFallowConfigAuditor', () => {
       expect(overridesOnlyUpdated.overrides[0]?.rules['private-type-leaks']).toBeUndefined();
       expect(overridesOnlyUpdated.overrides[0]?.rules['private-type-leak']).toBe('off');
     });
+
+    const OBSOLETE_12_STRICT_RULES: Record<string, string> = {
+      'duplicate-export': 'error',
+      'dynamic-segment-name-conflict': 'error',
+      'high-cognitive-complexity': 'error',
+      'high-crap-score': 'error',
+      'high-cyclomatic-complexity': 'error',
+      'long-file': 'error',
+      'misconfigured-dependency-override': 'error',
+      'route-collision': 'error',
+      'unresolved-catalog-reference': 'error',
+      'unresolved-import': 'error',
+      'unused-class-member': 'error',
+      'unused-enum-member': 'error'
+    };
+
+    const seedObsoleteStrict12Fixture = (rules: Record<string, string>): string => {
+      fs.mkdirSync(path.join(scratchDir, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(scratchDir, 'src', 'index.ts'), 'export const ok = 1;\n', 'utf-8');
+      fs.writeFileSync(
+        path.join(scratchDir, 'package.json'),
+        JSON.stringify({ name: 'fallow-prune-strict12-canary', type: 'module' }, null, 2),
+        'utf-8'
+      );
+      const configPath = path.join(scratchDir, '.fallowrc.json');
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({ entry: ['src/index.ts'], rules }, null, 2),
+        'utf-8'
+      );
+      resetAuditConfig();
+      return configPath;
+    };
+
+    it('detects and deletes the rules block when only the 12 obsolete Fallow v4 strict rules exist', async () => {
+      const configPath = seedObsoleteStrict12Fixture({ ...OBSOLETE_12_STRICT_RULES });
+      const checkOnly = await new ValidateFallowConfigAuditor({ projectRoot: scratchDir }).audit();
+      const onlyFindings = checkOnly.findings.filter(
+        (f) => f.ruleId === 'fallow-undeclared-config-entry' && f.context === 'rules'
+      );
+      expect(onlyFindings).toHaveLength(1);
+      expect(onlyFindings[0]?.fixable).toBe(true);
+
+      await new ValidateFallowConfigAuditor({ projectRoot: scratchDir }).fix();
+      const cleanedOnly = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as Record<
+        string,
+        unknown
+      >;
+      expect(cleanedOnly['rules']).toBeUndefined();
+
+      const postOnly = await new ValidateFallowConfigAuditor({ projectRoot: scratchDir }).audit();
+      expect(
+        postOnly.findings.filter(
+          (f) => f.ruleId === 'fallow-undeclared-config-entry' && f.context?.startsWith('rules')
+        )
+      ).toHaveLength(0);
+    });
+
+    it('prunes the 12 obsolete strict rules before migrating legacy v3 keys while preserving custom rules (real Fallow 4.1.0 canary)', async () => {
+      const configPath = seedObsoleteStrict12Fixture({
+        ...OBSOLETE_12_STRICT_RULES,
+        'unused-type': 'off',
+        'unresolved-imports': 'off'
+      });
+      await new ValidateFallowConfigAuditor({ projectRoot: scratchDir }).fix();
+      const cleanedMixed = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
+        rules?: Record<string, string>;
+      };
+      expect(cleanedMixed.rules).toEqual({
+        'unused-type': 'off',
+        'unresolved-import': 'off'
+      });
+
+      const postMixed = await new ValidateFallowConfigAuditor({ projectRoot: scratchDir }).audit();
+      expect(
+        postMixed.findings.filter(
+          (f) => f.ruleId === 'fallow-undeclared-config-entry' && f.context?.startsWith('rules')
+        )
+      ).toHaveLength(0);
+
+      const fallowBin = path.resolve(process.cwd(), 'node_modules', 'fallow', 'bin', 'fallow');
+      const proc = spawnSync(
+        process.execPath,
+        [fallowBin, 'dead-code', '--format', 'json', '--report-only'],
+        { cwd: scratchDir, encoding: 'utf-8' }
+      );
+      expect(proc.error).toBeUndefined();
+      expect(proc.status).toBe(0);
+      expect(() => JSON.parse(proc.stdout)).not.toThrow();
+    });
+
+    it('leaves subset or custom user rules blocks untouched (negative clean case)', async () => {
+      const configPath = seedObsoleteStrict12Fixture({
+        'long-file': 'error',
+        'unused-type': 'off'
+      });
+      const checkSubset = await new ValidateFallowConfigAuditor({
+        projectRoot: scratchDir
+      }).audit();
+      expect(
+        checkSubset.findings.filter(
+          (f) => f.ruleId === 'fallow-undeclared-config-entry' && f.context?.startsWith('rules')
+        )
+      ).toHaveLength(0);
+
+      await new ValidateFallowConfigAuditor({ projectRoot: scratchDir }).fix();
+      const afterSubset = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
+        rules?: Record<string, string>;
+      };
+      expect(afterSubset.rules).toEqual({
+        'long-file': 'error',
+        'unused-type': 'off'
+      });
+    });
   });
 });

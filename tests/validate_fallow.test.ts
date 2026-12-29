@@ -1244,6 +1244,19 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
               }
             },
             {
+              rule: 'unused-dependency',
+              finding_id: 'dc1:dep:1b',
+              severity: 'error',
+              location: { path: 'package.json', line: 1, col: 0 },
+              actions: [],
+              details: {
+                package_name: 'fallow-type-aware',
+                location: 'dependencies',
+                path: 'package.json',
+                line: 1
+              }
+            },
+            {
               rule: 'unused-dev-dependency',
               finding_id: 'dc1:dep:2',
               severity: 'warn',

@@ -1,8 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import type { AuditFinding } from './auditContract.ts';
+import { runNpmCommandSync } from './npmCommandUtils.ts';
 import { safeJsonParse } from './safeUtils.ts';
 
 export interface UnreviewedInstallScript {
@@ -51,11 +51,9 @@ export function parseNpmInstallScriptsOutput(
 }
 
 function runNpmInstallScripts(projectRoot: string, args: readonly string[]): string {
-  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const result = spawnSync(npmBin, ['install-scripts', ...args], {
+  const result = runNpmCommandSync(['install-scripts', ...args], {
     cwd: projectRoot,
     encoding: 'utf-8',
-    shell: process.platform === 'win32',
     timeout: NPM_CLI_TIMEOUT_MS,
     windowsHide: true
   });

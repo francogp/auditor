@@ -456,7 +456,8 @@ export interface FallowFindingItem {
 }
 
 export const FALLOW_RUNTIME_COMPANIONS: ReadonlySet<string> = new Set<string>([
-  'fallow-similar-code'
+  'fallow-similar-code',
+  'fallow-type-aware'
 ]);
 
 const FALLOW_CONFIG_DIAGNOSTIC_REGEX = /pattern|redundant|config|ignore|entry|override/;

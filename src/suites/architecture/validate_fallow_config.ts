@@ -1179,6 +1179,54 @@ function appendMissingStringEntries(
   return { next: current, changed };
 }
 
+const LEGACY_INJECTED_V4_STRICT_RULES = [
+  'duplicate-export',
+  'dynamic-segment-name-conflict',
+  'high-cognitive-complexity',
+  'high-crap-score',
+  'high-cyclomatic-complexity',
+  'long-file',
+  'misconfigured-dependency-override',
+  'route-collision',
+  'unresolved-catalog-reference',
+  'unresolved-import',
+  'unused-class-member',
+  'unused-enum-member'
+] as const;
+
+const LEGACY_INJECTED_V4_STRICT_RULES_SET: ReadonlySet<string> = new Set<string>(
+  LEGACY_INJECTED_V4_STRICT_RULES
+);
+
+function hasLegacyInjectedV4StrictRulesBlock(
+  rules: Record<string, string> | undefined
+): rules is Record<string, string> {
+  return Boolean(
+    rules &&
+    typeof rules === 'object' &&
+    !Array.isArray(rules) &&
+    LEGACY_INJECTED_V4_STRICT_RULES.every(
+      (rule) => Object.hasOwn(rules, rule) && rules[rule] === 'error'
+    )
+  );
+}
+
+function pruneLegacyInjectedV4StrictRules(rules: Record<string, string> | undefined): {
+  next: Record<string, string> | undefined;
+  changed: boolean;
+} {
+  if (!hasLegacyInjectedV4StrictRulesBlock(rules)) {
+    return { next: rules, changed: false };
+  }
+  const next = Object.create(null) as Record<string, string>;
+  for (const [key, value] of Object.entries(rules)) {
+    if (!LEGACY_INJECTED_V4_STRICT_RULES_SET.has(key)) {
+      next[key] = value;
+    }
+  }
+  return { next: Object.keys(next).length > 0 ? next : undefined, changed: true };
+}
+
 function resolveLegacyV3RuleTargets(key: string): readonly string[] | undefined {
   if (Object.hasOwn(FALLOW_LEGACY_V3_RULE_EXPANSIONS, key)) {
     return FALLOW_LEGACY_V3_RULE_EXPANSIONS[key as keyof typeof FALLOW_LEGACY_V3_RULE_EXPANSIONS];
@@ -1230,6 +1278,24 @@ function migrateOverrideLegacyV3Rules(overrides: FallowConfigSchema['overrides']
   return changed;
 }
 
+function reconcileFallowRules(config: FallowConfigSchema): boolean {
+  let changed = false;
+  const prunedStrict12 = pruneLegacyInjectedV4StrictRules(config.rules);
+  const migratedRules = migrateLegacyV3RulesObject(prunedStrict12.next);
+  if (prunedStrict12.changed || migratedRules.changed) {
+    if (Object.keys(migratedRules.next).length > 0) {
+      config.rules = migratedRules.next;
+    } else {
+      delete config.rules;
+    }
+    changed = true;
+  }
+  if (migrateOverrideLegacyV3Rules(config.overrides)) {
+    changed = true;
+  }
+  return changed;
+}
+
 function applyFallowConfigFixes(
   config: FallowConfigSchema,
   projected: Partial<FallowConfigSchema>,
@@ -1240,15 +1306,7 @@ function applyFallowConfigFixes(
     patch['duplication'] = projected.duplication;
   }
   if (projected.health) patch['health'] = projected.health;
-  let pruned = false;
-  const migratedRules = migrateLegacyV3RulesObject(config.rules);
-  if (migratedRules.changed) {
-    config.rules = migratedRules.next;
-    pruned = true;
-  }
-  if (migrateOverrideLegacyV3Rules(config.overrides)) {
-    pruned = true;
-  }
+  let pruned = reconcileFallowRules(config);
   if (projected.entry) patch['entry'] = projected.entry;
   if (projected.mutation) patch['mutation'] = projected.mutation;
   if (projected.baselines) patch['baselines'] = projected.baselines;
@@ -1437,10 +1495,22 @@ function validateLegacyV3RuleKeys(
   }
 }
 
-function validateLegacyFallowV3Rules(
+function validateObsoleteFallowRules(
   config: FallowConfigSchema,
   auditor: ValidateFallowConfigAuditor
 ): void {
+  if (hasLegacyInjectedV4StrictRulesBlock(config.rules)) {
+    auditor.addViolation({
+      ruleId: 'fallow-undeclared-config-entry',
+      severity: 'error',
+      file: '.fallowrc.json',
+      line: 1,
+      message:
+        "Obsolete 12-rule Fallow v4 strict block injected by @francogp/auditor v10.26-v10.27.8 detected in .fallowrc.json. Run 'npm run auditor:fix' to prune it cleanly.",
+      context: 'rules',
+      fixable: true
+    });
+  }
   validateLegacyV3RuleKeys(config.rules, 'rules', auditor);
   if (Array.isArray(config.overrides)) {
     for (let i = 0; i < config.overrides.length; i++) {
@@ -1680,7 +1750,7 @@ export function validateUndeclaredFallowEntries(
     validateLegacyFallowV3Duplication(config, auditConfig, auditor);
     validateUndeclaredDuplication(config, projected, auditConfig, auditor);
     validateUndeclaredHealth(config, projected, auditConfig, auditor);
-    validateLegacyFallowV3Rules(config, auditor);
+    validateObsoleteFallowRules(config, auditor);
     for (const section of FALLOW_UNDECLARED_SECTION_KEYS) {
       validateUndeclaredConfigSection({
         pathPrefix: section,

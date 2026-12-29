@@ -216,7 +216,7 @@ const FALLOW_DEAD_CODE_ONLY_RULES = [
 	"stale-suppression"
 ];
 const FALLOW_ARCHITECTURE_ONLY_RULES = ["cycles", "boundaries"];
-const FALLOW_RUNTIME_COMPANIONS = /* @__PURE__ */ new Set(["fallow-similar-code"]);
+const FALLOW_RUNTIME_COMPANIONS = /* @__PURE__ */ new Set(["fallow-similar-code", "fallow-type-aware"]);
 const FALLOW_CONFIG_DIAGNOSTIC_REGEX = /pattern|redundant|config|ignore|entry|override/;
 function mapCloneFindings(findings, isTriplets, projectRoot) {
 	const result = [];

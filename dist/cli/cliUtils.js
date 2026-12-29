@@ -3,8 +3,9 @@ import fsSync from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import "../core/auditConfig.js";
-import { parseJsonObjectOutput } from "../core/reportUtils.js";
+import { formatShellCommandLine } from "../core/npmCommandUtils.js";
 import { getAuditConfig, sanitizePath } from "../core/auditConfigLoader.js";
+import { parseJsonObjectOutput } from "../core/reportUtils.js";
 import { safeJsonParse, safeReadFileSync, tryOrDefault, tryOrNull } from "../core/safeUtils.js";
 import { createRequire } from "node:module";
 // src/cli/cliUtils.ts
@@ -250,19 +251,22 @@ function resolvePackageBin(packageName, options) {
 function executeCliToFile(command, args, outputFilePath, options) {
 	const outFd = fsSync.openSync(outputFilePath, "w");
 	const needsShell = options?.shell ?? (process.platform === "win32" && /\.(?:cmd|bat)$/i.test(command));
+	const spawnOptions = {
+		cwd: options?.cwd || process.cwd(),
+		stdio: [
+			"ignore",
+			outFd,
+			"pipe"
+		],
+		shell: needsShell,
+		encoding: "utf-8",
+		maxBuffer: options?.maxBuffer ?? 52428800,
+		timeout: options?.timeout ?? 0,
+		windowsHide: true
+	};
 	try {
-		spawnSync(command, args, {
-			cwd: options?.cwd || process.cwd(),
-			stdio: [
-				"ignore",
-				outFd,
-				"pipe"
-			],
-			shell: needsShell,
-			encoding: "utf-8",
-			maxBuffer: options?.maxBuffer ?? 52428800,
-			timeout: options?.timeout ?? 0
-		});
+		if (needsShell) spawnSync(formatShellCommandLine(command, args), spawnOptions);
+		else spawnSync(command, args, spawnOptions);
 	} finally {
 		fsSync.closeSync(outFd);
 	}
