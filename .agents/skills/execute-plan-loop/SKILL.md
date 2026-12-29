@@ -1,0 +1,48 @@
+---
+name: execute-plan-loop
+description: >-
+  Orchestrate the full post-planning delivery pipeline end to end from a ready
+  implementation plan by sequentially invoking /fix-implementation-loop,
+  /implementation-loop, and /safe-commit-loop. Use when the user invokes
+  /execute-plan-loop or asks to harden, implement, review, optimize, commit,
+  and push a plan in one continuous workflow.
+---
+
+# Execute Plan Loop
+
+Thin super-orchestrator that drives an implementation plan through the complete delivery pipeline by explicitly invoking [`/fix-implementation-loop`](../fix-implementation-loop/SKILL.md), [`/implementation-loop`](../implementation-loop/SKILL.md), and [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) in sequence.
+
+## Workflow
+
+1. **Gather and confirm all inputs upfront**:
+   - Before starting Stage 1, use Antigravity's `ask_question` tool (interactive click-to-choose options, never plain-text bullet confirmations) with brief plain-language explanations to confirm:
+     - **Target plan**: unless the user explicitly named the exact plan document in the prompt, ask them to select or confirm which plan to execute.
+     - **Relevant domain skills**: enumerate installed skills from `Available skills` matching the plan's files, imports, and domains (UI, Vue, SCSS, GSAP, accessibility, security, backend, SQL/database, Docker, testing, architecture, etc.), deduplicate them, and include them so the user can confirm or adjust the active set upfront.
+     - **Target scope for [`/debug-optimize-loop`](../debug-optimize-loop/SKILL.md)**: confirm whether to use the default (all graphical interfaces modified by the implementation, if any) or user-specified targets.
+     - **SemVer bump preference for [`/safe-commit-loop`](../safe-commit-loop/SKILL.md)**: confirm whether to apply an explicit bump type (`major`, `minor`, `patch`, `build`) upfront or run `/safe-commit`'s standard SemVer analysis consultation after implementation.
+   - Do not start Stage 1 until every required input is confirmed.
+
+2. **Stage 1 — Invoke [`/fix-implementation-loop`](../fix-implementation-loop/SKILL.md)**:
+   - Actively read and execute `/fix-implementation-loop` directly from its `SKILL.md` file using the confirmed plan and `Relevant domain skills` (skipping redundant re-confirmation of already confirmed inputs).
+   - Follow `/fix-implementation-loop` strictly as written—do not override, summarize, or duplicate its internal workflow.
+   - Wait for `/fix-implementation-loop` to finish completely before advancing to Stage 2.
+
+3. **Stage 2 — Invoke [`/implementation-loop`](../implementation-loop/SKILL.md)**:
+   - Actively read and execute `/implementation-loop` directly from its `SKILL.md` file against the hardened plan, passing the confirmed `Relevant domain skills` and `/debug-optimize-loop` scope (skipping redundant re-confirmation of already confirmed inputs).
+   - Follow `/implementation-loop` strictly as written—do not override, summarize, or duplicate its internal workflow.
+   - Wait for `/implementation-loop` to finish completely before advancing to Stage 3.
+
+4. **Stage 3 — Invoke [`/safe-commit-loop`](../safe-commit-loop/SKILL.md)**:
+   - Only after Stage 2 completes cleanly, actively read and execute `/safe-commit-loop` directly from its `SKILL.md` file, passing the confirmed SemVer bump if provided upfront (or letting `/safe-commit` run its standard SemVer consultation).
+   - Follow `/safe-commit-loop` strictly as written—do not override, summarize, or duplicate its internal workflow.
+   - Wait for the certified commit, tag (when applicable), and remote push to finish before delivering the final report.
+
+5. **Deliver a unified final report**:
+   - Consolidate all 3 stages into one topic-separated final report (`Fix Implementation Loop`, `Implementation Loop`, `Safe Commit Loop`), preserving each stage's `Skills Invoked:`, metrics, findings, commit/tag hash, and remote push outcome without dropping or rewriting them.
+
+## Rules
+
+- Always actively read and invoke `/fix-implementation-loop`, `/implementation-loop`, and `/safe-commit-loop` directly from their `SKILL.md` files; never rewrite, summarize, override, or duplicate their internal workflows, gates, or safety rules here.
+- Never substitute plain-text bullet confirmations for `ask_question` in Step 1.
+- Never skip a stage or advance to the next stage if the previous stage failed or halted.
+- Never run `git commit` or `git push` directly outside `/safe-commit-loop`.
