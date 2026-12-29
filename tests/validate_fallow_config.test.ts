@@ -12,6 +12,7 @@
  * - Clean execution verification (0 errors, passed status)
  */
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24,6 +25,8 @@ import {
   setAuditConfig
 } from '../src/core/auditConfig.ts';
 import {
+  FALLOW_LEGACY_V3_RULE_EXPANSIONS,
+  FALLOW_LEGACY_V3_RULE_RENAMES,
   FALLOW_STRICT_V4_ERROR_RULES,
   ValidateFallowConfigAuditor,
   FALLOW_CONFIG_RULES,
@@ -970,6 +973,149 @@ describe('ValidateFallowConfigAuditor', () => {
           (f) => f.ruleId === 'fallow-config-syntax' && f.message.includes('health.crapCoverage')
         )
       ).toBe(true);
+    });
+
+    it('detects, migrates, and removes legacy Fallow v3 plural rule keys in rules and overrides (real Fallow 4.1.0 canary)', async () => {
+      expect(FALLOW_LEGACY_V3_RULE_RENAMES['unused-dependencies']).toBe('unused-dependency');
+      expect(FALLOW_LEGACY_V3_RULE_RENAMES['unresolved-imports']).toBe('unresolved-import');
+      expect(FALLOW_LEGACY_V3_RULE_RENAMES['private-type-leaks']).toBe('private-type-leak');
+      expect(FALLOW_LEGACY_V3_RULE_EXPANSIONS['boundary-violations']).toEqual([
+        'boundary-violation',
+        'boundary-coverage',
+        'boundary-call-violation'
+      ]);
+
+      fs.mkdirSync(path.join(scratchDir, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(scratchDir, 'src', 'index.ts'), 'export const ok = 1;\n', 'utf-8');
+      fs.writeFileSync(
+        path.join(scratchDir, 'package.json'),
+        JSON.stringify({ name: 'fallow-v4-migration-canary', type: 'module' }, null, 2),
+        'utf-8'
+      );
+
+      const strictRules: Record<string, string> = {};
+      for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
+        strictRules[rule] = 'error';
+      }
+      const configPath = path.join(scratchDir, '.fallowrc.json');
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify(
+          {
+            entry: ['src/index.ts'],
+            rules: {
+              ...strictRules,
+              'unused-dependencies': 'warn',
+              'unresolved-imports': 'off',
+              'boundary-violations': 'off',
+              'boundary-coverage': 'warn'
+            },
+            overrides: [
+              {
+                files: ['src/**/*.ts'],
+                rules: {
+                  'unused-exports': 'off',
+                  'unused-export': 'warn'
+                }
+              }
+            ]
+          },
+          null,
+          2
+        ),
+        'utf-8'
+      );
+
+      resetAuditConfig();
+      const checkAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      const checkResult = await checkAuditor.audit();
+      const legacyFindings = checkResult.findings.filter(
+        (f) => f.ruleId === 'fallow-undeclared-config-entry' && f.severity === 'error'
+      );
+      const expectedLegacyContexts = [
+        'rules.unused-dependencies',
+        'rules.unresolved-imports',
+        'rules.boundary-violations',
+        'overrides[0].rules.unused-exports'
+      ];
+      expect(legacyFindings.map((f) => f.context)).toEqual(
+        expect.arrayContaining(expectedLegacyContexts)
+      );
+      for (const ctx of expectedLegacyContexts) {
+        const finding = legacyFindings.find((f) => f.context === ctx);
+        expect(finding?.fixable).toBe(true);
+      }
+
+      // 2. Fix mode runs end-to-end via fixAuditor.fix() (exercises FALLOW_CONFIG_FIXERS['fallow-undeclared-config-entry'])
+      const fixAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      await fixAuditor.fix();
+
+      const updated = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
+        rules: Record<string, string>;
+        overrides: Array<{ rules: Record<string, string> }>;
+      };
+      expect(updated.rules['unused-dependencies']).toBeUndefined();
+      expect(updated.rules['unused-dependency']).toBe('warn');
+      expect(updated.rules['unresolved-imports']).toBeUndefined();
+      expect(updated.rules['unresolved-import']).toBe('error');
+      // 1:3 expansion preserves existing explicit boundary-coverage: 'warn' while populating the other two
+      expect(updated.rules['boundary-violations']).toBeUndefined();
+      expect(updated.rules['boundary-violation']).toBe('off');
+      expect(updated.rules['boundary-coverage']).toBe('warn');
+      expect(updated.rules['boundary-call-violation']).toBe('off');
+      for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
+        expect(updated.rules[rule]).toBe('error');
+      }
+      // Coexisting explicit v4 override wins over legacy v3 key
+      expect(updated.overrides[0]?.rules['unused-exports']).toBeUndefined();
+      expect(updated.overrides[0]?.rules['unused-export']).toBe('warn');
+
+      // Follow-up audit confirms idempotency (zero legacy v3 rule violations remain)
+      const postFixAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      const postFixResult = await postFixAuditor.audit();
+      expect(
+        postFixResult.findings.filter(
+          (f) =>
+            f.ruleId === 'fallow-undeclared-config-entry' &&
+            (f.context?.startsWith('rules.') || f.context?.startsWith('overrides['))
+        )
+      ).toHaveLength(0);
+
+      // 3. Real Fallow 4.1.0 CLI canary loads migrated .fallowrc.json cleanly and returns valid JSON
+      const fallowBin = path.resolve(process.cwd(), 'node_modules', 'fallow', 'bin', 'fallow');
+      expect(fs.existsSync(fallowBin)).toBe(true);
+      const proc = spawnSync(process.execPath, [fallowBin, 'dead-code', '--format', 'json'], {
+        cwd: scratchDir,
+        encoding: 'utf-8'
+      });
+      expect(proc.error).toBeUndefined();
+      const combinedOutput = `${proc.stdout ?? ''}\n${proc.stderr ?? ''}`;
+      expect(combinedOutput).not.toContain('FALLOW_CONFIG_LOAD_FAILED');
+      expect(combinedOutput).not.toContain('conflicts with');
+      expect(combinedOutput).not.toContain('unknown rule');
+      expect(proc.status).toBe(0);
+      expect(() => JSON.parse(proc.stdout)).not.toThrow();
+
+      // 4. Overrides-only config (no top-level rules) still migrates legacy keys cleanly
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify(
+          {
+            entry: ['src/index.ts'],
+            overrides: [{ files: ['src/**/*.ts'], rules: { 'private-type-leaks': 'off' } }]
+          },
+          null,
+          2
+        ),
+        'utf-8'
+      );
+      const overridesOnlyFixer = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
+      await overridesOnlyFixer.fix();
+      const overridesOnlyUpdated = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
+        overrides: Array<{ rules: Record<string, string> }>;
+      };
+      expect(overridesOnlyUpdated.overrides[0]?.rules['private-type-leaks']).toBeUndefined();
+      expect(overridesOnlyUpdated.overrides[0]?.rules['private-type-leak']).toBe('off');
     });
   });
 });

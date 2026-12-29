@@ -638,6 +638,72 @@ function projectBaselinesConfig(baselines) {
 	}
 	return Object.keys(projectedBaselines).length > 0 ? projectedBaselines : void 0;
 }
+const FALLOW_LEGACY_V3_RULE_EXPANSIONS = { "boundary-violations": [
+	"boundary-violation",
+	"boundary-coverage",
+	"boundary-call-violation"
+] };
+const FALLOW_LEGACY_V3_RULE_RENAMES = {
+	"absent-component-props": "absent-component-prop",
+	"added-dependencies": "added-dependency",
+	"added-suppressions": "added-suppression",
+	"circular-dependencies": "circular-dependency",
+	"constant-parameters": "constant-parameter",
+	"dev-dependencies-in-production": "dev-dependency-in-production",
+	"diverged-clone-siblings": "diverged-clone-sibling",
+	"duplicate-exports": "duplicate-export",
+	"duplicate-prop-shapes": "duplicate-prop-shape",
+	"dynamic-segment-name-conflicts": "dynamic-segment-name-conflict",
+	"empty-catalog-groups": "empty-catalog-group",
+	"feature-flags": "feature-flag",
+	"introduced-clone-groups": "introduced-clone-group",
+	"invalid-client-exports": "invalid-client-export",
+	"low-signal-tests": "low-signal-test",
+	"misconfigured-dependency-overrides": "misconfigured-dependency-override",
+	"misplaced-directives": "misplaced-directive",
+	"mixed-client-server-barrels": "mixed-client-server-barrel",
+	"namespace-escapes": "namespace-escape",
+	"package-cycles": "package-cycle",
+	"policy-violations": "policy-violation",
+	"private-type-leaks": "private-type-leak",
+	"re-export-cycles": "re-export-cycle",
+	"route-collisions": "route-collision",
+	"stale-suppressions": "stale-suppression",
+	"test-only-dependencies": "test-only-dependency",
+	"test-only-exports": "test-only-export",
+	"thin-wrappers": "thin-wrapper",
+	"type-only-dependencies": "type-only-dependency",
+	"unlisted-binaries": "unlisted-binary",
+	"unlisted-dependencies": "unlisted-dependency",
+	"unproduced-catch-tags": "unproduced-catch-tag",
+	"unprovided-injects": "unprovided-inject",
+	"unrendered-components": "unrendered-component",
+	"unresolved-catalog-references": "unresolved-catalog-reference",
+	"unresolved-imports": "unresolved-import",
+	"unused-catalog-entries": "unused-catalog-entry",
+	"unused-class-members": "unused-class-member",
+	"unused-component-emits": "unused-component-emit",
+	"unused-component-inputs": "unused-component-input",
+	"unused-component-outputs": "unused-component-output",
+	"unused-component-props": "unused-component-prop",
+	"unused-dependencies": "unused-dependency",
+	"unused-dependency-overrides": "unused-dependency-override",
+	"unused-dev-dependencies": "unused-dev-dependency",
+	"unused-effect-layers": "unused-effect-layer",
+	"unused-enum-members": "unused-enum-member",
+	"unused-exports": "unused-export",
+	"unused-files": "unused-file",
+	"unused-load-data-keys": "unused-load-data-key",
+	"unused-namespace-members": "unused-namespace-member",
+	"unused-optional-dependencies": "unused-optional-dependency",
+	"unused-protected-class-members": "unused-protected-class-member",
+	"unused-server-actions": "unused-server-action",
+	"unused-store-members": "unused-store-member",
+	"unused-svelte-events": "unused-svelte-event",
+	"unused-tagged-errors": "unused-tagged-error",
+	"unused-types": "unused-type",
+	"weakened-tests": "weakened-test"
+};
 const FALLOW_STRICT_V4_ERROR_RULES = [
 	"duplicate-export",
 	"dynamic-segment-name-conflict",
@@ -701,26 +767,69 @@ function appendMissingStringEntries(existing, declared) {
 		changed
 	};
 }
+function resolveLegacyV3RuleTargets(key) {
+	if (Object.hasOwn(FALLOW_LEGACY_V3_RULE_EXPANSIONS, key)) return FALLOW_LEGACY_V3_RULE_EXPANSIONS[key];
+	if (Object.hasOwn(FALLOW_LEGACY_V3_RULE_RENAMES, key)) return [FALLOW_LEGACY_V3_RULE_RENAMES[key]];
+}
+function migrateLegacyV3RulesObject(existing) {
+	const next = Object.create(null);
+	let changed = false;
+	if (!existing || typeof existing !== "object" || Array.isArray(existing)) return {
+		next,
+		changed
+	};
+	for (const [key, value] of Object.entries(existing)) {
+		const v4Targets = resolveLegacyV3RuleTargets(key);
+		if (v4Targets !== void 0) {
+			changed = true;
+			for (const target of v4Targets) if (!Object.hasOwn(existing, target) && !Object.hasOwn(next, target)) next[target] = value;
+			continue;
+		}
+		next[key] = value;
+	}
+	return {
+		next,
+		changed
+	};
+}
 function mergeStrictV4RulesPatch(existing, projectedRules) {
 	if (!projectedRules) return void 0;
-	const next = existing && typeof existing === "object" ? { ...existing } : {};
-	let changed = false;
+	const migrated = migrateLegacyV3RulesObject(existing);
+	const next = migrated.next;
+	let changed = migrated.changed;
 	for (const [rule, severity] of Object.entries(projectedRules)) if (next[rule] !== severity) {
 		next[rule] = severity;
 		changed = true;
 	}
 	return changed ? next : void 0;
 }
+function migrateOverrideLegacyV3Rules(overrides) {
+	if (!Array.isArray(overrides)) return false;
+	let changed = false;
+	for (const override of overrides) {
+		if (!override || typeof override !== "object" || !override.rules) continue;
+		const migratedOverride = migrateLegacyV3RulesObject(override.rules);
+		if (migratedOverride.changed) {
+			override.rules = migratedOverride.next;
+			changed = true;
+		}
+	}
+	return changed;
+}
 function applyFallowConfigFixes(config, projected, auditConfig) {
 	const patch = {};
 	if (projected.duplication && !isFallowV3Mode(auditConfig.fallow?.duplicates?.mode)) patch["duplication"] = projected.duplication;
 	if (projected.health) patch["health"] = projected.health;
+	let pruned = false;
 	const rulesPatch = mergeStrictV4RulesPatch(config.rules, projected.rules);
-	if (rulesPatch) patch["rules"] = rulesPatch;
+	if (rulesPatch) {
+		config.rules = rulesPatch;
+		pruned = true;
+	}
+	if (migrateOverrideLegacyV3Rules(config.overrides)) pruned = true;
 	if (projected.entry) patch["entry"] = projected.entry;
 	if (projected.mutation) patch["mutation"] = projected.mutation;
 	if (projected.baselines) patch["baselines"] = projected.baselines;
-	let pruned = false;
 	if (projected.ignoreExports && JSON.stringify(config.ignoreExports ?? []) !== JSON.stringify(projected.ignoreExports)) {
 		config.ignoreExports = structuredClone(projected.ignoreExports);
 		pruned = true;
@@ -840,8 +949,27 @@ function validateUndeclaredDuplication(config, projected, auditConfig, auditor) 
 		});
 	}
 }
+function validateLegacyV3RuleKeys(rules, contextPrefix, auditor) {
+	if (!rules || typeof rules !== "object") return;
+	for (const key of Object.keys(rules)) {
+		const v4Targets = resolveLegacyV3RuleTargets(key);
+		if (v4Targets === void 0) continue;
+		const formattedTargets = v4Targets.map((t) => `'${t}'`).join(", ");
+		auditor.addViolation({
+			ruleId: "fallow-undeclared-config-entry",
+			severity: "error",
+			file: ".fallowrc.json",
+			line: 1,
+			message: `Legacy Fallow v3 plural rule '${key}' detected in ${contextPrefix}. Migrate it to Fallow v4 ${formattedTargets} (or remove if already configured). Run 'npm run auditor:fix' to synchronize.`,
+			context: `${contextPrefix}.${key}`,
+			fixable: true
+		});
+	}
+}
 function validateStrictV4Rules(config, auditor) {
 	const currentRules = config.rules ?? {};
+	validateLegacyV3RuleKeys(currentRules, "rules", auditor);
+	if (Array.isArray(config.overrides)) for (let i = 0; i < config.overrides.length; i++) validateLegacyV3RuleKeys(config.overrides[i]?.rules, `overrides[${i}].rules`, auditor);
 	for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
 		const current = currentRules[rule];
 		if (current !== "error") auditor.addViolation({
@@ -893,7 +1021,8 @@ function validateUndeclaredIgnorePatterns(config, auditConfig, auditor) {
 			file: ".fallowrc.json",
 			line: index + 1,
 			message: `Undeclared ignore pattern '${pattern}' in .fallowrc.json. To legitimize this exemption, declare it in .auditor/audit.config.ts under 'fallow.ignoreGlobs' or 'paths.ignoreGlobs', or remove it from .fallowrc.json.`,
-			context: pattern
+			context: pattern,
+			fixable: false
 		});
 	});
 }
@@ -908,7 +1037,8 @@ function validateUndeclaredIgnoreDependencies(config, auditConfig, auditor) {
 			file: ".fallowrc.json",
 			line: i + 1,
 			message: `Undeclared dependency exemption '${dep}' in .fallowrc.json. To legitimize this exemption, declare it in .auditor/audit.config.ts under 'fallow.ignoreDependencies', or remove it from .fallowrc.json.`,
-			context: dep
+			context: dep,
+			fixable: false
 		});
 	}
 }
@@ -1032,13 +1162,17 @@ const FALLOW_CONFIG_REQUIREMENT = {
 	ruleId: "fallow-config-missing",
 	generateDefaultContent: () => createDefaultFallowConfigContent()
 };
-const FALLOW_CONFIG_FIXERS = { "fallow-config-workspace-diagnostic": ({ projectRoot }) => {
+const syncProjectedFallowConfigFixer = ({ projectRoot }) => {
 	const configPath = path.resolve(projectRoot, ".fallowrc.json");
 	const parsed = safeJsonParse(safeReadFileSync(configPath) ?? "");
 	if (!parsed) return;
 	const auditConfig = getAuditConfig(projectRoot);
 	if (applyFallowConfigFixes(parsed, projectFallowConfigFromAuditConfig(auditConfig), auditConfig)) fsSync.writeFileSync(configPath, JSON.stringify(parsed, null, 2) + "\n", "utf-8");
-} };
+};
+const FALLOW_CONFIG_FIXERS = {
+	"fallow-config-workspace-diagnostic": syncProjectedFallowConfigFixer,
+	"fallow-undeclared-config-entry": syncProjectedFallowConfigFixer
+};
 var ValidateFallowConfigAuditor = class ValidateFallowConfigAuditor extends BaseAuditor {
 	static cachePaths = [".fallow"];
 	constructor(options = {}) {
@@ -1219,4 +1353,4 @@ var ValidateFallowConfigAuditor = class ValidateFallowConfigAuditor extends Base
 	}
 };
 await BaseAuditor.runCliIfMain(import.meta.url, new ValidateFallowConfigAuditor());
-export { BANNED_ENTRY_GLOBS, FALLOW_CONFIG_REQUIREMENT, FALLOW_CONFIG_RULES, FALLOW_CYCLOMATIC_POLICIES, FALLOW_REDUNDANT_CONFIG_DIAGNOSTIC_KINDS, FALLOW_STRICT_V4_ERROR_RULES, ValidateFallowConfigAuditor, createDefaultFallowConfigContent, escapeRegExp, formatDoctorRemediation, getBannedEntryGlobs, isSymbolExportedInContent, projectFallowConfigFromAuditConfig, pruneRedundantFallowConfigDiagnostic, validateFallowDoctorResults, validateFallowWorkspaceDiagnostics, validateUndeclaredFallowEntries };
+export { BANNED_ENTRY_GLOBS, FALLOW_CONFIG_REQUIREMENT, FALLOW_CONFIG_RULES, FALLOW_CYCLOMATIC_POLICIES, FALLOW_LEGACY_V3_RULE_EXPANSIONS, FALLOW_LEGACY_V3_RULE_RENAMES, FALLOW_REDUNDANT_CONFIG_DIAGNOSTIC_KINDS, FALLOW_STRICT_V4_ERROR_RULES, ValidateFallowConfigAuditor, createDefaultFallowConfigContent, escapeRegExp, formatDoctorRemediation, getBannedEntryGlobs, isSymbolExportedInContent, projectFallowConfigFromAuditConfig, pruneRedundantFallowConfigDiagnostic, validateFallowDoctorResults, validateFallowWorkspaceDiagnostics, validateUndeclaredFallowEntries };
