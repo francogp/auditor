@@ -29,6 +29,26 @@ function findWorkingBashBinary(): string | null {
   return null;
 }
 
+function findWorkingPowerShellBinary(): string | null {
+  for (const candidate of ['pwsh', 'powershell.exe']) {
+    try {
+      const probe = childProcess.spawnSync(
+        candidate,
+        ['-NoProfile', '-Command', 'Write-Output "PS_OK"'],
+        {
+          encoding: 'utf8'
+        }
+      );
+      if (probe.status === 0 && probe.stdout.includes('PS_OK')) {
+        return candidate;
+      }
+    } catch {
+      // Continue searching
+    }
+  }
+  return null;
+}
+
 describe('sync_env_scripts CLI Utility', () => {
   let tempDir: string;
 
@@ -583,5 +603,100 @@ describe('sync_env_scripts CLI Utility', () => {
     const setupWinRaw = fs.readFileSync(path.resolve('setup-windows.ps1'), 'utf8');
     expect(setupWinRaw).toContain('fnm default $targetNodeVer');
     expect(setupWinRaw).not.toContain('SetDefault');
+  });
+
+  it('backs up stale %LOCALAPPDATA%\\nvm before winget, cleans orphan junctions, and isolates non-NVM fallback in setup-windows.ps1', () => {
+    const setupWinRaw = fs.readFileSync(path.resolve('setup-windows.ps1'), 'utf8');
+
+    const backupFnDef = setupWinRaw.indexOf('function Backup-StaleNvmDirectory');
+    const restoreFnDef = setupWinRaw.indexOf('function Restore-BackedUpNodeVersions');
+    const wingetIfIdx = setupWinRaw.indexOf('if ($wingetCmd)');
+    const backupCallIdx = setupWinRaw.indexOf('$staleNvmBackupDir = Backup-StaleNvmDirectory');
+    const wingetInstallIdx = setupWinRaw.indexOf('winget install CoreyButler.NVMforWindows');
+    const writeCheckIdx = setupWinRaw.indexOf('.test-write-$PID');
+    const fallbackAssignIdx = setupWinRaw.indexOf('"$env:LOCALAPPDATA\\auditor-node"');
+    const restoreCallIdx = setupWinRaw.indexOf(
+      'Restore-BackedUpNodeVersions -BackupDir $staleNvmBackupDir'
+    );
+
+    expect(backupFnDef).toBeGreaterThan(-1);
+    expect(restoreFnDef).toBeGreaterThan(-1);
+    expect(wingetIfIdx).toBeGreaterThan(-1);
+    expect(backupCallIdx).toBeGreaterThan(wingetIfIdx);
+    expect(wingetInstallIdx).toBeGreaterThan(backupCallIdx);
+    expect(writeCheckIdx).toBeGreaterThan(wingetInstallIdx);
+    expect(fallbackAssignIdx).toBeGreaterThan(writeCheckIdx);
+    expect(restoreCallIdx).toBeGreaterThan(fallbackAssignIdx);
+
+    // Cleans orphan ReparsePoint junctions without touching target data
+    expect(setupWinRaw).toContain('[System.IO.FileAttributes]::ReparsePoint');
+    expect(setupWinRaw).toContain('[System.IO.Directory]::Delete');
+
+    // Non-NVM / non-writable fallback must be isolated from %LOCALAPPDATA%\\nvm
+    const fallbackSection = setupWinRaw.slice(writeCheckIdx, restoreCallIdx);
+    expect(fallbackSection).toContain('"$env:LOCALAPPDATA\\auditor-node"');
+    expect(fallbackSection).not.toContain('"$env:LOCALAPPDATA\\nvm"');
+
+    // Execute real PowerShell canary on disk when pwsh / powershell.exe is available
+    const psBinary = findWorkingPowerShellBinary();
+    if (!psBinary) return;
+
+    const backupMatch = setupWinRaw.match(
+      /(function Backup-StaleNvmDirectory\s*\{[\s\S]*?\r?\n\})/
+    );
+    const restoreMatch = setupWinRaw.match(
+      /(function Restore-BackedUpNodeVersions\s*\{[\s\S]*?\r?\n\})/
+    );
+    expect(backupMatch).not.toBeNull();
+    expect(restoreMatch).not.toBeNull();
+
+    // Case 1: winget succeeds (newNvmRoot has nvm.exe) -> restores v* + cleans .test-write-* + cleans backup
+    const staleNvm = path.join(tempDir, 'nvm-default');
+    const staleVersionDir = path.join(staleNvm, 'v26.15.1');
+    const symlinkDir = path.join(tempDir, 'nvm4w-nodejs');
+    const newNvmRoot = path.join(tempDir, 'new-nvm');
+    fs.mkdirSync(staleVersionDir, { recursive: true });
+    fs.writeFileSync(path.join(staleVersionDir, 'node.exe'), 'mock-node', 'utf8');
+    fs.writeFileSync(path.join(staleNvm, '.test-write-999'), 'temp', 'utf8');
+    fs.mkdirSync(symlinkDir, { recursive: true });
+    fs.mkdirSync(newNvmRoot, { recursive: true });
+    fs.writeFileSync(path.join(newNvmRoot, 'nvm.exe'), 'mock-nvm', 'utf8');
+
+    // Case 2: winget fails (fallbackNvmRoot lacks nvm.exe) -> restores backup back to staleFailNvm without data loss
+    const staleFailNvm = path.join(tempDir, 'nvm-fail-default');
+    const staleFailVerDir = path.join(staleFailNvm, 'v26.15.1');
+    const fallbackNvmRoot = path.join(tempDir, 'auditor-node');
+    fs.mkdirSync(staleFailVerDir, { recursive: true });
+    fs.writeFileSync(path.join(staleFailVerDir, 'node.exe'), 'mock-fail-node', 'utf8');
+    fs.mkdirSync(fallbackNvmRoot, { recursive: true });
+
+    const q = (p: string): string => p.replace(/'/g, "''");
+    const canaryScript = [
+      '$ErrorActionPreference = "Stop"',
+      backupMatch![1],
+      restoreMatch![1],
+      // Case 1
+      `$backup = Backup-StaleNvmDirectory -DefaultNvmDir '${q(staleNvm)}' -DefaultSymlinkDir '${q(symlinkDir)}'`,
+      'if (-not $backup) { throw "Expected non-empty backup dir" }',
+      `if (Test-Path -LiteralPath '${q(staleNvm)}') { throw "Expected stale nvm dir to be moved away" }`,
+      `if (Test-Path -LiteralPath '${q(symlinkDir)}') { throw "Expected empty symlink dir to be removed" }`,
+      `Restore-BackedUpNodeVersions -BackupDir $backup -NvmRoot '${q(newNvmRoot)}' -DefaultNvmDir '${q(staleNvm)}'`,
+      'if (Test-Path -LiteralPath $backup) { throw "Expected backup dir to be removed after restore" }',
+      // Case 2
+      `$failBackup = Backup-StaleNvmDirectory -DefaultNvmDir '${q(staleFailNvm)}' -DefaultSymlinkDir '${q(symlinkDir)}'`,
+      'if (-not $failBackup) { throw "Expected non-empty failBackup dir" }',
+      `Restore-BackedUpNodeVersions -BackupDir $failBackup -NvmRoot '${q(fallbackNvmRoot)}' -DefaultNvmDir '${q(staleFailNvm)}'`,
+      'if (Test-Path -LiteralPath $failBackup) { throw "Expected failBackup dir to be removed after rollback" }',
+      'Write-Output "CANARY_PS_OK"'
+    ].join('\n');
+
+    const proc = childProcess.spawnSync(psBinary, ['-NoProfile', '-Command', canaryScript], {
+      encoding: 'utf8'
+    });
+    expect(proc.status).toBe(0);
+    expect(proc.stdout).toContain('CANARY_PS_OK');
+    expect(fs.existsSync(path.join(newNvmRoot, 'v26.15.1', 'node.exe'))).toBe(true);
+    expect(fs.existsSync(path.join(newNvmRoot, '.test-write-999'))).toBe(false);
+    expect(fs.existsSync(path.join(staleFailNvm, 'v26.15.1', 'node.exe'))).toBe(true);
   });
 });

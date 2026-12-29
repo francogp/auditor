@@ -19,8 +19,7 @@ Thin super-orchestrator that drives an implementation plan through the delivery 
      - **Target plan**: unless the user explicitly named the exact plan document in the prompt, ask them to select or confirm which plan to execute.
      - **Relevant domain skills**: enumerate installed skills from `Available skills` matching the plan's files, imports, and domains (UI, Vue, SCSS, GSAP, accessibility, security, backend, SQL/database, Docker, testing, architecture, etc.), deduplicate them, and include them so the user can confirm or adjust the active set upfront.
      - **Target scope for [`/debug-optimize-loop`](../debug-optimize-loop/SKILL.md)**: confirm whether to use the default (all graphical interfaces modified by the implementation, if any) or user-specified targets.
-     - **Commit & push at the end (`run /safe-commit-loop` vs. `skip`)**: unless explicitly stated in the user's prompt, ask whether to run [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) at the end (auto-accept learnings + certified commit/tag + `git push`) or skip Stage 3 and stop after `/implementation-loop` leaving verified changes uncommitted in the working tree.
-     - **SemVer bump preference (only if Stage 3 is enabled)**: confirm whether to apply an explicit bump type (`major`, `minor`, `patch`, `build`) upfront or run `/safe-commit`'s standard SemVer analysis consultation after implementation.
+     - **Commit & push at the end (`run /safe-commit-loop` vs. `skip`)**: unless explicitly stated in the user's prompt, ask whether to run [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) at the end (auto-accept learnings + certified commit/tag + `git push`) or skip Stage 3 and stop after `/implementation-loop` leaving verified changes uncommitted in the working tree. Do not add a separate SemVer bump question in Step 1 (`ask_question` renders all questions in the batch unconditionally); if Stage 3 is enabled and the user did not specify a bump type in their prompt, let [`/safe-commit`](../safe-commit/SKILL.md) run its standard SemVer analysis and consultation when Stage 3 starts, and never ask about SemVer when Stage 3 is skipped.
    - Do not start Stage 1 until every required input is confirmed.
 
 2. **Stage 1 — Invoke [`/fix-implementation-loop`](../fix-implementation-loop/SKILL.md)**:
@@ -34,7 +33,7 @@ Thin super-orchestrator that drives an implementation plan through the delivery 
    - Wait for `/implementation-loop` to finish completely before advancing to Stage 3.
 
 4. **Stage 3 — Invoke [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) (if enabled)**:
-   - If the user chose to run commit and push in Step 1 and Stage 2 completed cleanly, actively read and execute `/safe-commit-loop` directly from its `SKILL.md` file, passing the confirmed SemVer bump if provided upfront (or letting `/safe-commit` run its standard SemVer consultation).
+   - If the user chose to run commit and push in Step 1 and Stage 2 completed cleanly, actively read and execute `/safe-commit-loop` directly from its `SKILL.md` file, passing an explicit SemVer bump only if the user already specified it in their prompt (otherwise letting `/safe-commit` run its standard SemVer analysis and consultation).
    - Follow `/safe-commit-loop` strictly as written—do not override, summarize, or duplicate its internal workflow.
    - Wait for the certified commit, tag (when applicable), and remote push to finish before delivering the final report.
    - If the user opted to skip Stage 3 in Step 1, omit `/safe-commit-loop`, record it as skipped in the final report, and end with a clear **Next Step** recommending `/safe-commit-loop` when ready.
@@ -45,6 +44,6 @@ Thin super-orchestrator that drives an implementation plan through the delivery 
 ## Rules
 
 - Always actively read and invoke `/fix-implementation-loop`, `/implementation-loop`, and `/safe-commit-loop` directly from their `SKILL.md` files; never rewrite, summarize, override, or duplicate their internal workflows, gates, or safety rules here.
-- Never substitute plain-text bullet confirmations for `ask_question` in Step 1.
+- Never substitute plain-text bullet confirmations for `ask_question` in Step 1, and never bundle conditional follow-up questions (such as SemVer bump selection) inside the Step 1 `ask_question` batch or ask about SemVer when Stage 3 is skipped.
 - Never skip a stage (except Stage 3 when the user opted out in Step 1) or advance to the next stage if the previous stage failed or halted.
 - Never run `git commit` or `git push` directly outside `/safe-commit-loop`, and never commit or push when the user opted to skip Stage 3.

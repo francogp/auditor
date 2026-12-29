@@ -155,6 +155,127 @@ if ($nvmRoot) {
     if ($env:Path -notlike "*$nvmRoot*") { $env:Path = "$nvmRoot;" + $env:Path }
 }
 
+function Backup-StaleNvmDirectory {
+    param(
+        [string]$DefaultNvmDir = $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "nvm" } else { "" }),
+        [string]$DefaultSymlinkDir = $(if ($env:NVM_SYMLINK) { $env:NVM_SYMLINK } else { "C:\nvm4w\nodejs" })
+    )
+
+    $backupDir = ""
+
+    if ($DefaultNvmDir) {
+        try {
+            $nvmItem = Get-Item -LiteralPath $DefaultNvmDir -Force -ErrorAction SilentlyContinue
+            if ($nvmItem -and -not ($nvmItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+                $hasNvmExe = Test-Path -LiteralPath (Join-Path $DefaultNvmDir "nvm.exe")
+                if (-not $hasNvmExe) {
+                    $entries = @(Get-ChildItem -LiteralPath $DefaultNvmDir -Force -ErrorAction SilentlyContinue)
+                    if ($entries.Count -gt 0) {
+                        $ts = Get-Date -Format "yyyyMMdd-HHmmss"
+                        $candidateBackup = "$DefaultNvmDir-backup-$ts-$PID"
+                        Move-Item -LiteralPath $DefaultNvmDir -Destination $candidateBackup -Force | Out-Null
+                        $backupDir = $candidateBackup
+                        Write-Host "  [BACKUP] Moved stale directory $DefaultNvmDir -> $backupDir before winget install." -ForegroundColor Yellow
+                    } else {
+                        Remove-Item -LiteralPath $DefaultNvmDir -Force | Out-Null
+                    }
+                }
+            }
+        } catch {
+            Write-Host "  [WARN] Could not prepare $DefaultNvmDir before NVM install: $_" -ForegroundColor Yellow
+        }
+    }
+
+    if ($DefaultSymlinkDir) {
+        try {
+            $symlinkItem = Get-Item -LiteralPath $DefaultSymlinkDir -Force -ErrorAction SilentlyContinue
+            if ($symlinkItem) {
+                $isReparse = [bool]($symlinkItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
+                if ($symlinkItem.PSIsContainer -and $isReparse) {
+                    [System.IO.Directory]::Delete($DefaultSymlinkDir)
+                    Write-Host "  [CLEANUP] Removed orphan junction $DefaultSymlinkDir before NVM install." -ForegroundColor Yellow
+                } elseif ($symlinkItem.PSIsContainer) {
+                    $symEntries = @(Get-ChildItem -LiteralPath $DefaultSymlinkDir -Force -ErrorAction SilentlyContinue)
+                    if ($symEntries.Count -eq 0) {
+                        Remove-Item -LiteralPath $DefaultSymlinkDir -Force | Out-Null
+                    }
+                }
+            }
+        } catch {
+            Write-Host "  [WARN] Could not clear $DefaultSymlinkDir before NVM install: $_" -ForegroundColor Yellow
+        }
+    }
+
+    return $backupDir
+}
+
+function Restore-BackedUpNodeVersions {
+    param(
+        [string]$BackupDir,
+        [string]$NvmRoot,
+        [string]$DefaultNvmDir = $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "nvm" } else { "" })
+    )
+
+    if (-not $BackupDir -or -not (Test-Path -LiteralPath $BackupDir)) {
+        return
+    }
+
+    try {
+        $hasInstalledNvm = $NvmRoot -and (Test-Path -LiteralPath (Join-Path $NvmRoot "nvm.exe"))
+        if ($hasInstalledNvm) {
+            Get-ChildItem -LiteralPath $BackupDir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^v\d+\.\d+\.\d+$' } | ForEach-Object {
+                $destVer = Join-Path $NvmRoot $_.Name
+                if (-not (Test-Path -LiteralPath $destVer)) {
+                    Move-Item -LiteralPath $_.FullName -Destination $destVer -Force | Out-Null
+                    Write-Host "  [RESTORE] Restored $($_.Name) into $NvmRoot." -ForegroundColor Green
+                }
+            }
+            Get-ChildItem -LiteralPath $BackupDir -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '.test-write-*' } | ForEach-Object {
+                Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue | Out-Null
+            }
+        } elseif ($DefaultNvmDir) {
+            $destEntries = if (Test-Path -LiteralPath $DefaultNvmDir) {
+                @(Get-ChildItem -LiteralPath $DefaultNvmDir -Force -ErrorAction SilentlyContinue)
+            } else {
+                $null
+            }
+
+            if ($null -eq $destEntries) {
+                Move-Item -LiteralPath $BackupDir -Destination $DefaultNvmDir -Force | Out-Null
+                Write-Host "  [RESTORE] Restored previous directory to $DefaultNvmDir." -ForegroundColor Yellow
+                return
+            }
+
+            if ($destEntries.Count -eq 0) {
+                Remove-Item -LiteralPath $DefaultNvmDir -Force | Out-Null
+                Move-Item -LiteralPath $BackupDir -Destination $DefaultNvmDir -Force | Out-Null
+                Write-Host "  [RESTORE] Restored previous directory to $DefaultNvmDir." -ForegroundColor Yellow
+                return
+            }
+
+            Get-ChildItem -LiteralPath $BackupDir -Force -ErrorAction SilentlyContinue | ForEach-Object {
+                $destChild = Join-Path $DefaultNvmDir $_.Name
+                if (-not (Test-Path -LiteralPath $destChild)) {
+                    Move-Item -LiteralPath $_.FullName -Destination $destChild -Force | Out-Null
+                }
+            }
+        } else {
+            return
+        }
+
+        $remaining = @(Get-ChildItem -LiteralPath $BackupDir -Force -ErrorAction SilentlyContinue)
+        if ($remaining.Count -eq 0) {
+            Remove-Item -LiteralPath $BackupDir -Force | Out-Null
+        } else {
+            Write-Host "  [WARN] Preserved remaining files in $BackupDir" -ForegroundColor Yellow
+        }
+    } catch {
+        Write-Host "  [WARN] Could not restore backed-up Node files from ${BackupDir}: $_" -ForegroundColor Yellow
+    }
+}
+
+$staleNvmBackupDir = ""
+
 if (-not $nvmRoot -and -not (Get-Command nvm -ErrorAction SilentlyContinue)) {
     $wingetCmd = if (Get-Command winget -ErrorAction SilentlyContinue) {
         "winget"
@@ -165,6 +286,7 @@ if (-not $nvmRoot -and -not (Get-Command nvm -ErrorAction SilentlyContinue)) {
     }
 
     if ($wingetCmd) {
+        $staleNvmBackupDir = Backup-StaleNvmDirectory
         $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
         $wingetArgs = "install CoreyButler.NVMforWindows --accept-source-agreements --accept-package-agreements"
 
@@ -218,23 +340,26 @@ if (-not $nvmRoot -and -not (Get-Command nvm -ErrorAction SilentlyContinue)) {
     }
 }
 
-if (-not $nvmRoot) {
-    $nvmRoot = "$env:LOCALAPPDATA\nvm"
-    if (-not (Test-Path $nvmRoot)) {
-        New-Item -ItemType Directory -Path $nvmRoot -Force | Out-Null
-    }
-} else {
-    # Check if nvmRoot has write permissions; otherwise fallback to user directory
+$useIsolatedFallback = -not $nvmRoot
+if (-not $useIsolatedFallback) {
+    # Check if nvmRoot has write permissions; otherwise fallback to isolated user directory
     try {
         $testFile = Join-Path $nvmRoot ".test-write-$PID"
         [System.IO.File]::WriteAllText($testFile, "test")
         Remove-Item -Path $testFile -Force -ErrorAction SilentlyContinue
     } catch {
-        $nvmRoot = "$env:LOCALAPPDATA\nvm"
-        if (-not (Test-Path $nvmRoot)) {
-            New-Item -ItemType Directory -Path $nvmRoot -Force | Out-Null
-        }
+        $useIsolatedFallback = $true
     }
+}
+if ($useIsolatedFallback) {
+    $nvmRoot = "$env:LOCALAPPDATA\auditor-node"
+    if (-not (Test-Path $nvmRoot)) {
+        New-Item -ItemType Directory -Path $nvmRoot -Force | Out-Null
+    }
+}
+
+if ($staleNvmBackupDir) {
+    Restore-BackedUpNodeVersions -BackupDir $staleNvmBackupDir -NvmRoot $nvmRoot
 }
 
 # 3. Ensure target directory for Node Symlink/Junction
