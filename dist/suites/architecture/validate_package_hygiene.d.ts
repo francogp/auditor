@@ -1,6 +1,6 @@
 import { AuditFinding } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
-export declare const PACKAGE_HYGIENE_RULES: readonly ["package-unused-dependency", "package-unlisted-dependency", "package-unused-binary", "package-lockfile-integrity"];
+export declare const PACKAGE_HYGIENE_RULES: readonly ["package-unused-dependency", "package-unlisted-dependency", "package-unused-binary", "package-lockfile-integrity", "package-unreviewed-install-scripts"];
 export type PackageHygieneRuleId = (typeof PACKAGE_HYGIENE_RULES)[number];
 export interface KnipIssueItem {
   readonly name: string;

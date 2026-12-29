@@ -1,6 +1,6 @@
 {
   "name": "@francogp/auditor",
-  "version": "10.27.3-build.20261229-102758",
+  "version": "10.27.4-build.20261229-105550",
   "description": "High-performance, generic static analysis and architecture audit engine with Antigravity AI skills and environment governance",
   "homepage": "https://github.com/francogp/auditor#readme",
   "bugs": {
@@ -129,7 +129,6 @@
     "access": "public"
   },
   "scripts": {
-    "prepare": "vp config",
     "check": "npm run auditor:lint",
     "check:fix": "npm run auditor:lint fix",
     "fmt": "vp fmt",

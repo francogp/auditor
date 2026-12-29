@@ -6,6 +6,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
 import { setAuditConfig, resetAuditConfig, defineAuditConfig } from '../src/core/auditConfig.ts';
 import {
+  parseNpmInstallScriptsOutput,
+  verifyInstallScriptsPolicy
+} from '../src/core/npmInstallScriptsPolicy.ts';
+import {
   ValidatePackageHygieneAuditor,
   parseKnipIssues,
   verifyLockfileIntegrity,
@@ -404,5 +408,93 @@ describe('tsconfigHasReferences', () => {
       '{\n  // project refs\n  "references": [{ "path": "./tsconfig.app.json" },],\n}\n'
     );
     expect(tsconfigHasReferences(tmpDir)).toBe(true);
+  });
+});
+
+describe('npm install-scripts policy & real runtime canary', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-install-scripts-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('parses pending allowScripts entries and ignores empty/invalid/non-pending output', () => {
+    expect(parseNpmInstallScriptsOutput('')).toEqual([]);
+    expect(parseNpmInstallScriptsOutput('not json')).toEqual([]);
+    expect(parseNpmInstallScriptsOutput('{"allowScripts":[]}')).toEqual([]);
+    expect(
+      parseNpmInstallScriptsOutput(
+        JSON.stringify({
+          allowScripts: [
+            { name: 'already-set', changes: [{ key: 'already-set@1.0.0', change: 'unchanged' }] },
+            {
+              name: '@parcel/watcher',
+              changes: [{ key: '@parcel/watcher@2.6.0', change: 'pending' }]
+            }
+          ]
+        })
+      )
+    ).toEqual([{ name: '@parcel/watcher', keys: ['@parcel/watcher@2.6.0'] }]);
+  });
+
+  it('detects, auto-fixes with npm install-scripts deny, and re-verifies clean compliance', () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify(
+        {
+          name: 'install-scripts-canary',
+          version: '1.0.0',
+          dependencies: { 'fake-script-pkg': '1.0.0' }
+        },
+        null,
+        2
+      )
+    );
+    const pkgDir = path.join(tmpDir, 'node_modules', 'fake-script-pkg');
+    fs.mkdirSync(pkgDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(pkgDir, 'package.json'),
+      JSON.stringify({
+        name: 'fake-script-pkg',
+        version: '1.0.0',
+        scripts: { install: 'echo hi' }
+      })
+    );
+
+    const detected = verifyInstallScriptsPolicy(tmpDir, false);
+    expect(detected).toHaveLength(1);
+    expect(detected[0]?.ruleId).toBe('package-unreviewed-install-scripts');
+    expect(detected[0]?.context).toBe('fake-script-pkg');
+    expect(detected[0]?.file).toBe('package.json');
+
+    const afterFix = verifyInstallScriptsPolicy(tmpDir, true);
+    expect(afterFix).toEqual([]);
+
+    const updatedPkg = JSON.parse(fs.readFileSync(path.join(tmpDir, 'package.json'), 'utf-8')) as {
+      allowScripts?: Record<string, boolean>;
+    };
+    expect(updatedPkg.allowScripts).toEqual({ 'fake-script-pkg': false });
+
+    expect(verifyInstallScriptsPolicy(tmpDir, false)).toEqual([]);
+  });
+
+  it('fails loudly when npm install-scripts exits non-zero', () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ name: 'eglobal-canary', version: '1.0.0' })
+    );
+    fs.mkdirSync(path.join(tmpDir, 'node_modules'), { recursive: true });
+    process.env.npm_config_global = 'true';
+    try {
+      expect(() => verifyInstallScriptsPolicy(tmpDir, false)).toThrow(
+        /npm install-scripts ls --json/
+      );
+    } finally {
+      delete process.env.npm_config_global;
+    }
   });
 });

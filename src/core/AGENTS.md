@@ -180,6 +180,7 @@ Architecture & Tooling Engineers.
 - [`markdownReport.ts`](./markdownReport.ts): Comprehensive Markdown audit report generator.
 - [`markdownVersionValidator.ts`](./markdownVersionValidator.ts): Project SemVer and `@francogp/auditor` release version validator and auto-fixer across Markdown documentation.
 - [`npmCommandUtils.ts`](./npmCommandUtils.ts): Centralized utilities for loading package scripts, detecting built-ins, extracting npm/npx command invocations, and validating commands across documentation and executable scripts.
+- [`npmInstallScriptsPolicy.ts`](./npmInstallScriptsPolicy.ts): npm 12+ `allowScripts` policy parser and `npm install-scripts ls`/`deny` runner used by `validate_package_hygiene`.
 - [`npmrcAllowGit.ts`](./npmrcAllowGit.ts): Idempotent `.npmrc` `allow-git=all` writer (npm 12+ blocks git dependencies by default); used by `auditBootstrap.ts` and `auditor-update`.
 - [`packageJson.ts`](./packageJson.ts): Canonical package.json caching, reading, dependency lookup (`hasPackageDependency`), and DTO provider.
 - [`packageScriptRegistry.ts`](./packageScriptRegistry.ts): Centralized registry for recommended package scripts, collision detection, and command requirements declared across sub-auditors and extensions.

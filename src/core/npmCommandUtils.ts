@@ -41,6 +41,7 @@ export const VALID_NPM_BUILTINS: ReadonlySet<string> = new Set([
   'init',
   'install',
   'install-ci-test',
+  'install-scripts',
   'install-test',
   'link',
   'll',

@@ -39,6 +39,7 @@ const VALID_NPM_BUILTINS = /* @__PURE__ */ new Set([
 	"init",
 	"install",
 	"install-ci-test",
+	"install-scripts",
 	"install-test",
 	"link",
 	"ll",

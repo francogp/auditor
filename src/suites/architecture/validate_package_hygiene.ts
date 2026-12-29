@@ -14,6 +14,7 @@ import {
   getEffectiveScannableRoots,
   createRuleCapabilities
 } from '../../core/auditorBase.ts';
+import { verifyInstallScriptsPolicy } from '../../core/npmInstallScriptsPolicy.ts';
 import { getPackageJson } from '../../core/packageJson.ts';
 import { toPosixRelative, normalizePosixPath } from '../../core/safePath.ts';
 import { safeReadFileSync, safeJsonParse, safeRmSync, tryOrNull } from '../../core/safeUtils.ts';
@@ -25,7 +26,8 @@ export const PACKAGE_HYGIENE_RULES = [
   'package-unused-dependency',
   'package-unlisted-dependency',
   'package-unused-binary',
-  'package-lockfile-integrity'
+  'package-lockfile-integrity',
+  'package-unreviewed-install-scripts'
 ] as const;
 export type PackageHygieneRuleId = (typeof PACKAGE_HYGIENE_RULES)[number];
 
@@ -452,7 +454,7 @@ export class ValidatePackageHygieneAuditor extends BaseAuditor<PackageHygieneRul
     const effectiveRoot = options.projectRoot ?? process.cwd();
     super({
       ruleFixers: {},
-      fixableRuleIds: ['package-unused-dependency'],
+      fixableRuleIds: ['package-unused-dependency', 'package-unreviewed-install-scripts'],
       usesThirdPartyTool: true,
       requiredPermissions: ['--allow-child-process'],
       thirdPartyToolPolicy: {
@@ -484,7 +486,8 @@ export class ValidatePackageHygieneAuditor extends BaseAuditor<PackageHygieneRul
         'package-unused-dependency': 'Unused dependency in package',
         'package-unlisted-dependency': 'Undeclared phantom dependency',
         'package-unused-binary': 'Unreferenced binary or script',
-        'package-lockfile-integrity': 'Corrupted or insecure lockfile'
+        'package-lockfile-integrity': 'Corrupted or insecure lockfile',
+        'package-unreviewed-install-scripts': 'Unreviewed npm install scripts'
       },
       ruleRemediations: {
         'package-unused-dependency':
@@ -514,7 +517,14 @@ export class ValidatePackageHygieneAuditor extends BaseAuditor<PackageHygieneRul
           '2. Diagnosis: Check discrepancies between installed packages and declarations in `package.json`.\n' +
           '3. Canonical Solution: Run `npm install` to regenerate and cleanly synchronize the lockfile without breaking dependency contracts.\n' +
           '4. Example / Auto-fix command:\n' +
-          '   `npm install`'
+          '   `npm install`',
+        'package-unreviewed-install-scripts':
+          '📖 REMEDIATION GUIDE: package-unreviewed-install-scripts\n' +
+          '1. Root Cause: Installed packages declare lifecycle scripts not yet reviewed in `package.json#allowScripts`, causing npm 12+ install-scripts warnings.\n' +
+          '2. Diagnosis: Run `npm install-scripts ls` to list unreviewed packages.\n' +
+          '3. Canonical Solution: Run `npm run auditor:fix` to record default-deny (`false`) via `npm install-scripts deny`, or `npm install-scripts approve <pkg>` if needed.\n' +
+          '4. Example / Auto-fix command:\n' +
+          '   `npm run auditor:fix`'
       },
       coverage: {
         include: ['package.json', 'package-lock.json']
@@ -544,6 +554,21 @@ export class ValidatePackageHygieneAuditor extends BaseAuditor<PackageHygieneRul
           col: lf.col,
           context: lf.context,
           message: lf.message
+        });
+      }
+    });
+
+    this.runSubAuditorSync('package-unreviewed-install-scripts', () => {
+      const scriptFindings = verifyInstallScriptsPolicy(this.projectRoot, this.isFixActive());
+      for (const sf of scriptFindings) {
+        this.addViolation({
+          ruleId: sf.ruleId as PackageHygieneRuleId,
+          severity: sf.severity,
+          file: sf.file,
+          line: sf.line,
+          col: sf.col,
+          context: sf.context,
+          message: sf.message
         });
       }
     });
