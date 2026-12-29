@@ -25,6 +25,13 @@ export interface ValidateModernWebGuidanceOptions {
   readonly projectRoot?: string;
   readonly homeDir?: string;
   readonly extraPluginRoots?: readonly string[];
+  readonly disableGlobalBin?: boolean;
+  readonly disableNpmExec?: boolean;
+}
+export interface CachedNpxCliMatch {
+  readonly cli: string;
+  readonly pkgRoot: string;
+  readonly version: string;
 }
 /**
  * Discovers the official modern-web-guidance plugin across IDE homes and project-local skill directories.
@@ -44,13 +51,18 @@ export declare function resolveGuideBaselineMaturity(guideId: string, options?: 
  * Builds npm exec arguments using `-c` so npm never intercepts forwarded flags such as `--help`.
  */
 export declare function buildNpmExecArgs(pkgVersion: string, args: readonly string[]): string[];
-export declare function findCachedNpxCli(homeDir: string, expectedVersion: string): {
-  readonly cli: string;
-  readonly pkgRoot: string;
-} | null;
+/**
+ * Selects the best Windows-executable binary from `where` output lines,
+ * ranking `.cmd` -> `.bat` -> `.exe` and excluding `.ps1` / extensionless POSIX shims.
+ */
+export declare function selectWindowsBinaryCandidate(lines: readonly string[]): string | null;
+export declare function collectNpxCacheRoots(homeDir: string): readonly string[];
+export declare function findCachedNpxCli(homeDir: string, expectedVersion: string): CachedNpxCliMatch | null;
 export declare class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuidanceRuleId> {
   private readonly homeDir?;
   private readonly extraPluginRoots;
+  private readonly disableGlobalBin;
+  private readonly disableNpmExec;
   private cachedReadiness;
   constructor(options?: ValidateModernWebGuidanceOptions);
   private evaluateReadiness;

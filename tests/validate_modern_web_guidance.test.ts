@@ -24,7 +24,10 @@ import {
   resolveGuideBaselineMaturity,
   MIN_MODERN_WEB_GUIDANCE_VERSION,
   buildNpmExecArgs,
+  collectNpxCacheRoots,
   findCachedNpxCli,
+  selectWindowsBinaryCandidate,
+  type CachedNpxCliMatch,
   type BaselineMaturity
 } from '../src/suites/architecture/validate_modern_web_guidance.ts';
 
@@ -380,7 +383,9 @@ describe('ValidateModernWebGuidanceAuditor', () => {
 
     const auditor = new ValidateModernWebGuidanceAuditor({
       projectRoot: tempRoot,
-      homeDir: fakeHome
+      homeDir: fakeHome,
+      disableGlobalBin: true,
+      disableNpmExec: true
     });
     const res = await auditor.audit();
     expect(res.findings).toHaveLength(1);
@@ -397,12 +402,18 @@ describe('ValidateModernWebGuidanceAuditor', () => {
 
     const auditor = new ValidateModernWebGuidanceAuditor({
       projectRoot: tempRoot,
-      homeDir: fakeHome
+      homeDir: fakeHome,
+      disableGlobalBin: true,
+      disableNpmExec: true
     });
     const res = await auditor.audit();
     expect(res.findings).toHaveLength(1);
     expect(res.findings[0]?.ruleId).toBe('modern-web-guidance-setup-check');
     expect(res.findings[0]?.severity).toBe('warning');
+    expect(res.findings[0]?.message).toContain('modern-web-guidance@1.0.4');
+    expect(res.findings[0]?.message).toContain(
+      'npm exec --yes --package=modern-web-guidance@1.0.4'
+    );
   });
 
   it('runs real legacy-scan, reports Widely available patterns, drops Newly/Limited, and respects exemptions', async () => {
@@ -889,10 +900,181 @@ describe('ValidateModernWebGuidanceAuditor', () => {
       const cliPath = path.join(cliDir, 'modern-web.mjs');
       fs.writeFileSync(cliPath, '// mock cli\n', 'utf-8');
 
-      const found = findCachedNpxCli(fakeHome, '1.0.5');
+      const found: CachedNpxCliMatch | null = findCachedNpxCli(fakeHome, '1.0.5');
       expect(found?.cli).toBe(cliPath);
+      expect(found?.version).toBe('1.0.5');
     } finally {
       fs.rmSync(fakeHome, { recursive: true, force: true });
     }
+  });
+
+  it('collectNpxCacheRoots always includes Windows AppData Local and Roaming _npx paths under homeDir', () => {
+    const prevLocalAppData = process.env['LOCALAPPDATA'];
+    const prevAppData = process.env['APPDATA'];
+    delete process.env['LOCALAPPDATA'];
+    delete process.env['APPDATA'];
+    const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'mwg-roots-home-'));
+    try {
+      const roots = collectNpxCacheRoots(fakeHome);
+      expect(roots).toContain(path.join(fakeHome, '.npm', '_npx'));
+      expect(roots).toContain(path.join(fakeHome, 'AppData', 'Local', 'npm-cache', '_npx'));
+      expect(roots).toContain(path.join(fakeHome, 'AppData', 'Roaming', 'npm-cache', '_npx'));
+    } finally {
+      if (prevLocalAppData !== undefined) process.env['LOCALAPPDATA'] = prevLocalAppData;
+      if (prevAppData !== undefined) process.env['APPDATA'] = prevAppData;
+      fs.rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it('findCachedNpxCli prioritizes exact version across roots, falls back to >= 1.0.4, and rejects < 1.0.4 or non-string versions', () => {
+    const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'mwg-npx-fallback-'));
+    try {
+      const stageCachedVersion = (npxRoot: string, hashDir: string, version: unknown): string => {
+        const pkgBase = path.join(npxRoot, hashDir, 'node_modules', 'modern-web-guidance');
+        const cliDir = path.join(pkgBase, 'skills', 'modern-web-guidance');
+        fs.mkdirSync(cliDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(pkgBase, 'package.json'),
+          JSON.stringify({ name: 'modern-web-guidance', version }),
+          'utf8'
+        );
+        const cliPath = path.join(cliDir, 'modern-web.mjs');
+        fs.writeFileSync(cliPath, '// mock cli\n', 'utf8');
+        return cliPath;
+      };
+
+      const firstRoot = path.join(fakeHome, '.npm', '_npx');
+      const localRoot = path.join(fakeHome, 'AppData', 'Local', 'npm-cache', '_npx');
+
+      // Non-string and too-old versions must be ignored
+      stageCachedVersion(firstRoot, 'bad_type', 105);
+      stageCachedVersion(firstRoot, 'old_ver', '0.9.0');
+      expect(findCachedNpxCli(fakeHome, '1.0.5')).toBeNull();
+
+      // Compatible 1.0.4 in first root acts as fallback when plugin asks for 1.0.5
+      const cli104 = stageCachedVersion(firstRoot, 'hash_104', '1.0.4');
+      const fallbackMatch = findCachedNpxCli(fakeHome, '1.0.5');
+      expect(fallbackMatch?.cli).toBe(cli104);
+      expect(fallbackMatch?.version).toBe('1.0.4');
+
+      // Exact 1.0.5 in a later root wins over 1.0.4 in an earlier root
+      const cli105 = stageCachedVersion(localRoot, 'hash_105', '1.0.5');
+      const exactMatch = findCachedNpxCli(fakeHome, '1.0.5');
+      expect(exactMatch?.cli).toBe(cli105);
+      expect(exactMatch?.version).toBe('1.0.5');
+    } finally {
+      fs.rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it('selectWindowsBinaryCandidate ranks .cmd > .bat > .exe and ignores .ps1 and extensionless shims', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mwg-win-bin-'));
+    try {
+      const shimNoExt = path.join(tempDir, 'modern-web-guidance');
+      const shimPs1 = path.join(tempDir, 'modern-web-guidance.ps1');
+      const binExe = path.join(tempDir, 'modern-web-guidance.exe');
+      const binBat = path.join(tempDir, 'modern-web-guidance.bat');
+      const binCmd = path.join(tempDir, 'modern-web-guidance.cmd');
+      for (const file of [shimNoExt, shimPs1, binExe, binBat, binCmd]) {
+        fs.writeFileSync(file, 'echo ok\n', 'utf8');
+      }
+
+      // Only POSIX shim + .ps1 -> null on Windows
+      expect(selectWindowsBinaryCandidate([shimNoExt, shimPs1])).toBeNull();
+      // .exe beats .ps1 and extensionless
+      expect(selectWindowsBinaryCandidate([shimNoExt, shimPs1, binExe])).toBe(binExe);
+      // .bat beats .exe
+      expect(selectWindowsBinaryCandidate([shimNoExt, binExe, binBat])).toBe(binBat);
+      // .cmd beats .bat and .exe
+      expect(selectWindowsBinaryCandidate([shimNoExt, shimPs1, binExe, binBat, binCmd])).toBe(
+        binCmd
+      );
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  async function runSkillOnlyPluginCanary(opts: {
+    readonly npxHashDir: string;
+    readonly npxVersion: string;
+  }) {
+    const pluginRoot = path.join(fakeHome, '.gemini/config/plugins/modern-web-guidance-plugin');
+    fs.mkdirSync(path.join(pluginRoot, 'skills', 'modern-web-guidance'), { recursive: true });
+    fs.writeFileSync(
+      path.join(pluginRoot, 'plugin.json'),
+      JSON.stringify({ name: 'modern-web-guidance-plugin', version: '1.0.5' }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(pluginRoot, 'skills', 'modern-web-guidance', 'SKILL.md'),
+      '# Skill v1.0.5\n',
+      'utf8'
+    );
+
+    const npxPkgRoot = path.join(
+      fakeHome,
+      'AppData',
+      'Local',
+      'npm-cache',
+      '_npx',
+      opts.npxHashDir,
+      'node_modules',
+      'modern-web-guidance'
+    );
+    stageSelfContainedPlugin(npxPkgRoot, { version: opts.npxVersion });
+    fs.writeFileSync(
+      path.join(npxPkgRoot, 'package.json'),
+      JSON.stringify({ name: 'modern-web-guidance', version: opts.npxVersion }),
+      'utf8'
+    );
+
+    fs.mkdirSync(path.join(tempRoot, 'src/components'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, 'src/components/LegacyWidget.ts'),
+      "export const ev = document.createEvent('Event');\n",
+      'utf8'
+    );
+    writeProjectConfig(tempRoot, { webRoots: ['src/components'] });
+
+    const auditor = new ValidateModernWebGuidanceAuditor({
+      projectRoot: tempRoot,
+      homeDir: fakeHome,
+      disableGlobalBin: true,
+      disableNpmExec: true
+    });
+    const res = await auditor.audit();
+    const setupWarnings = res.findings.filter(
+      (f) => f.ruleId === 'modern-web-guidance-setup-check'
+    );
+    const legacyFindings = res.findings.filter((f) => f.ruleId === 'modern-web-legacy-pattern');
+
+    expect(setupWarnings).toHaveLength(0);
+    expect(legacyFindings).toHaveLength(1);
+    expect(legacyFindings[0]?.message).toContain('js/create-event');
+  }
+
+  it('canary: IDE plugin 1.0.5 without CLI uses cached _npx 1.0.4 CLI with zero setup warnings', async () => {
+    await runSkillOnlyPluginCanary({ npxHashDir: 'cache104', npxVersion: '1.0.4' });
+  });
+
+  it('canary: falls back cleanly to cached _npx CLI when primary localBin exits non-zero', async () => {
+    const localCliDir = path.join(
+      tempRoot,
+      'node_modules',
+      'modern-web-guidance',
+      'skills',
+      'modern-web-guidance'
+    );
+    fs.mkdirSync(localCliDir, { recursive: true });
+    const markerPath = path.join(tempRoot, 'primary-attempted.txt');
+    const brokenCli = path.join(localCliDir, 'modern-web.mjs');
+    fs.writeFileSync(
+      brokenCli,
+      `import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(markerPath)}, 'attempted', 'utf8');\nprocess.exit(2);\n`,
+      'utf8'
+    );
+
+    await runSkillOnlyPluginCanary({ npxHashDir: 'cache105', npxVersion: '1.0.5' });
+    expect(fs.existsSync(markerPath)).toBe(true);
   });
 });

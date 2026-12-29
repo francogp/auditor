@@ -52,6 +52,14 @@ export interface ValidateModernWebGuidanceOptions {
   readonly projectRoot?: string;
   readonly homeDir?: string;
   readonly extraPluginRoots?: readonly string[];
+  readonly disableGlobalBin?: boolean;
+  readonly disableNpmExec?: boolean;
+}
+
+export interface CachedNpxCliMatch {
+  readonly cli: string;
+  readonly pkgRoot: string;
+  readonly version: string;
 }
 
 interface LegacyScanVerifierRubric {
@@ -116,6 +124,7 @@ interface ReadinessEvaluation {
 }
 
 const SUBPROCESS_TIMEOUT_MS = 30_000;
+const NPM_EXEC_TIMEOUT_MS = 90_000;
 const PATH_PROBE_TIMEOUT_MS = 5_000;
 const FALLBACK_MATURITY: BaselineMaturity = 'newly';
 
@@ -327,10 +336,17 @@ function runRunnerCommand(
       }
     );
   } else if (runner.kind === 'global-bin') {
-    proc = childProcess.spawnSync(runner.binPath, [...args], {
+    const needsShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(runner.binPath);
+    const binCommand =
+      needsShell && /\s/.test(runner.binPath) ? `"${runner.binPath}"` : runner.binPath;
+    const spawnArgs = needsShell
+      ? args.map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg))
+      : [...args];
+    proc = childProcess.spawnSync(binCommand, spawnArgs, {
       cwd: projectRoot,
       encoding: 'utf-8',
-      shell: false,
+      shell: needsShell,
+      windowsHide: true,
       maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES,
       timeout: SUBPROCESS_TIMEOUT_MS
     });
@@ -340,7 +356,7 @@ function runRunnerCommand(
       cwd: projectRoot,
       encoding: 'utf-8',
       maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES,
-      timeout: SUBPROCESS_TIMEOUT_MS
+      timeout: NPM_EXEC_TIMEOUT_MS
     });
   }
   return {
@@ -351,29 +367,57 @@ function runRunnerCommand(
   };
 }
 
+/**
+ * Selects the best Windows-executable binary from `where` output lines,
+ * ranking `.cmd` -> `.bat` -> `.exe` and excluding `.ps1` / extensionless POSIX shims.
+ */
+export function selectWindowsBinaryCandidate(lines: readonly string[]): string | null {
+  const existing = lines
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !/\.ps1$/i.test(line) && fs.existsSync(line));
+
+  const priorityPatterns = [/\.cmd$/i, /\.bat$/i, /\.exe$/i];
+  for (const pattern of priorityPatterns) {
+    const match = existing.find((line) => pattern.test(line));
+    if (match) return match;
+  }
+  return null;
+}
+
 function findBinaryOnPath(binName: string): string | null {
   const cmd = process.platform === 'win32' ? 'where' : 'which';
   const probe = tryOrNull(() =>
     childProcess.spawnSync(cmd, [binName], {
       encoding: 'utf-8',
       shell: false,
+      windowsHide: true,
       timeout: PATH_PROBE_TIMEOUT_MS
     })
   );
   if (!probe || probe.status !== 0 || !probe.stdout) return null;
-  const firstLine = probe.stdout.split(/\r?\n/)[0]?.trim();
-  return firstLine && fs.existsSync(firstLine) ? firstLine : null;
+  const lines = probe.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (process.platform === 'win32') {
+    return selectWindowsBinaryCandidate(lines);
+  }
+  return lines.find((line) => fs.existsSync(line)) ?? null;
 }
 
-function collectNpxCacheRoots(homeDir: string): readonly string[] {
-  const candidates: string[] = [path.join(homeDir, '.npm', '_npx')];
+export function collectNpxCacheRoots(homeDir: string): readonly string[] {
+  const candidates: string[] = [
+    path.join(homeDir, '.npm', '_npx'),
+    path.join(homeDir, 'AppData', 'Local', 'npm-cache', '_npx'),
+    path.join(homeDir, 'AppData', 'Roaming', 'npm-cache', '_npx')
+  ];
   if (homeDir === os.homedir()) {
     const npmCacheEnv = process.env['npm_config_cache']?.trim();
     if (npmCacheEnv) candidates.push(path.join(npmCacheEnv, '_npx'));
     const localAppData = process.env['LOCALAPPDATA']?.trim();
     if (localAppData) candidates.push(path.join(localAppData, 'npm-cache', '_npx'));
-  } else {
-    candidates.push(path.join(homeDir, 'AppData', 'Local', 'npm-cache', '_npx'));
+    const appData = process.env['APPDATA']?.trim();
+    if (appData) candidates.push(path.join(appData, 'npm-cache', '_npx'));
   }
   return Array.from(new Set(candidates));
 }
@@ -381,7 +425,8 @@ function collectNpxCacheRoots(homeDir: string): readonly string[] {
 export function findCachedNpxCli(
   homeDir: string,
   expectedVersion: string
-): { readonly cli: string; readonly pkgRoot: string } | null {
+): CachedNpxCliMatch | null {
+  let bestFallback: CachedNpxCliMatch | null = null;
   for (const npxRoot of collectNpxCacheRoots(homeDir)) {
     const entries = tryOrNull(() =>
       fs.existsSync(npxRoot) ? fs.readdirSync(npxRoot, { withFileTypes: true }) : []
@@ -394,70 +439,85 @@ export function findCachedNpxCli(
       const pkgJsonRaw = safeReadFileSync(path.join(pkgBase, 'package.json'));
       if (!pkgJsonRaw) continue;
       const pkg = safeJsonParse<{ version?: unknown }>(pkgJsonRaw);
-      if (pkg?.version !== expectedVersion) continue;
+      if (typeof pkg?.version !== 'string' || pkg.version.trim().length === 0) continue;
+      const pkgVersion = pkg.version.trim();
       const pkgRoot = path.join(pkgBase, 'skills', 'modern-web-guidance');
       const cli = path.join(pkgRoot, 'modern-web.mjs');
-      if (fs.existsSync(cli)) {
-        return { cli, pkgRoot };
+      if (!fs.existsSync(cli)) continue;
+      if (pkgVersion === expectedVersion) {
+        return { cli, pkgRoot, version: pkgVersion };
+      }
+      if (compareSemverTuples(pkgVersion, MIN_MODERN_WEB_GUIDANCE_VERSION) >= 0) {
+        if (!bestFallback || compareSemverTuples(pkgVersion, bestFallback.version) > 0) {
+          bestFallback = { cli, pkgRoot, version: pkgVersion };
+        }
       }
     }
   }
-  return null;
+  return bestFallback;
 }
 
-function resolveRuntimeRunner(
+function resolveRuntimeRunners(
   projectRoot: string,
   plugin: DiscoveredModernWebPlugin,
-  homeDir: string
-): ResolvedCliRunner | null {
+  homeDir: string,
+  options: { readonly disableGlobalBin: boolean; readonly disableNpmExec: boolean }
+): readonly ResolvedCliRunner[] {
+  const runners: ResolvedCliRunner[] = [];
+  const seenScriptPaths = new Set<string>();
+  const addNodeScript = (
+    binPath: string,
+    packageRoot: string | null,
+    version: string | null
+  ): void => {
+    const resolved = path.resolve(binPath);
+    if (seenScriptPaths.has(resolved)) return;
+    seenScriptPaths.add(resolved);
+    runners.push({ kind: 'node-script', binPath, packageRoot, version });
+  };
+
   if (plugin.bundledCliPath) {
-    return {
-      kind: 'node-script',
-      binPath: plugin.bundledCliPath,
-      packageRoot: plugin.packageRoot,
-      version: plugin.version
-    };
+    addNodeScript(plugin.bundledCliPath, plugin.packageRoot, plugin.version);
   }
-  const localBin = tryOrNull(() => resolveNodeModuleBin(projectRoot, 'modern-web-guidance'));
-  if (localBin && fs.existsSync(localBin)) {
+  const localBin = tryOrNull(() =>
+    resolveNodeModuleBin(
+      projectRoot,
+      'modern-web-guidance/skills/modern-web-guidance/modern-web.mjs'
+    )
+  );
+  if (localBin && fs.existsSync(localBin) && fs.statSync(localBin).isFile()) {
     const pkgRoot = path.resolve(
       projectRoot,
       'node_modules/modern-web-guidance/skills/modern-web-guidance'
     );
-    return {
-      kind: 'node-script',
-      binPath: localBin,
-      packageRoot: fs.existsSync(pkgRoot) ? pkgRoot : null,
-      version: plugin.version
-    };
+    addNodeScript(localBin, fs.existsSync(pkgRoot) ? pkgRoot : null, plugin.version);
   }
-  const globalBin = findBinaryOnPath('modern-web-guidance');
-  if (globalBin) {
-    return {
-      kind: 'global-bin',
-      binPath: globalBin,
-      packageRoot: null,
-      version: plugin.version
-    };
+  if (!options.disableGlobalBin) {
+    const globalBin = findBinaryOnPath('modern-web-guidance');
+    if (globalBin) {
+      runners.push({
+        kind: 'global-bin',
+        binPath: globalBin,
+        packageRoot: null,
+        version: plugin.version
+      });
+    }
   }
-  if (plugin.version) {
+  if (plugin.version !== null) {
     const cached = findCachedNpxCli(homeDir, plugin.version);
     if (cached) {
-      return {
-        kind: 'node-script',
-        binPath: cached.cli,
-        packageRoot: cached.pkgRoot,
-        version: plugin.version
-      };
+      addNodeScript(cached.cli, cached.pkgRoot, cached.version);
     }
-    return {
-      kind: 'npm-exec',
-      binPath: 'npm',
-      packageRoot: null,
-      version: plugin.version
-    };
+    if (!options.disableNpmExec) {
+      runners.push({
+        kind: 'npm-exec',
+        binPath: 'npm',
+        packageRoot: null,
+        version: plugin.version
+      });
+    }
   }
-  return null;
+  return runners;
 }
 
 function isPathInsideDir(targetPath: string, baseDir: string): boolean {
@@ -515,6 +575,8 @@ function formatLegacyPatternMessage(finding: FlattenedLegacyFinding): string {
 export class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuidanceRuleId> {
   private readonly homeDir?: string;
   private readonly extraPluginRoots: readonly string[];
+  private readonly disableGlobalBin: boolean;
+  private readonly disableNpmExec: boolean;
   private cachedReadiness: ReadinessEvaluation | null = null;
 
   public constructor(options: ValidateModernWebGuidanceOptions = {}) {
@@ -572,9 +634,9 @@ export class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuida
       },
       ruleRemediations: {
         'modern-web-guidance-setup-check': [
-          '1. Root Cause: The official modern-web-guidance IDE plugin is missing, outdated, or its CLI is unreachable.',
-          '2. Diagnosis: Check installed IDE plugin manifests (~/.gemini/config/plugins/modern-web-guidance-plugin) and CLI --help probe.',
-          '3. Canonical Solution: Install or update the official modern-web-guidance plugin in your IDE (or commit .agents/skills/modern-web-guidance/SKILL.md with a compatible CLI binary).',
+          '1. Root Cause: The official modern-web-guidance CLI runtime is unreachable, failed the --help probe, or the local skill lacks a plugin.json version.',
+          '2. Diagnosis: Check installed IDE plugin manifests (~/.gemini/config/plugins/modern-web-guidance-plugin) and _npx CLI warm-up cache.',
+          '3. Canonical Solution: Warm the _npx CLI cache or install the official modern-web-guidance plugin (v1.0.4+): npm exec --yes --package=modern-web-guidance@1.0.5 -c "modern-web-guidance legacy-scan --help --telemetry=false"',
           '4. Example / Command: npm run auditor:modern-web-guidance'
         ].join('\n'),
         'modern-web-legacy-pattern': [
@@ -597,6 +659,8 @@ export class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuida
     });
     this.homeDir = options.homeDir;
     this.extraPluginRoots = options.extraPluginRoots ?? [];
+    this.disableGlobalBin = options.disableGlobalBin ?? false;
+    this.disableNpmExec = options.disableNpmExec ?? false;
   }
 
   private evaluateReadiness(config: AuditEngineConfig): ReadinessEvaluation {
@@ -645,8 +709,11 @@ export class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuida
       return this.cachedReadiness;
     }
 
-    const runner = resolveRuntimeRunner(this.projectRoot, plugin, this.homeDir ?? os.homedir());
-    if (!runner) {
+    const runners = resolveRuntimeRunners(this.projectRoot, plugin, this.homeDir ?? os.homedir(), {
+      disableGlobalBin: this.disableGlobalBin,
+      disableNpmExec: this.disableNpmExec
+    });
+    if (runners.length === 0) {
       this.cachedReadiness = {
         ready: false,
         notApplicableReason: 'No compatible modern-web-guidance CLI runtime found',
@@ -656,26 +723,32 @@ export class ValidateModernWebGuidanceAuditor extends BaseAuditor<ModernWebGuida
       return this.cachedReadiness;
     }
 
-    const helpProbe = runRunnerCommand(
-      runner,
-      ['legacy-scan', '--help', '--telemetry=false'],
-      this.projectRoot
-    );
-    if (helpProbe.error || helpProbe.status !== 0 || !helpProbe.stdout.includes('--json')) {
+    const runnerFailures: string[] = [];
+    for (const runner of runners) {
+      const helpProbe = runRunnerCommand(
+        runner,
+        ['legacy-scan', '--help', '--telemetry=false'],
+        this.projectRoot
+      );
+      if (!helpProbe.error && helpProbe.status === 0 && helpProbe.stdout.includes('--json')) {
+        this.cachedReadiness = { ready: true, runner };
+        return this.cachedReadiness;
+      }
       const detail = helpProbe.error
         ? helpProbe.error.message
         : helpProbe.status !== 0
           ? `exit ${helpProbe.status}${helpProbe.stderr.trim() ? `: ${helpProbe.stderr.trim().split(/\r?\n/)[0]}` : ''}`
           : 'missing --json flag in legacy-scan help output';
-      this.cachedReadiness = {
-        ready: false,
-        notApplicableReason: 'modern-web-guidance CLI compatibility probe failed',
-        setupWarning: `modern-web-guidance CLI is unreachable or incompatible with legacy-scan --json (${detail}); update the plugin in your IDE.`
-      };
-      return this.cachedReadiness;
+      runnerFailures.push(`${runner.kind} (${detail})`);
     }
 
-    this.cachedReadiness = { ready: true, runner };
+    const diagnosticVersion = plugin.version ?? MIN_MODERN_WEB_GUIDANCE_VERSION;
+    const warmupCommand = `npm exec --yes --package=modern-web-guidance@${diagnosticVersion} -c "modern-web-guidance legacy-scan --help --telemetry=false"`;
+    this.cachedReadiness = {
+      ready: false,
+      notApplicableReason: 'modern-web-guidance CLI compatibility probe failed',
+      setupWarning: `modern-web-guidance CLI is unreachable or incompatible with legacy-scan --json [attempted: ${runnerFailures.join('; ')}]. Run "${warmupCommand}" to verify or warm the _npx CLI cache.`
+    };
     return this.cachedReadiness;
   }
 
