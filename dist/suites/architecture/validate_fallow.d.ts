@@ -9,7 +9,7 @@
  *   3. Dead code, unused exports, files, dependencies, and circular dependencies.
  *   4. Structural complexity and refactoring targets enforcement.
  */
-import { CheckFinding, DuplicationFinding, HealthReportFinding, SecurityReportFinding, WorkspaceDiagnostic } from "fallow/types";
+import { CheckFinding, DuplicationFinding, ErrorOutput, HealthReportFinding, SecurityReportFinding, WorkspaceDiagnostic } from "fallow/types";
 import { AuditFallowDuplicatesConfig, FallowTargetPriority, FallowTargetPriorityNamed } from "../../core/auditConfigTypes.js";
 import { RemediationPhaseId } from "../../core/remediationPhases.js";
 import { AuditorRuleCapabilities, FindingSeverity } from "../../core/auditContract.js";
@@ -37,13 +37,9 @@ export interface FallowTarget {
   readonly recommendation?: string;
   readonly category?: string;
 }
-export interface FallowGateOutcome {
-  readonly status: string;
-  readonly enforced?: boolean;
-  readonly threshold_label?: string;
-}
 export interface FallowAuditData {
   readonly kind?: string;
+  readonly elapsed_ms?: number;
   readonly findings?: ReadonlyArray<CheckFinding | DuplicationFinding | HealthReportFinding | SecurityReportFinding>;
   readonly dead_code?: {
     readonly findings?: readonly CheckFinding[];
@@ -55,7 +51,6 @@ export interface FallowAuditData {
   };
   readonly workspace_diagnostics?: readonly WorkspaceDiagnostic[];
   readonly targets?: readonly FallowTarget[];
-  readonly gate_outcomes?: Record<string, FallowGateOutcome>;
 }
 export interface FallowFindingItem {
   readonly file: string;
@@ -66,7 +61,7 @@ export interface FallowFindingItem {
   readonly severity: FindingSeverity;
 }
 export declare const FALLOW_RUNTIME_COMPANIONS: ReadonlySet<string>;
-export declare function mapFallowJson(command: string, data: FallowAuditData, projectRoot?: string): FallowFindingItem[];
+export declare function mapFallowJson(command: string, data: FallowAuditData | ErrorOutput, projectRoot?: string): FallowFindingItem[];
 export type FallowDuplicationMode = NonNullable<AuditFallowDuplicatesConfig['mode']>;
 /**
  * Translates auditor config mode names to the CLI `--mode` flags accepted by Fallow 4.x
@@ -74,8 +69,8 @@ export type FallowDuplicationMode = NonNullable<AuditFallowDuplicatesConfig['mod
  */
 export declare function toFallowCliDuplicationMode(mode: FallowDuplicationMode): 'exact' | 'structural' | 'loose';
 /**
- * Builds deterministic CLI arguments for Fallow 4+ subcommands using `--format json`
- * and `--no-baseline` (on baseline-capable subcommands).
+ * Builds deterministic CLI arguments for Fallow 4+ subcommands using `--format json`,
+ * `--no-baseline` (on baseline-capable subcommands), and `--report-only`.
  */
 export declare function buildFallowCliArgs(command: string, extraArgs: readonly string[]): string[];
 export interface FallowArchitectureAuditorOptions {
@@ -84,6 +79,8 @@ export interface FallowArchitectureAuditorOptions {
 export declare class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
   constructor(options?: FallowArchitectureAuditorOptions);
   private handleParsedFallowOutput;
+  private addFallowDiagnostic;
+  private parseAndMapFallowOutput;
   private runFallowSubCommand;
   runAudit(): Promise<void>;
 }

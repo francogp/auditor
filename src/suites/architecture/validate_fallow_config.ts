@@ -1108,37 +1108,13 @@ export const FALLOW_LEGACY_V3_RULE_RENAMES = {
   'weakened-tests': 'weakened-test'
 } as const satisfies Record<string, string>;
 
-export const FALLOW_STRICT_V4_ERROR_RULES = [
-  'duplicate-export',
-  'dynamic-segment-name-conflict',
-  'high-cognitive-complexity',
-  'high-crap-score',
-  'high-cyclomatic-complexity',
-  'long-file',
-  'misconfigured-dependency-override',
-  'route-collision',
-  'unresolved-catalog-reference',
-  'unresolved-import',
-  'unused-class-member',
-  'unused-enum-member'
-] as const;
-
-function buildStrictV4Rules(): Record<string, string> {
-  const rules: Record<string, string> = {};
-  for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
-    rules[rule] = 'error';
-  }
-  return rules;
-}
-
 export function projectFallowConfigFromAuditConfig(
   auditConfig: ReturnType<typeof getAuditConfig>
 ): Partial<FallowConfigSchema> {
   const fallow = auditConfig.fallow;
   const projected: Partial<FallowConfigSchema> = {
     duplication: projectDuplicatesConfig(fallow),
-    health: projectHealthConfig(fallow),
-    rules: buildStrictV4Rules()
+    health: projectHealthConfig(fallow)
   };
 
   if (fallow?.entry && fallow.entry.length > 0) {
@@ -1240,23 +1216,6 @@ function migrateLegacyV3RulesObject(existing: Record<string, string> | undefined
   return { next, changed };
 }
 
-function mergeStrictV4RulesPatch(
-  existing: Record<string, string> | undefined,
-  projectedRules: Record<string, string> | undefined
-): Record<string, string> | undefined {
-  if (!projectedRules) return undefined;
-  const migrated = migrateLegacyV3RulesObject(existing);
-  const next = migrated.next;
-  let changed = migrated.changed;
-  for (const [rule, severity] of Object.entries(projectedRules)) {
-    if (next[rule] !== severity) {
-      next[rule] = severity;
-      changed = true;
-    }
-  }
-  return changed ? next : undefined;
-}
-
 function migrateOverrideLegacyV3Rules(overrides: FallowConfigSchema['overrides']): boolean {
   if (!Array.isArray(overrides)) return false;
   let changed = false;
@@ -1282,9 +1241,9 @@ function applyFallowConfigFixes(
   }
   if (projected.health) patch['health'] = projected.health;
   let pruned = false;
-  const rulesPatch = mergeStrictV4RulesPatch(config.rules, projected.rules);
-  if (rulesPatch) {
-    config.rules = rulesPatch;
+  const migratedRules = migrateLegacyV3RulesObject(config.rules);
+  if (migratedRules.changed) {
+    config.rules = migratedRules.next;
     pruned = true;
   }
   if (migrateOverrideLegacyV3Rules(config.overrides)) {
@@ -1478,29 +1437,14 @@ function validateLegacyV3RuleKeys(
   }
 }
 
-function validateStrictV4Rules(
+function validateLegacyFallowV3Rules(
   config: FallowConfigSchema,
   auditor: ValidateFallowConfigAuditor
 ): void {
-  const currentRules = config.rules ?? {};
-  validateLegacyV3RuleKeys(currentRules, 'rules', auditor);
+  validateLegacyV3RuleKeys(config.rules, 'rules', auditor);
   if (Array.isArray(config.overrides)) {
     for (let i = 0; i < config.overrides.length; i++) {
       validateLegacyV3RuleKeys(config.overrides[i]?.rules, `overrides[${i}].rules`, auditor);
-    }
-  }
-  for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
-    const current = currentRules[rule];
-    if (current !== 'error') {
-      auditor.addViolation({
-        ruleId: 'fallow-undeclared-config-entry',
-        severity: 'error',
-        file: '.fallowrc.json',
-        line: 1,
-        message: `Fallow v4 rule '${rule}' must be explicitly set to "error" in .fallowrc.json (current: ${current ?? 'default/warn'}). Run 'npm run auditor:fix' to synchronize.`,
-        context: `rules.${rule}`,
-        fixable: true
-      });
     }
   }
 }
@@ -1736,7 +1680,7 @@ export function validateUndeclaredFallowEntries(
     validateLegacyFallowV3Duplication(config, auditConfig, auditor);
     validateUndeclaredDuplication(config, projected, auditConfig, auditor);
     validateUndeclaredHealth(config, projected, auditConfig, auditor);
-    validateStrictV4Rules(config, auditor);
+    validateLegacyFallowV3Rules(config, auditor);
     for (const section of FALLOW_UNDECLARED_SECTION_KEYS) {
       validateUndeclaredConfigSection({
         pathPrefix: section,
@@ -2043,7 +1987,7 @@ export class ValidateFallowConfigAuditor extends BaseAuditor<FallowConfigRuleId>
       tryCatchSync(() => {
         const hasPackageJson = fs.existsSync(path.join(this.projectRoot, 'package.json'));
         const subcmdArgs = hasPackageJson
-          ? (['dead-code', '--no-type-aware'] as const)
+          ? (['dead-code', '--no-type-aware', '--report-only'] as const)
           : (['list', '--workspaces', '--no-type-aware'] as const);
         const result = executeFallowJsonCommand<{
           workspace_diagnostics?: FallowWorkspaceDiagnosticItem[];

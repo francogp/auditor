@@ -208,6 +208,14 @@ const FALLOW_TRIPLETS_CONFIG = [
 	"--min-tokens",
 	"60"
 ];
+const FALLOW_DEAD_CODE_ONLY_RULES = [
+	"unused-file",
+	"unused-export",
+	"duplicate-export-alias",
+	"unused-deps",
+	"stale-suppression"
+];
+const FALLOW_ARCHITECTURE_ONLY_RULES = ["cycles", "boundaries"];
 const FALLOW_RUNTIME_COMPANIONS = /* @__PURE__ */ new Set(["fallow-similar-code"]);
 const FALLOW_CONFIG_DIAGNOSTIC_REGEX = /pattern|redundant|config|ignore|entry|override/;
 function mapCloneFindings(findings, isTriplets, projectRoot) {
@@ -399,7 +407,6 @@ function mapCheckFinding(entry, projectRoot) {
 			severity: "error"
 		};
 	}
-	if (entry.rule === "missing-suppression-reason") return null;
 	const handler = CHECK_FINDING_MAPPERS[entry.rule];
 	return handler ? handler(entry, projectRoot) : null;
 }
@@ -443,39 +450,21 @@ function mapHealthFindings(data, projectRoot) {
 	}
 	return findings;
 }
-function mapFailedGateOutcomes(gateOutcomes, projectRoot) {
-	const result = [];
-	for (const [gateName, outcome] of Object.entries(gateOutcomes ?? {})) if (outcome.enforced === true && outcome.status === "fail") result.push({
-		file: path.resolve(projectRoot, ".fallowrc.json"),
-		line: 1,
-		message: `Fallow gate failed [${gateName}] (threshold: ${outcome.threshold_label ?? "error"})`,
-		context: gateName,
-		ruleId: "fallow-workspace-diagnostic",
-		severity: "error"
-	});
-	return result;
+function isFallowErrorOutput(value) {
+	return typeof value === "object" && value !== null && "error" in value && value.error === true;
 }
-function isIntentionallyFilteredFinding(entry) {
-	if (entry.rule === "missing-suppression-reason") return true;
-	if (entry.rule === "unused-dependency" || entry.rule === "unused-dev-dependency" || entry.rule === "unused-optional-dependency") return isExemptedRuntimeCompanionDep(entry.details.package_name);
-	if (entry.rule === "stale-suppression") return isFilteredStaleSuppressionOrigin(entry.details.origin);
-	return false;
-}
-function collectRawFindings(command, data) {
-	if (command === "architecture") return data.architecture?.findings ?? data.findings ?? [];
-	if (command === "dead-code") return data.dead_code?.findings ?? data.findings ?? [];
-	if (command === "audit") return [...data.dead_code?.findings ?? data.findings ?? [], ...data.architecture?.findings ?? []];
-	return data.findings ?? [];
+function formatFallowErrorOutputMessage(command, data) {
+	return `${data.code ? `[${data.code}] ` : ""}${data.message || `Fallow ${command} failed (exit ${data.exit_code})`}${data.help ? ` (${data.help})` : ""}`;
 }
 function mapFallowJson(command, data, projectRoot = process.cwd()) {
-	const mapped = mapFallowJsonFindings(command, data, projectRoot);
-	if (mapped.length === 0) {
-		const rawFindings = collectRawFindings(command, data);
-		if (!(rawFindings.length > 0 && rawFindings.every((entry) => isIntentionallyFilteredFinding(entry)))) return mapFailedGateOutcomes(data.gate_outcomes, projectRoot);
-	}
-	return mapped;
-}
-function mapFallowJsonFindings(command, data, projectRoot) {
+	if (isFallowErrorOutput(data)) return [{
+		file: path.resolve(projectRoot, "fallow"),
+		line: 1,
+		message: formatFallowErrorOutputMessage(command, data),
+		context: `fallow ${command}`,
+		ruleId: "fallow-workspace-diagnostic",
+		severity: "error"
+	}];
 	if (command === "dupes") return mapCloneFindings(data.findings, false, projectRoot);
 	if (command === "triplets") return mapCloneFindings(data.findings, true, projectRoot);
 	if (command === "security") return [...mapSecurityFindings(data.findings, projectRoot), ...mapWorkspaceDiagFindings(data.workspace_diagnostics, projectRoot)];
@@ -518,12 +507,13 @@ function toFallowCliDuplicationMode(mode) {
 	return mode;
 }
 /**
-* Builds deterministic CLI arguments for Fallow 4+ subcommands using `--format json`
-* and `--no-baseline` (on baseline-capable subcommands).
+* Builds deterministic CLI arguments for Fallow 4+ subcommands using `--format json`,
+* `--no-baseline` (on baseline-capable subcommands), and `--report-only`.
 */
 function buildFallowCliArgs(command, extraArgs) {
 	const args = ["--format", "json"];
 	if (command !== "security") args.push("--no-baseline");
+	if (!extraArgs.includes("--report-only")) args.push("--report-only");
 	return [...args, ...extraArgs];
 }
 var FallowArchitectureAuditor = class extends BaseAuditor {
@@ -585,6 +575,27 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 		if (typeof parsed.elapsed_ms === "number") this.reportRuleDuration(primaryRule, parsed.elapsed_ms);
 		return mapFallowJson(command, parsed, this.projectRoot);
 	}
+	addFallowDiagnostic(command, message) {
+		this.addViolation({
+			ruleId: "fallow-workspace-diagnostic",
+			severity: "error",
+			file: "fallow",
+			line: 1,
+			message,
+			context: `fallow ${command}`
+		});
+	}
+	parseAndMapFallowOutput(raw, primaryRule, command) {
+		const parsed = tryParseFallowJson(raw);
+		if (isFallowErrorOutput(parsed)) {
+			this.addFallowDiagnostic(command, formatFallowErrorOutputMessage(command, parsed));
+			return { kind: "error-output" };
+		}
+		return {
+			kind: "parsed",
+			mapped: this.handleParsedFallowOutput(parsed, primaryRule, command)
+		};
+	}
 	runFallowSubCommand(command, extraArgs = [], associatedRules = []) {
 		const fallowBin = resolveFallowBinary(this.projectRoot);
 		if (!fallowBin) return [];
@@ -599,33 +610,30 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 					stdio: [
 						"pipe",
 						"pipe",
-						"ignore"
+						"pipe"
 					],
 					maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES
 				});
-				const mapped = this.handleParsedFallowOutput(tryParseFallowJson(stdout), primaryRule, command);
-				if (mapped) return mapped;
-				if (stdout && stdout.trim().length > 0) this.addViolation({
-					ruleId: "fallow-workspace-diagnostic",
-					severity: "error",
-					file: "fallow",
-					line: 1,
-					message: `Unexpected non-JSON output from fallow ${command}: ${stdout.trim().slice(0, 300)}`,
-					context: `fallow ${command}`
-				});
+				const outcome = this.parseAndMapFallowOutput(stdout, primaryRule, command);
+				if (outcome.kind === "error-output") return [];
+				if (outcome.mapped) return outcome.mapped;
+				if (stdout && stdout.trim().length > 0) this.addFallowDiagnostic(command, `Unexpected non-JSON output from fallow ${command}: ${stdout.trim().slice(0, 300)}`);
 			} catch (e) {
 				const err = e;
-				const mapped = this.handleParsedFallowOutput(tryParseFallowJson(err.stdout), primaryRule, command);
-				if (mapped) return mapped;
+				const outcome = this.parseAndMapFallowOutput(err.stdout, primaryRule, command);
+				if (outcome.kind === "error-output") return [];
+				const fallbackMessage = err.stderr?.toString().trim() || err.message || String(e);
+				if (err.status === 2) {
+					if (outcome.mapped === null) {
+						this.addFallowDiagnostic(command, fallbackMessage);
+						return [];
+					}
+					if (!(this.isRuleActiveForCurrentRun("fallow-workspace-diagnostic") && outcome.mapped.some((f) => f.ruleId === "fallow-workspace-diagnostic"))) this.addFallowDiagnostic(command, fallbackMessage);
+					return outcome.mapped;
+				}
+				if (outcome.mapped) return outcome.mapped;
 				if (process.env.FALLOW_SKIP_BINARY_VERIFY === "1" || process.env.FALLOW_SKIP_BINARY_VERIFY === "true") return [];
-				this.addViolation({
-					ruleId: "fallow-workspace-diagnostic",
-					severity: "error",
-					file: "fallow",
-					line: 1,
-					message: `Error executing fallow ${command}: ${err.message || String(e)}`,
-					context: `fallow ${command}`
-				});
+				this.addFallowDiagnostic(command, `Error executing fallow ${command}: ${fallbackMessage}`);
 			}
 			return [];
 		});
@@ -654,7 +662,11 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 			},
 			defaultArgs: ["--no-type-aware"]
 		};
-		const deadCodeArgs = this.resolveCommandArgs(deadCodeProfile);
+		const deadCodeArgs = [
+			...this.resolveCommandArgs(deadCodeProfile),
+			"--only-rules",
+			FALLOW_DEAD_CODE_ONLY_RULES.join(",")
+		];
 		const deadCodeRules = [
 			"fallow-unused-exports",
 			"fallow-duplicate-export-alias",
@@ -682,7 +694,7 @@ var FallowArchitectureAuditor = class extends BaseAuditor {
 			allFindings.push(...deadCode.filter((f) => this.isRuleActiveForCurrentRun(f.ruleId)));
 		}
 		if (architectureRules.some((r) => this.isRuleActiveForCurrentRun(r))) {
-			const arch = this.runFallowSubCommand("architecture", [], architectureRules);
+			const arch = this.runFallowSubCommand("architecture", ["--only-rules", FALLOW_ARCHITECTURE_ONLY_RULES.join(",")], architectureRules);
 			allFindings.push(...arch.filter((f) => this.isRuleActiveForCurrentRun(f.ruleId)));
 		}
 		const healthRules = ["fallow-refactoring-targets"];

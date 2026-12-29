@@ -27,7 +27,6 @@ import {
 import {
   FALLOW_LEGACY_V3_RULE_EXPANSIONS,
   FALLOW_LEGACY_V3_RULE_RENAMES,
-  FALLOW_STRICT_V4_ERROR_RULES,
   ValidateFallowConfigAuditor,
   FALLOW_CONFIG_RULES,
   FALLOW_REDUNDANT_CONFIG_DIAGNOSTIC_KINDS,
@@ -234,8 +233,7 @@ describe('ValidateFallowConfigAuditor', () => {
 
       const config = {
         entry: ['src/main.ts'],
-        ignoreExports: [{ file: 'src/logic/calc.ts', exports: ['ADD'] }],
-        rules: Object.fromEntries(FALLOW_STRICT_V4_ERROR_RULES.map((r) => [r, 'error']))
+        ignoreExports: [{ file: 'src/logic/calc.ts', exports: ['ADD'] }]
       };
       fs.writeFileSync(path.join(scratchDir, '.fallowrc.json'), JSON.stringify(config), 'utf-8');
 
@@ -331,8 +329,7 @@ describe('ValidateFallowConfigAuditor', () => {
       const config = {
         entry: ['.auditor/audit.config.ts'],
         ignorePatterns: ['unauthorized-glob/**'],
-        ignoreDependencies: ['unauthorized-dep'],
-        rules: Object.fromEntries(FALLOW_STRICT_V4_ERROR_RULES.map((r) => [r, 'error']))
+        ignoreDependencies: ['unauthorized-dep']
       };
       validateUndeclaredFallowEntries(config, auditor);
       const result = await auditor.finishAudit();
@@ -344,29 +341,14 @@ describe('ValidateFallowConfigAuditor', () => {
       expect(violations[1]?.message).toContain('unauthorized-dep');
     });
 
-    it('flags missing or warn-level strict Fallow v4 rules and auto-fixes them to error', async () => {
+    it('passes cleanly when .fallowrc.json omits the rules block entirely', async () => {
       const satelliteConfig: Record<string, unknown> = {
-        rules: { 'unresolved-import': 'warn' }
+        entry: ['src/index.ts']
       };
       const checkAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
       expect(validateUndeclaredFallowEntries(satelliteConfig, checkAuditor)).toBe(false);
       const checkResult = await checkAuditor.finishAudit();
-      const ruleViolations = checkResult.findings.filter(
-        (f) => f.ruleId === 'fallow-undeclared-config-entry' && f.context?.startsWith('rules.')
-      );
-      expect(ruleViolations).toHaveLength(FALLOW_STRICT_V4_ERROR_RULES.length);
-      expect(ruleViolations.every((f) => f.severity === 'error')).toBe(true);
-
-      const fixAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
-      Reflect.set(fixAuditor, 'currentFixActive', true);
-      expect(validateUndeclaredFallowEntries(satelliteConfig, fixAuditor)).toBe(true);
-      const rules = satelliteConfig.rules as Record<string, string>;
-      for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
-        expect(rules[rule]).toBe('error');
-      }
-      const verifyAuditor = new ValidateFallowConfigAuditor({ projectRoot: scratchDir });
-      expect(validateUndeclaredFallowEntries(satelliteConfig, verifyAuditor)).toBe(false);
-      expect((await verifyAuditor.finishAudit()).findings).toHaveLength(0);
+      expect(checkResult.findings).toHaveLength(0);
     });
 
     it('flags fallow-undeclared-config-entry when .fallowrc.json contains unapproved subconfigurations in duplication or health', async () => {
@@ -730,8 +712,7 @@ describe('ValidateFallowConfigAuditor', () => {
 
       const satelliteConfig: Record<string, unknown> = {
         ignoreDependencies: ['existing-dep'],
-        ignorePatterns: ['existing/**'],
-        rules: Object.fromEntries(FALLOW_STRICT_V4_ERROR_RULES.map((r) => [r, 'error']))
+        ignorePatterns: ['existing/**']
       };
 
       // 1. Check mode flags missing declared SSoT entries with fallow-undeclared-config-entry
@@ -993,10 +974,6 @@ describe('ValidateFallowConfigAuditor', () => {
         'utf-8'
       );
 
-      const strictRules: Record<string, string> = {};
-      for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
-        strictRules[rule] = 'error';
-      }
       const configPath = path.join(scratchDir, '.fallowrc.json');
       fs.writeFileSync(
         configPath,
@@ -1004,8 +981,8 @@ describe('ValidateFallowConfigAuditor', () => {
           {
             entry: ['src/index.ts'],
             rules: {
-              ...strictRules,
               'unused-dependencies': 'warn',
+              'unresolved-import': 'error',
               'unresolved-imports': 'off',
               'boundary-violations': 'off',
               'boundary-coverage': 'warn'
@@ -1063,9 +1040,6 @@ describe('ValidateFallowConfigAuditor', () => {
       expect(updated.rules['boundary-violation']).toBe('off');
       expect(updated.rules['boundary-coverage']).toBe('warn');
       expect(updated.rules['boundary-call-violation']).toBe('off');
-      for (const rule of FALLOW_STRICT_V4_ERROR_RULES) {
-        expect(updated.rules[rule]).toBe('error');
-      }
       // Coexisting explicit v4 override wins over legacy v3 key
       expect(updated.overrides[0]?.rules['unused-exports']).toBeUndefined();
       expect(updated.overrides[0]?.rules['unused-export']).toBe('warn');

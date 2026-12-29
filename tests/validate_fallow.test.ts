@@ -5,6 +5,7 @@
  * and mapFallowJson mapping engine.
  */
 
+import { execSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -883,14 +884,21 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       expect(dispatchedArgs.health).toContain('--coverage');
     });
 
-    it('dispatches --format json and --no-baseline on baseline-capable commands while omitting --no-baseline on security', () => {
-      const deadCodeArgs = buildFallowCliArgs('dead-code', ['--no-type-aware']);
-      expect(deadCodeArgs).toContain('--format');
-      expect(deadCodeArgs).toContain('json');
-      expect(deadCodeArgs).toContain('--no-baseline');
+    it('dispatches --format json, --report-only, and --no-baseline on baseline-capable commands while omitting --no-baseline on security', () => {
+      for (const cmd of ['dead-code', 'architecture', 'health', 'dupes', 'triplets'] as const) {
+        const args = buildFallowCliArgs(
+          cmd,
+          cmd === 'health' ? ['--targets', '--report-only'] : []
+        );
+        expect(args).toContain('--format');
+        expect(args).toContain('json');
+        expect(args).toContain('--no-baseline');
+        expect(args.filter((a) => a === '--report-only')).toHaveLength(1);
+      }
 
       const securityArgs = buildFallowCliArgs('security', []);
       expect(securityArgs).toContain('--format');
+      expect(securityArgs).toContain('--report-only');
       expect(securityArgs).not.toContain('--no-baseline');
     });
 
@@ -1192,27 +1200,298 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       expect(degrading[0]!.severity).toBe('error');
     });
 
-    it('emits fallow-workspace-diagnostic when gate_outcomes reports an enforced failure without mapped findings', () => {
+    it('maps ErrorOutput JSON payloads to fallow-workspace-diagnostic preserving code and help', () => {
       const violations = mapFallowJson(
         'dead-code',
         {
-          findings: [],
-          gate_outcomes: {
-            'error-severity-findings': {
-              status: 'fail',
-              enforced: true,
-              threshold_label: 'error'
-            }
-          }
+          protocol_version: 1,
+          schema_version: 1,
+          type_aware: { enabled: false, version: null },
+          error: true,
+          code: 'FALLOW_CONFIG_INVALID',
+          message: "unknown field 'bogus'",
+          help: 'Remove the invalid field.',
+          exit_code: 2
         },
         tempDir
       );
       expect(violations).toHaveLength(1);
       expect(violations[0]!.ruleId).toBe('fallow-workspace-diagnostic');
       expect(violations[0]!.severity).toBe('error');
-      expect(violations[0]!.file).toBe(path.resolve(tempDir, '.fallowrc.json'));
-      expect(violations[0]!.context).toBe('error-severity-findings');
-      expect(violations[0]!.message).toContain('error-severity-findings');
+      expect(violations[0]!.file).toBe(path.resolve(tempDir, 'fallow'));
+      expect(violations[0]!.context).toBe('fallow dead-code');
+      expect(violations[0]!.message).toContain('[FALLOW_CONFIG_INVALID]');
+      expect(violations[0]!.message).toContain("unknown field 'bogus'");
+      expect(violations[0]!.message).toContain('Remove the invalid field.');
+    });
+
+    it('exempts runtime companion deps, filters non-actionable stale suppressions, and maps dev/optional unused deps via mapFallowJson', () => {
+      const violations = mapFallowJson(
+        'dead-code',
+        {
+          findings: [
+            {
+              rule: 'unused-dependency',
+              finding_id: 'dc1:dep:1',
+              severity: 'error',
+              location: { path: 'package.json', line: 1, col: 0 },
+              actions: [],
+              details: {
+                package_name: 'fallow-similar-code',
+                location: 'dependencies',
+                path: 'package.json',
+                line: 1
+              }
+            },
+            {
+              rule: 'unused-dev-dependency',
+              finding_id: 'dc1:dep:2',
+              severity: 'warn',
+              location: { path: 'package.json', line: 2, col: 0 },
+              actions: [],
+              details: {
+                package_name: 'unused-dev-pkg',
+                location: 'devDependencies',
+                path: 'package.json',
+                line: 2
+              }
+            },
+            {
+              rule: 'unused-optional-dependency',
+              finding_id: 'dc1:dep:3',
+              severity: 'warn',
+              location: { path: 'package.json', line: 3, col: 0 },
+              actions: [],
+              details: {
+                package_name: 'unused-opt-pkg',
+                location: 'optionalDependencies',
+                path: 'package.json',
+                line: 3
+              }
+            },
+            {
+              rule: 'stale-suppression',
+              finding_id: 'dc1:stale:1',
+              severity: 'warn',
+              location: { path: 'src/a.ts', line: 1, col: 0 },
+              actions: [],
+              details: {
+                path: 'src/a.ts',
+                line: 1,
+                col: 0,
+                origin: {
+                  type: 'comment',
+                  finding_kind: 'cwe-78',
+                  is_file_level: false,
+                  kind_known: true
+                }
+              }
+            },
+            {
+              rule: 'stale-suppression',
+              finding_id: 'dc1:stale:2',
+              severity: 'warn',
+              location: { path: 'src/b.ts', line: 1, col: 0 },
+              actions: [],
+              details: {
+                path: 'src/b.ts',
+                line: 1,
+                col: 0,
+                origin: {
+                  type: 'comment',
+                  finding_kind: 'custom',
+                  is_file_level: false,
+                  kind_known: false
+                }
+              }
+            }
+          ]
+        },
+        tempDir
+      );
+      expect(violations).toHaveLength(2);
+      expect(violations.every((v) => v.ruleId === 'fallow-unused-dependencies')).toBe(true);
+      expect(violations.map((v) => v.context)).toEqual(['unused-dev-pkg', 'unused-opt-pkg']);
+    });
+
+    const runFallowCanary = async (
+      name: string,
+      preset: 'lint' | undefined,
+      setup: () => Promise<void>
+    ) => {
+      const prevPreset = process.env.AUDITOR_PRESET;
+      const prevHome = process.env.AUDITOR_HOME_DIR;
+      const prevSkip = process.env.FALLOW_SKIP_BINARY_VERIFY;
+      if (preset) process.env.AUDITOR_PRESET = preset;
+      else delete process.env.AUDITOR_PRESET;
+      process.env.AUDITOR_HOME_DIR = process.cwd();
+      delete process.env.FALLOW_SKIP_BINARY_VERIFY;
+      try {
+        await fs.symlink(
+          path.join(process.cwd(), 'node_modules'),
+          path.join(tempDir, 'node_modules'),
+          process.platform === 'win32' ? 'junction' : 'dir'
+        );
+        await fs.mkdir(path.join(tempDir, 'src'), { recursive: true });
+        await setup();
+        setAuditConfig(
+          defineAuditConfig({
+            name,
+            paths: { codeRoots: ['src'] },
+            persistence: { engine: 'none' },
+            bundle: { enabled: false },
+            packageDistribution: { enabled: false },
+            styles: { zLayersEnabled: false },
+            templates: { requireInputIds: false },
+            agentPlugin: { enabled: false }
+          })
+        );
+        const auditor = new FallowArchitectureAuditor({ projectRoot: tempDir });
+        return await auditor.audit();
+      } finally {
+        if (prevHome !== undefined) process.env.AUDITOR_HOME_DIR = prevHome;
+        else delete process.env.AUDITOR_HOME_DIR;
+        if (prevPreset !== undefined) process.env.AUDITOR_PRESET = prevPreset;
+        else delete process.env.AUDITOR_PRESET;
+        if (prevSkip !== undefined) process.env.FALLOW_SKIP_BINARY_VERIFY = prevSkip;
+      }
+    };
+
+    it('CANARY: dead-code --report-only --only-rules detects mapped rules and ignores unused-type / unused-class-member even when set to error', async () => {
+      const result = await runFallowCanary(
+        'fallow-v4-dead-code-bijection-canary',
+        'lint',
+        async () => {
+          await fs.writeFile(
+            path.join(tempDir, 'package.json'),
+            JSON.stringify({
+              name: 'fallow-v4-dead-code-bijection-canary',
+              version: '1.0.0',
+              type: 'module',
+              main: 'src/index.ts',
+              exports: { '.': './src/index.ts' }
+            }),
+            'utf-8'
+          );
+          await fs.writeFile(
+            path.join(tempDir, '.fallowrc.json'),
+            JSON.stringify({
+              entry: ['src/index.ts'],
+              rules: {
+                'unused-type': 'error',
+                'unused-class-member': 'error'
+              }
+            }),
+            'utf-8'
+          );
+          await fs.writeFile(
+            path.join(tempDir, 'src/lib.ts'),
+            [
+              'export type UnusedLegacyType = { a: number };',
+              'export const unusedExportValue = 42;',
+              'export class ReachableWidget {',
+              '  public used(): number { return 1; }',
+              '  public unusedMethod(): number { return 2; }',
+              '}',
+              'export { ReachableWidget as ReachableWidgetAlias };'
+            ].join('\n') + '\n',
+            'utf-8'
+          );
+          await fs.writeFile(
+            path.join(tempDir, 'src/orphan.ts'),
+            'export const orphan = true;\n',
+            'utf-8'
+          );
+          await fs.writeFile(
+            path.join(tempDir, 'src/index.ts'),
+            'import { ReachableWidget } from "./lib.ts";\nexport const out = new ReachableWidget().used();\n',
+            'utf-8'
+          );
+        }
+      );
+      const ruleIds = new Set(result.findings.map((f) => f.ruleId));
+      expect(ruleIds.has('fallow-unused-files')).toBe(true);
+      expect(ruleIds.has('fallow-unused-exports')).toBe(true);
+      expect(ruleIds.has('fallow-duplicate-export-alias')).toBe(true);
+      expect(ruleIds.has('fallow-workspace-diagnostic')).toBe(false);
+      expect(result.findings.some((f) => f.message.includes('unused-type'))).toBe(false);
+      expect(result.findings.some((f) => f.message.includes('unused-class-member'))).toBe(false);
+    });
+
+    it('CANARY: architecture --report-only --only-rules cycles,boundaries detects real cycle and excludes policy-violation', async () => {
+      const result = await runFallowCanary(
+        'fallow-v4-arch-only-rules-canary',
+        undefined,
+        async () => {
+          await fs.writeFile(
+            path.join(tempDir, 'package.json'),
+            JSON.stringify({
+              name: 'fallow-v4-arch-only-rules-canary',
+              version: '1.0.0',
+              type: 'module',
+              main: 'src/index.ts',
+              dependencies: { 'banned-fake-pkg': '1.0.0' }
+            }),
+            'utf-8'
+          );
+          await fs.writeFile(
+            path.join(tempDir, '.fallowrc.json'),
+            JSON.stringify({
+              entry: ['src/index.ts'],
+              bannedDependencies: ['banned-fake-pkg']
+            }),
+            'utf-8'
+          );
+          await fs.writeFile(
+            path.join(tempDir, 'src/a.ts'),
+            'import { b } from "./b.ts";\nexport const a = b + 1;\n',
+            'utf-8'
+          );
+          await fs.writeFile(
+            path.join(tempDir, 'src/b.ts'),
+            'import { a } from "./a.ts";\nexport const b = a + 1;\n',
+            'utf-8'
+          );
+          await fs.writeFile(
+            path.join(tempDir, 'src/index.ts'),
+            'import { a } from "./a.ts";\nexport const out = a;\n',
+            'utf-8'
+          );
+          execSync(
+            'git init -q && git add package.json .fallowrc.json src && git -c user.name=Canary -c user.email=canary@local commit -q -m init',
+            { cwd: tempDir }
+          );
+        }
+      );
+      expect(result.findings.some((f) => f.ruleId === 'fallow-circular-dependencies')).toBe(true);
+      expect(result.findings.filter((f) => f.ruleId === 'fallow-workspace-diagnostic')).toEqual([]);
+      expect(result.findings.filter((f) => f.message.includes('policy-violation'))).toEqual([]);
+      expect(
+        result.findings.filter(
+          (f) => f.ruleId !== 'fallow-unused-dependencies' && f.message.includes('banned-fake-pkg')
+        )
+      ).toEqual([]);
+    });
+
+    it('CANARY: real fallow exit-2 invalid config fails loudly with fallow-workspace-diagnostic', async () => {
+      const result = await runFallowCanary('fallow-exit2-canary', 'lint', async () => {
+        await fs.writeFile(
+          path.join(tempDir, 'package.json'),
+          JSON.stringify({ name: 'fallow-exit2-canary', version: '1.0.0', type: 'module' }),
+          'utf-8'
+        );
+        await fs.writeFile(
+          path.join(tempDir, '.fallowrc.json'),
+          JSON.stringify({ entry: ['src/index.ts'], invalidBogusKey: true }),
+          'utf-8'
+        );
+        await fs.writeFile(path.join(tempDir, 'src/index.ts'), 'export const x = 1;\n', 'utf-8');
+      });
+      expect(result.status).toBe('failed');
+      const diag = result.findings.find((f) => f.ruleId === 'fallow-workspace-diagnostic');
+      expect(diag).toBeDefined();
+      expect(diag?.severity).toBe('error');
+      expect(diag?.message).toContain('invalidBogusKey');
     });
 
     it('maps duplicate-export-alias finding as error severity', () => {
