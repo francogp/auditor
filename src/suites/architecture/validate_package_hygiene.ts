@@ -454,7 +454,7 @@ export class ValidatePackageHygieneAuditor extends BaseAuditor<PackageHygieneRul
     const effectiveRoot = options.projectRoot ?? process.cwd();
     super({
       ruleFixers: {},
-      fixableRuleIds: ['package-unused-dependency', 'package-unreviewed-install-scripts'],
+      fixableRuleIds: ['package-unused-dependency'],
       usesThirdPartyTool: true,
       requiredPermissions: ['--allow-child-process'],
       thirdPartyToolPolicy: {
@@ -522,9 +522,9 @@ export class ValidatePackageHygieneAuditor extends BaseAuditor<PackageHygieneRul
           '📖 REMEDIATION GUIDE: package-unreviewed-install-scripts\n' +
           '1. Root Cause: Installed packages declare lifecycle scripts not yet reviewed in `package.json#allowScripts`, causing npm 12+ install-scripts warnings.\n' +
           '2. Diagnosis: Run `npm install-scripts ls` to list unreviewed packages.\n' +
-          '3. Canonical Solution: Run `npm run auditor:fix` to record default-deny (`false`) via `npm install-scripts deny`, or `npm install-scripts approve <pkg>` if needed.\n' +
-          '4. Example / Auto-fix command:\n' +
-          '   `npm run auditor:fix`'
+          '3. Canonical Solution: Review each package and explicitly run `npm install-scripts deny <pkg>` (if prebuilt/unneeded) or `npm install-scripts approve <pkg>` (if required).\n' +
+          '4. Example / Remediation command:\n' +
+          '   `npm install-scripts deny <pkg>` or `npm install-scripts approve <pkg>`'
       },
       coverage: {
         include: ['package.json', 'package-lock.json']
@@ -559,7 +559,7 @@ export class ValidatePackageHygieneAuditor extends BaseAuditor<PackageHygieneRul
     });
 
     this.runSubAuditorSync('package-unreviewed-install-scripts', () => {
-      const scriptFindings = verifyInstallScriptsPolicy(this.projectRoot, this.isFixActive());
+      const scriptFindings = verifyInstallScriptsPolicy(this.projectRoot);
       for (const sf of scriptFindings) {
         this.addViolation({
           ruleId: sf.ruleId as PackageHygieneRuleId,

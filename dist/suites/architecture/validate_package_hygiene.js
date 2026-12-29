@@ -308,7 +308,7 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 		const effectiveRoot = options.projectRoot ?? process.cwd();
 		super({
 			ruleFixers: {},
-			fixableRuleIds: ["package-unused-dependency", "package-unreviewed-install-scripts"],
+			fixableRuleIds: ["package-unused-dependency"],
 			usesThirdPartyTool: true,
 			requiredPermissions: ["--allow-child-process"],
 			thirdPartyToolPolicy: {
@@ -348,7 +348,7 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 				"package-unlisted-dependency": "📖 REMEDIATION GUIDE: package-unlisted-dependency\n1. Root Cause: Source code imports a third-party package (phantom dependency) that is not formally declared in `dependencies` or `devDependencies` of `package.json`, functioning only coincidentally due to `node_modules` hoisting.\n2. Diagnosis: Inspect the reported path and package name in the violation.\n3. Canonical Solution: Explicitly declare the package in `package.json` via `npm install <package>` or `npm install -D <package>`.\n4. Example / Auto-fix command:\n   `npm install <package>` or `npm install -D <package>`",
 				"package-unused-binary": "📖 REMEDIATION GUIDE: package-unused-binary\n1. Root Cause: A script or executable declared in `bin` of `package.json` points to a non-existent, non-executable, or unreferenced file.\n2. Diagnosis: Inspect the `bin` field of `package.json` and ensure the target file exists and includes a valid shebang (`#!/usr/bin/env node`).\n3. Canonical Solution: Correct the executable path in `dist/` or remove the `bin` entry if no longer exposing a CLI binary.\n4. Example / Auto-fix command:\n   `\"bin\": { \"auditor\": \"dist/cli/index.js\" }`",
 				"package-lockfile-integrity": "📖 REMEDIATION GUIDE: package-lockfile-integrity\n1. Root Cause: `package-lock.json` is out of sync with declared versions and ranges in `package.json`, or contains invalid/insecure resolutions.\n2. Diagnosis: Check discrepancies between installed packages and declarations in `package.json`.\n3. Canonical Solution: Run `npm install` to regenerate and cleanly synchronize the lockfile without breaking dependency contracts.\n4. Example / Auto-fix command:\n   `npm install`",
-				"package-unreviewed-install-scripts": "📖 REMEDIATION GUIDE: package-unreviewed-install-scripts\n1. Root Cause: Installed packages declare lifecycle scripts not yet reviewed in `package.json#allowScripts`, causing npm 12+ install-scripts warnings.\n2. Diagnosis: Run `npm install-scripts ls` to list unreviewed packages.\n3. Canonical Solution: Run `npm run auditor:fix` to record default-deny (`false`) via `npm install-scripts deny`, or `npm install-scripts approve <pkg>` if needed.\n4. Example / Auto-fix command:\n   `npm run auditor:fix`"
+				"package-unreviewed-install-scripts": "📖 REMEDIATION GUIDE: package-unreviewed-install-scripts\n1. Root Cause: Installed packages declare lifecycle scripts not yet reviewed in `package.json#allowScripts`, causing npm 12+ install-scripts warnings.\n2. Diagnosis: Run `npm install-scripts ls` to list unreviewed packages.\n3. Canonical Solution: Review each package and explicitly run `npm install-scripts deny <pkg>` (if prebuilt/unneeded) or `npm install-scripts approve <pkg>` (if required).\n4. Example / Remediation command:\n   `npm install-scripts deny <pkg>` or `npm install-scripts approve <pkg>`"
 			},
 			coverage: { include: ["package.json", "package-lock.json"] },
 			projectRoot: effectiveRoot
@@ -371,7 +371,7 @@ var ValidatePackageHygieneAuditor = class extends BaseAuditor {
 			});
 		});
 		this.runSubAuditorSync("package-unreviewed-install-scripts", () => {
-			const scriptFindings = verifyInstallScriptsPolicy(this.projectRoot, this.isFixActive());
+			const scriptFindings = verifyInstallScriptsPolicy(this.projectRoot);
 			for (const sf of scriptFindings) this.addViolation({
 				ruleId: sf.ruleId,
 				severity: sf.severity,

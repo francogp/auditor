@@ -10,7 +10,7 @@ export interface UnreviewedInstallScript {
 export declare function parseNpmInstallScriptsOutput(rawStdout: string): readonly UnreviewedInstallScript[];
 /**
  * Audits npm 12+ `allowScripts` coverage via `npm install-scripts ls --json`.
- * When `isFix` is true, applies default-deny (`npm install-scripts deny <pkgs>`) so npm's default
- * block is codified in `package.json#allowScripts` without executing untrusted lifecycle scripts.
+ * Strictly read-only: reports unreviewed packages so the developer explicitly chooses
+ * `npm install-scripts deny <pkg>` or `npm install-scripts approve <pkg>`.
  */
-export declare function verifyInstallScriptsPolicy(projectRoot: string, isFix?: boolean): AuditFinding[];
+export declare function verifyInstallScriptsPolicy(projectRoot: string): AuditFinding[];

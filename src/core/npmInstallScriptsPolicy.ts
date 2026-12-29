@@ -77,21 +77,16 @@ function runNpmInstallScripts(projectRoot: string, args: readonly string[]): str
 
 /**
  * Audits npm 12+ `allowScripts` coverage via `npm install-scripts ls --json`.
- * When `isFix` is true, applies default-deny (`npm install-scripts deny <pkgs>`) so npm's default
- * block is codified in `package.json#allowScripts` without executing untrusted lifecycle scripts.
+ * Strictly read-only: reports unreviewed packages so the developer explicitly chooses
+ * `npm install-scripts deny <pkg>` or `npm install-scripts approve <pkg>`.
  */
-export function verifyInstallScriptsPolicy(projectRoot: string, isFix = false): AuditFinding[] {
+export function verifyInstallScriptsPolicy(projectRoot: string): AuditFinding[] {
   const pkgPath = path.resolve(projectRoot, 'package.json');
   const nodeModulesPath = path.resolve(projectRoot, 'node_modules');
   if (!fs.existsSync(pkgPath) || !fs.existsSync(nodeModulesPath)) return [];
 
   const initialStdout = runNpmInstallScripts(projectRoot, ['ls', '--json']);
-  let pending = parseNpmInstallScriptsOutput(initialStdout);
-  if (isFix && pending.length > 0) {
-    runNpmInstallScripts(projectRoot, ['deny', ...pending.map((item) => item.name)]);
-    const recheckStdout = runNpmInstallScripts(projectRoot, ['ls', '--json']);
-    pending = parseNpmInstallScriptsOutput(recheckStdout);
-  }
+  const pending = parseNpmInstallScriptsOutput(initialStdout);
 
   return pending.map((item) => ({
     suiteId: 'validate_package_hygiene',
@@ -105,6 +100,6 @@ export function verifyInstallScriptsPolicy(projectRoot: string, isFix = false): 
     context: item.name,
     message:
       `Dependency "${item.name}" (${item.keys.join(', ')}) has unreviewed npm install scripts not covered by package.json#allowScripts. ` +
-      `Run "npm run auditor:fix" to record default-deny ("npm install-scripts deny ${item.name}"), or "npm install-scripts approve ${item.name}" if lifecycle execution is required.`
+      `Review it and run "npm install-scripts deny ${item.name}" (if prebuilt/unneeded) or "npm install-scripts approve ${item.name}" (if lifecycle execution is required).`
   }));
 }

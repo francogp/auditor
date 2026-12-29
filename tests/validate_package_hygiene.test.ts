@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -441,19 +442,17 @@ describe('npm install-scripts policy & real runtime canary', () => {
     ).toEqual([{ name: '@parcel/watcher', keys: ['@parcel/watcher@2.6.0'] }]);
   });
 
-  it('detects, auto-fixes with npm install-scripts deny, and re-verifies clean compliance', () => {
-    fs.writeFileSync(
-      path.join(tmpDir, 'package.json'),
-      JSON.stringify(
-        {
-          name: 'install-scripts-canary',
-          version: '1.0.0',
-          dependencies: { 'fake-script-pkg': '1.0.0' }
-        },
-        null,
-        2
-      )
+  it('detects pending install scripts without mutating package.json, and clears after explicit deny', () => {
+    const initialPkgJson = JSON.stringify(
+      {
+        name: 'install-scripts-canary',
+        version: '1.0.0',
+        dependencies: { 'fake-script-pkg': '1.0.0' }
+      },
+      null,
+      2
     );
+    fs.writeFileSync(path.join(tmpDir, 'package.json'), initialPkgJson);
     const pkgDir = path.join(tmpDir, 'node_modules', 'fake-script-pkg');
     fs.mkdirSync(pkgDir, { recursive: true });
     fs.writeFileSync(
@@ -465,21 +464,22 @@ describe('npm install-scripts policy & real runtime canary', () => {
       })
     );
 
-    const detected = verifyInstallScriptsPolicy(tmpDir, false);
+    const detected = verifyInstallScriptsPolicy(tmpDir);
     expect(detected).toHaveLength(1);
     expect(detected[0]?.ruleId).toBe('package-unreviewed-install-scripts');
     expect(detected[0]?.context).toBe('fake-script-pkg');
     expect(detected[0]?.file).toBe('package.json');
+    expect(fs.readFileSync(path.join(tmpDir, 'package.json'), 'utf-8')).toBe(initialPkgJson);
 
-    const afterFix = verifyInstallScriptsPolicy(tmpDir, true);
-    expect(afterFix).toEqual([]);
+    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    const denyResult = spawnSync(npmBin, ['install-scripts', 'deny', 'fake-script-pkg'], {
+      cwd: tmpDir,
+      encoding: 'utf-8',
+      shell: process.platform === 'win32'
+    });
+    expect(denyResult.status).toBe(0);
 
-    const updatedPkg = JSON.parse(fs.readFileSync(path.join(tmpDir, 'package.json'), 'utf-8')) as {
-      allowScripts?: Record<string, boolean>;
-    };
-    expect(updatedPkg.allowScripts).toEqual({ 'fake-script-pkg': false });
-
-    expect(verifyInstallScriptsPolicy(tmpDir, false)).toEqual([]);
+    expect(verifyInstallScriptsPolicy(tmpDir)).toEqual([]);
   });
 
   it('fails loudly when npm install-scripts exits non-zero', () => {
@@ -490,9 +490,7 @@ describe('npm install-scripts policy & real runtime canary', () => {
     fs.mkdirSync(path.join(tmpDir, 'node_modules'), { recursive: true });
     process.env.npm_config_global = 'true';
     try {
-      expect(() => verifyInstallScriptsPolicy(tmpDir, false)).toThrow(
-        /npm install-scripts ls --json/
-      );
+      expect(() => verifyInstallScriptsPolicy(tmpDir)).toThrow(/npm install-scripts ls --json/);
     } finally {
       delete process.env.npm_config_global;
     }
