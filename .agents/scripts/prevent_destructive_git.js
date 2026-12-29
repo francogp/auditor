@@ -16,6 +16,7 @@
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const GOVERNED_SATELLITE_FILES = [
   ".fallowrc.json",
@@ -222,8 +223,25 @@ function checkExecutionHygiene(cmd) {
   if (hasFix && hasFmt) return '[EXECUTION HYGIENE GATE] Redundant chain: "auditor:fix" already formats; do not chain "fmt".';
   if (hasFmt && (hasLint || hasAuditor || hasBuild)) return '[EXECUTION HYGIENE GATE] Redundant chain: "fmt" is already included in auditor:lint / auditor / build.';
   if ((hasLint || hasAuditor) && hasBuild) return '[EXECUTION HYGIENE GATE] Redundant chain: "npm run build" already runs "auditor:full".';
-  if (hasTest && hasTestCov) return '[EXECUTION HYGIENE GATE] Redundant chain: "npm run test:coverage" already runs all tests.';
+  if (hasTest && hasTestCov && !hasSeparateE2eTests()) return '[EXECUTION HYGIENE GATE] Redundant chain: "npm run test:coverage" already runs all unit tests.';
   return null;
+}
+
+function hasSeparateE2eTests() {
+  try {
+    const pkgPath = path.join(process.cwd(), 'package.json');
+    if (!fs.existsSync(pkgPath)) return false;
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+    const scripts = pkg && pkg.scripts;
+    if (!scripts) return false;
+    const e2eScript = scripts['test:e2e'];
+    const covScript = scripts['test:coverage'];
+    if (typeof e2eScript !== 'string' || e2eScript.trim().length === 0) return false;
+    if (typeof covScript === 'string' && /\b(?:test:e2e|playwright)\b/i.test(covScript)) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function main() {

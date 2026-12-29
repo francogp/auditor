@@ -71,6 +71,10 @@ connection errors. Never improvise rules that belong to these skills.
 | Focus, ARIA, contrast, or `prefers-reduced-motion` impacted by a fix | `/a11y-debugging` |
 | `list_pages` timeout, `--autoConnect` collision, or MCP connection failure | `/troubleshooting` |
 
+### Dynamic Plan & Scope Skills
+
+In addition to the 4 core skills and 5 conditional trace skills above, always accept any `Relevant domain skills` list passed by `/implementation-loop` and check `Available skills` for any other installed skill matching the modified UI/client code (e.g. Vue/Pinia/Router, GSAP, SCSS, `better-*` UI/layout/typography/colors/accessibility). Only load backend/API, SQL/database, security, or Docker skills when a measured bottleneck (such as TTFB or API latency) or user-specified sector involves those layers. Resolve `SKILL.md` paths at runtime when delegating to subagents.
+
 ### Native MCP Tools First (Minimize `evaluate_script`)
 
 Prefer built-in `/chrome-devtools` MCP tools over handwritten DOM/JS probes so
@@ -251,8 +255,10 @@ Before modifying any code:
 2. Follow the strict subpart priority order of `/debug-optimize-lcp` for Track
    A (eliminate Resource Load Delay and Element Render Delay before shrinking
    Resource Load Duration or TTFB), [`/performance-optimization`](../performance-optimization/SKILL.md)
-   (bottleneck ranking, attribution, ledger discipline), and every triggered
-   **Conditional Specialist Skill** from the orchestration table above.
+   (bottleneck ranking, attribution, ledger discipline), every triggered
+   **Conditional Specialist Skill**, and every applicable skill in
+   `Dynamic Plan & Scope Skills` (passing them to any subagent delegated for
+   planning).
 3. Build a prioritized Optimization Plan listing each target file, the owning
    skill guiding the fix, the expected metric delta, and confirmation that
    visual and functional output stays 100% identical. Skip ideas already marked
@@ -261,7 +267,9 @@ Before modifying any code:
 ### Step 5: Execute Fixes & Verify
 
 1. Apply the Iteration `N` plan strictly scoped to the measured bottlenecks,
-   honoring every rule and fallback from the invoked skills.
+   honoring every rule and fallback from the invoked core, specialist, and
+   `Dynamic Plan & Scope Skills` (passing them to any subagent delegated for
+   fixes).
 2. Run relevant tests, lint, and build checks; confirm all affected features
    still behave identically; rebuild/restart the server if served assets changed.
 3. Log every applied change in the Attempt Ledger.
@@ -286,7 +294,7 @@ Repeat until a Step 3 exit condition is met.
 ## Performance Report — Iteration <N>
 
 **Target**: `<url>` | **Conditions**: `<emulation / viewport / cache>`
-**Skills Invoked**: `<core + triggered specialist skills>`
+**Skills Invoked**: `<core + triggered specialist + dynamic plan/scope skills>`
 
 ### Track A — Initial Load & CWV (`reload: true`)
 
@@ -329,8 +337,8 @@ Repeat until a Step 3 exit condition is met.
   a trimmed `browser` subagent or non-MCP substitute; invoke native MCP tools
   first before `evaluate_script`.
 - **Orchestrate—never duplicate**: Actively read and invoke the core (including
-  all 5 phases of `/debug-optimize-lcp`) and triggered specialist skills
-  instead of inventing or copying their rules here.
+  all 5 phases of `/debug-optimize-lcp`), triggered specialist, and dynamic
+  plan/scope skills instead of inventing or copying their rules here.
 - **Separate trace from pure frame sampling**: Never wrap `rAF` sampling across
   `performance_start_trace`/`stop_trace` round-trips as your primary FPS
   reading; measure FPS in a tight untraced window alongside the DevTools trace.

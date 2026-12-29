@@ -169,8 +169,8 @@
       "sourceType": "github"
     },
     "fallow": {
-      "commit": "99f7ecfb8fe6c8872a4a37eddffa172ef41dbff9",
-      "computedHash": "f049ece0bb1cc744d6f93dff7f29b52430b3a949182b8487ff5455b1756e18c4",
+      "commit": "910b182635cc0b7b999a65d9ae5e9729c75d35a7",
+      "computedHash": "880859cdf4884f90c7c732fe8e666b19c8c8ba9c967881bb95dccd90a8bdf1ca",
       "skillPath": "fallow/skills/fallow/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -190,8 +190,8 @@
       "sourceType": "github"
     },
     "fallow-setup": {
-      "commit": "99f7ecfb8fe6c8872a4a37eddffa172ef41dbff9",
-      "computedHash": "25882cd8c32437404b4a942580387c663e9a446c8d3c49305b8179f1dd9840ed",
+      "commit": "910b182635cc0b7b999a65d9ae5e9729c75d35a7",
+      "computedHash": "c5652e7977e3c1e9215500c88fe3d25143df2545a9f3b7d5c28bc91a6b3b5def",
       "skillPath": "fallow/skills/fallow-setup/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
