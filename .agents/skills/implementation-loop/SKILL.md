@@ -44,10 +44,11 @@ Thin orchestrator that executes an implementation plan and then delegates qualit
    - Wait for `/debug-optimize-loop` to finish completely before advancing to Step 5.
    - If no graphical interfaces were modified and the user did not specify any target, skip this step and note why in the final summary.
 
-5. **Deliver a unified final report**:
+5. **Deliver a unified final report and recommend the next step**:
    - After all invoked steps complete, combine every report produced during the run into one final report, separated by topic (e.g. Implementation, Code Review Loop, and Debug & Optimize Loop).
    - Preserve each skill's reported findings, metrics, and outcomes without dropping or rewriting them.
    - Include each loop's `Skills Invoked:` list in its corresponding section of the final report.
+   - End the report with a clear **Next Step** recommendation advising the user to run [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) to complete full verification, build, documentation alignment, certified commit, and remote push. Do not run `git commit` or `git push` automatically.
 
 ## Rules
 
@@ -56,3 +57,4 @@ Thin orchestrator that executes an implementation plan and then delegates qualit
 - Always resolve, read, and pass every relevant installed skill matching the plan's domains into implementation, `/code-review-loop`, and `/debug-optimize-loop`.
 - Ask every clarifying question upfront via `ask_question` (click-to-choose options) before starting implementation—never start without confirmed inputs or interrupt mid-execution for avoidable questions.
 - Always consolidate all individual skill reports into a single topic-separated final report at the end of the run.
+- Always end the final report by recommending `/safe-commit-loop` as the next step in the development workflow, without running `git commit` or `git push` automatically.

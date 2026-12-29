@@ -29,6 +29,7 @@ Orchestrates an automated review-and-repair loop around `/code-review` until a f
    - If both axes report **zero** actionable violations, smells, missing spec items, bugs, or improvement suggestions, **exit the loop** and present the clean final summary.
    - If the iteration count reaches **5** and findings persist (or two requirements conflict), **halt** and report the remaining items to the user instead of looping indefinitely.
    - Include `**Skills Invoked**: <runtime-resolved Relevant domain skills>` in both the clean exit summary and the iteration-5 halt report.
+   - On a clean exit in a standalone invocation (outside `/implementation-loop`), end the final summary with a clear **Next Step** recommendation: advise running [`/debug-optimize-loop`](../debug-optimize-loop/SKILL.md) if the project has a web UI and UI/client code was affected, or [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) otherwise—without running either automatically.
 
 4. **Apply fixes and re-verify**:
    - Read and follow the active `Relevant domain skills` while applying fixes so repairs do not introduce domain regressions.
@@ -42,3 +43,4 @@ Orchestrates an automated review-and-repair loop around `/code-review` until a f
 - Always resolve, read, and propagate `Relevant domain skills` into both `/code-review` sub-agents and into every Step 4 repair pass; never edit locked `code-review/SKILL.md`.
 - Do not introduce unrelated scope creep when fixing review findings.
 - Respect repository immutability and configuration rules (never silence linter/auditor rules to force a clean review).
+- On a clean standalone exit, always end the summary by recommending `/debug-optimize-loop` when the project has a web UI and UI/client code was affected (or `/safe-commit-loop` otherwise), without starting either automatically.

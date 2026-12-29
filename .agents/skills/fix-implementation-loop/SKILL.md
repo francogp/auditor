@@ -31,10 +31,10 @@ Thin orchestrator modeled on [`/implementation-loop`](../implementation-loop/SKI
    - Run `/egm-review-loop` in cycles using `auto accept` until `/egm-review-loop` finishes with no remaining recommendations (or stops per its own exit rules, pausing via `ask_question` only when `/egm-review-loop` itself requires user input).
    - Wait for `/egm-review-loop` to finish completely before advancing to Step 3.
 
-3. **Deliver a unified final report**:
+3. **Deliver a unified final report and recommend the next step**:
    - After `/egm-review-loop` completes, combine all cycle outcomes into one concise report separated by topic (Target Plan, `Skills Invoked:`, and `/egm-review-loop` Results).
    - Preserve `/egm-review-loop`'s reported findings, metrics, and outcomes without dropping or rewriting them.
-   - Do not start implementing code automatically; let the user invoke [`/implementation-loop`](../implementation-loop/SKILL.md) when ready.
+   - End the report with a clear **Next Step** recommendation advising the user to run [`/implementation-loop`](../implementation-loop/SKILL.md) against the hardened plan (naming its path) to execute the implementation, `/code-review-loop`, and `/debug-optimize-loop` (if UI changed). Do not start implementing code automatically.
 
 ## Rules
 
@@ -43,3 +43,4 @@ Thin orchestrator modeled on [`/implementation-loop`](../implementation-loop/SKI
 - Always resolve, read, and pass every relevant installed skill matching the plan's domains into `/egm-review-loop` at runtime.
 - Ask every clarifying question upfront via `ask_question` before starting—never start without confirmed inputs or interrupt mid-execution for avoidable questions.
 - Always consolidate all cycle outcomes into a single topic-separated final report at the end of the run.
+- Always end the final report by recommending `/implementation-loop` as the next step in the development workflow, without starting implementation automatically.

@@ -246,6 +246,13 @@ Apply the keep/stop criteria from
 - **CONTINUE**: Actionable, fidelity-preserving improvements remain. Go to
   Step 4.
 
+In standalone invocations (outside `/implementation-loop`), on either `STOP`
+exit (`STOP — Budgets clean` or `STOP — Plateau`), end the final summary with a
+clear **Next Step** recommendation advising the user to run
+[`/safe-commit-loop`](../safe-commit-loop/SKILL.md) to complete full verification, build,
+documentation alignment, certified commit, and remote push—without running
+`git commit` or `git push` automatically.
+
 ### Step 4: Delegate Optimization Planning to Specialist Skills
 
 Before modifying any code:
@@ -329,6 +336,10 @@ Repeat until a Step 3 exit condition is met.
 ### Gate Decision
 
 `CONTINUE` or `STOP` — one-sentence justification.
+
+### Next Step *(on standalone `STOP`)*
+
+Recommend running [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) for full verification, build, documentation alignment, certified commit, and remote push.
 ```
 
 ## Rules
@@ -354,3 +365,6 @@ Repeat until a Step 3 exit condition is met.
   fidelity-preserving wins and log every reverted attempt in the ledger.
 - **Stop honestly**: When budgets pass or metrics plateau, present the final
   Baseline → Final summary across both tracks and the full Attempt Ledger.
+- **Recommend `/safe-commit-loop` on standalone `STOP`**: When exiting cleanly outside
+  `/implementation-loop`, always close the final summary by recommending
+  `/safe-commit-loop` without running `git commit` or `git push` automatically.
