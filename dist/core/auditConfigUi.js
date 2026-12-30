@@ -13,6 +13,7 @@ function checkUiSubsystems(config) {
 	if (typeof config.styles?.zLayersEnabled !== "boolean") missing.push("  - 'styles': Field 'zLayersEnabled' must be boolean (true or false).");
 	if (typeof config.templates?.requireInputIds !== "boolean") missing.push("  - 'templates': Field 'requireInputIds' must be boolean (true or false).");
 	if (typeof config.agentPlugin?.enabled !== "boolean") missing.push("  - 'agentPlugin': Field 'enabled' must be boolean (true or false).");
+	if (config.agentPlugin?.uiVerifyHook !== void 0 && typeof config.agentPlugin.uiVerifyHook !== "boolean") missing.push("  - 'agentPlugin': Field 'uiVerifyHook' must be boolean (true or false).");
 	if (config.gitSafety?.enabled !== void 0 && typeof config.gitSafety.enabled !== "boolean") missing.push("  - 'gitSafety': Field 'enabled' must be boolean (true or false).");
 	if (config.fallow?.maxTargetPriority !== void 0) {
 		const val = config.fallow.maxTargetPriority;

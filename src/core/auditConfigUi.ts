@@ -21,6 +21,12 @@ export function checkUiSubsystems(config: AuditEngineConfig): readonly string[] 
   if (typeof config.agentPlugin?.enabled !== 'boolean') {
     missing.push("  - 'agentPlugin': Field 'enabled' must be boolean (true or false).");
   }
+  if (
+    config.agentPlugin?.uiVerifyHook !== undefined &&
+    typeof config.agentPlugin.uiVerifyHook !== 'boolean'
+  ) {
+    missing.push("  - 'agentPlugin': Field 'uiVerifyHook' must be boolean (true or false).");
+  }
   if (config.gitSafety?.enabled !== undefined && typeof config.gitSafety.enabled !== 'boolean') {
     missing.push("  - 'gitSafety': Field 'enabled' must be boolean (true or false).");
   }

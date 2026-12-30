@@ -369,6 +369,8 @@ export function buildAgentAndSecurityConfig(config: DeepPartial<AuditEngineConfi
         config.agentPlugin?.gitSafetyHook ??
         DEFAULT_AUDIT_CONFIG.agentPlugin?.gitSafetyHook ??
         true,
+      uiVerifyHook:
+        config.agentPlugin?.uiVerifyHook ?? DEFAULT_AUDIT_CONFIG.agentPlugin?.uiVerifyHook ?? true,
       preventDestructiveGit: config.agentPlugin?.preventDestructiveGit
     },
     gitSafety: {

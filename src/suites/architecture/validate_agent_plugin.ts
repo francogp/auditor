@@ -41,12 +41,18 @@ import {
 } from '../../core/lockedSkills.ts';
 import { isPathContained } from '../../core/safePath.ts';
 import { safeReadFileSync, safeJsonParse, tryOrNull } from '../../core/safeUtils.ts';
+import {
+  inspectUiVerifyHook,
+  isUiVerifyHookActive,
+  syncUiVerifyHook
+} from '../../core/uiVerifyHook.ts';
 
 enableCompileCache();
 
 export type AgentPluginRuleId =
   | 'missing-agent-plugin-registration'
   | 'missing-agent-git-safety-hook'
+  | 'missing-agent-ui-verify-hook'
   | 'agent-skills-links-out-of-sync'
   | 'host-duplicate-auditor-skill'
   | 'skill-invalid-yaml-frontmatter'
@@ -56,6 +62,7 @@ export type AgentPluginRuleId =
 export const AGENT_PLUGIN_RULES: readonly AgentPluginRuleId[] = [
   'missing-agent-plugin-registration',
   'missing-agent-git-safety-hook',
+  'missing-agent-ui-verify-hook',
   'agent-skills-links-out-of-sync',
   'host-duplicate-auditor-skill',
   'skill-invalid-yaml-frontmatter',
@@ -144,6 +151,17 @@ export function fixMissingAgentGitSafetyHook(
   return result.scriptWritten || result.hookMerged;
 }
 
+export function fixMissingAgentUiVerifyHook(
+  context: RuleFixContext<'missing-agent-ui-verify-hook'>
+): boolean {
+  const config = getAuditConfig(context.projectRoot);
+  const primaryAgentDir = path.posix.dirname(
+    config.documentation?.skillsRoots?.[0] || '.agents/skills'
+  );
+  const result = syncUiVerifyHook(context.projectRoot, primaryAgentDir);
+  return result.scriptWritten || result.hookMerged;
+}
+
 function fixAgentSkillsLinksOutOfSync(
   context: RuleFixContext<'agent-skills-links-out-of-sync'>
 ): boolean {
@@ -176,6 +194,7 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
       ruleFixers: {
         'missing-agent-plugin-registration': fixMissingAgentPluginRegistration,
         'missing-agent-git-safety-hook': fixMissingAgentGitSafetyHook,
+        'missing-agent-ui-verify-hook': fixMissingAgentUiVerifyHook,
         'agent-skills-links-out-of-sync': fixAgentSkillsLinksOutOfSync
       },
       fixableRuleIds: ['host-duplicate-auditor-skill', 'skill-invalid-yaml-frontmatter'],
@@ -197,6 +216,7 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
       ruleRemediationPhases: {
         'missing-agent-plugin-registration': 'setup',
         'missing-agent-git-safety-hook': 'setup',
+        'missing-agent-ui-verify-hook': 'setup',
         'agent-skills-links-out-of-sync': 'setup',
         'host-duplicate-auditor-skill': 'setup',
         'skill-invalid-yaml-frontmatter': 'hygiene',
@@ -208,6 +228,7 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
       defaultConfig: {
         enabled: true,
         gitSafetyHook: true,
+        uiVerifyHook: true,
         claudeCode: true
       },
       criticalConfig: {},
@@ -215,6 +236,7 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
       ruleDescriptions: {
         'missing-agent-plugin-registration': 'Plugin/skills unregistered in .agents',
         'missing-agent-git-safety-hook': 'Git Safety Gate hook missing or out of sync',
+        'missing-agent-ui-verify-hook': 'UI Verify Gate hook missing or stale',
         'agent-skills-links-out-of-sync': 'Skill links or gitignore out of sync',
         'host-duplicate-auditor-skill': 'Host duplicates auditor-owned skill',
         'skill-invalid-yaml-frontmatter': 'Invalid YAML frontmatter in SKILL.md',
@@ -237,6 +259,15 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
           '2. Diagnosis: Check if `.agents/hooks.json` contains "git-safety-gate" and `.agents/scripts/prevent_destructive_git.js` exists.\n' +
           '3. Canonical Solution:\n' +
           '   a) Run canonical auto-fix: `npm run auditor:fix` or `auditor fix` to automatically inject and synchronize the Git Safety Gate hook.\n' +
+          '   b) Or run `npm run auditor:init-agent` in the host project.\n' +
+          '4. Example / Auto-fix command:\n' +
+          '   `npm run auditor:fix`',
+        'missing-agent-ui-verify-hook':
+          '📖 REMEDIATION GUIDE: missing-agent-ui-verify-hook\n' +
+          '1. Root Cause: The project does not have the UI Verify Gate hook installed or synchronized in `.agents/hooks.json` and `.agents/scripts/verify_ui_gate.js`. The hook enforces real `/debug-optimize-loop` verification evidence before closing Stage 2c or committing/pushing UI changes.\n' +
+          '2. Diagnosis: Check if `.agents/hooks.json` contains "ui-verify-gate" and `.agents/scripts/verify_ui_gate.js` exists.\n' +
+          '3. Canonical Solution:\n' +
+          '   a) Run canonical auto-fix: `npm run auditor:fix` or `auditor fix` to automatically inject and synchronize the UI Verify Gate hook.\n' +
           '   b) Or run `npm run auditor:init-agent` in the host project.\n' +
           '4. Example / Auto-fix command:\n' +
           '   `npm run auditor:fix`',
@@ -284,6 +315,7 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
           skillsJsonRel,
           path.posix.join(primaryAgentDir, 'hooks.json'),
           path.posix.join(primaryAgentDir, 'scripts/prevent_destructive_git.js'),
+          path.posix.join(primaryAgentDir, 'scripts/verify_ui_gate.js'),
           ...SKILLS_LOCK_CANDIDATE_PATHS,
           ...skillsCoverageGlobs
         ]
@@ -308,6 +340,10 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
       );
       this.markRuleNotApplicable(
         'missing-agent-git-safety-hook',
+        'config.agentPlugin.enabled = false'
+      );
+      this.markRuleNotApplicable(
+        'missing-agent-ui-verify-hook',
         'config.agentPlugin.enabled = false'
       );
       this.markRuleNotApplicable(
@@ -379,6 +415,20 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
       fixable: true
     });
     this.context.setMetric('Git Safety Gate Status', 'Missing');
+  }
+
+  private reportMissingUiVerifyHookViolation(): void {
+    const hooksJsonRel = path.posix.join(this.primaryAgentDir, 'hooks.json');
+    this.addViolation({
+      ruleId: 'missing-agent-ui-verify-hook',
+      severity: 'error',
+      file: hooksJsonRel,
+      line: 1,
+      message: `UI Verify Gate hook is missing or out of sync in ${hooksJsonRel}. Required to verify real /debug-optimize-loop execution evidence before closing Stage 2c or committing UI changes. Run: npm run auditor:fix`,
+      context: 'ui-verify-gate',
+      fixable: true
+    });
+    this.context.setMetric('UI Verify Gate Status', 'Missing');
   }
 
   private validateSkillLineLimit(skillMdPath: string, skillName: string): void {
@@ -961,11 +1011,13 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
       'scripts',
       'prevent_destructive_git.js'
     );
+    const uiVerifyScriptRel = path.posix.join(this.primaryAgentDir, 'scripts', 'verify_ui_gate.js');
     for (const registryFile of [
       pluginsJsonRel,
       skillsJsonRel,
       hooksJsonRel,
       hookScriptRel,
+      uiVerifyScriptRel,
       ...SKILLS_LOCK_CANDIDATE_PATHS
     ]) {
       if (fs.existsSync(path.join(this.projectRoot, registryFile))) {
@@ -1014,6 +1066,36 @@ export class AgentPluginAuditor extends BaseAuditor<AgentPluginRuleId> {
         }
 
         this.reportMissingGitSafetyHookViolation();
+      });
+    }
+
+    const isUiVerifyActive = isUiVerifyHookActive(config);
+    if (!isUiVerifyActive) {
+      this.markRuleNotApplicable(
+        'missing-agent-ui-verify-hook',
+        'UI verify gate disabled in configuration'
+      );
+    } else {
+      this.runSubAuditorSync('missing-agent-ui-verify-hook', () => {
+        const { isComplete } = inspectUiVerifyHook(this.projectRoot, this.primaryAgentDir);
+        if (isComplete) {
+          this.context.setMetric('UI Verify Gate Status', 'Active');
+          return;
+        }
+
+        if (this.isFixActive()) {
+          this.context.logProgress('Auto-fixing missing UI Verify Gate hook...');
+          const fixResult = syncUiVerifyHook(this.projectRoot, this.primaryAgentDir);
+          if (fixResult.scriptWritten || fixResult.hookMerged) {
+            this.context.logProgress(
+              '✅ Injected and synchronized UI Verify Gate hook in .agents/hooks.json'
+            );
+            this.context.setMetric('UI Verify Gate Status', 'Auto-Fixed');
+            return;
+          }
+        }
+
+        this.reportMissingUiVerifyHookViolation();
       });
     }
 

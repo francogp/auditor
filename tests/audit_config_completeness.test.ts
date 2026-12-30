@@ -161,6 +161,17 @@ describe('Audit Configuration Completeness & Mandato de Configuración Activa po
     expect(() => assertAuditConfigComplete(config)).toThrowError(/agentPlugin/i);
   });
 
+  it('defaults agentPlugin.uiVerifyHook to true and rejects non-boolean values', () => {
+    const valid = defineAuditConfig({ name: 'Valid Ui Verify Project' });
+    expect(valid.agentPlugin?.uiVerifyHook).toBe(true);
+
+    const invalid = defineAuditConfig({
+      name: 'Invalid Ui Verify Hook Project',
+      agentPlugin: { uiVerifyHook: 'not-a-bool' as any }
+    });
+    expect(() => assertAuditConfigComplete(invalid)).toThrowError(/uiVerifyHook/i);
+  });
+
   it('validates fallow.maxTargetPriority supporting all official levels and numeric thresholds', () => {
     // Valid priorities: string and number
     for (const prio of [

@@ -34,8 +34,9 @@ Thin super-orchestrator that drives an implementation plan through the delivery 
    - Follow `/implementation-loop` strictly as written—do not override, summarize, or duplicate its internal workflow.
    - Wait for `/implementation-loop` to finish completely before advancing to Stage 3.
 
-4. **Stage 3 — Invoke [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) (if enabled)**:
-   - If the user chose to run commit and push in Step 1 and Stage 2 completed cleanly, actively read and execute `/safe-commit-loop` directly from its `SKILL.md` file, passing an explicit SemVer bump only if the user already specified it in their prompt (otherwise letting `/safe-commit` run its standard SemVer analysis and consultation).
+4. **Pre-Stage 3 Gate & Stage 3 — Invoke [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) (if enabled)**:
+   - **Pre-Stage 3 Gate**: Before invoking `/safe-commit-loop`, re-read `<artifactDir>/run_checklist.md` with `read_file` and confirm Stage 1, Stage 2a, Stage 2b, and Stage 2c are all `- [x]` with valid `Exit Evidence` (never defer this check until after `git commit` / `git push`). If Stage 2c is unchecked, `HALT`ed, or lacks required tokens (`skill=read`, `isolatedContext=`, `final_url=`, `screenshots=`, `traces=`, `metrics=`, `console_issues=`, `close_page=OK`), **do not** invoke `/safe-commit-loop`; halt and report the blocker truthfully.
+   - If the user chose to run commit and push in Step 1 and the Pre-Stage 3 Gate passed, actively read and execute `/safe-commit-loop` directly from its `SKILL.md` file, passing an explicit SemVer bump only if the user already specified it in their prompt (otherwise letting `/safe-commit` run its standard SemVer analysis and consultation).
    - Follow `/safe-commit-loop` strictly as written—do not override, summarize, or duplicate its internal workflow.
    - Wait for the certified commit, tag (when applicable), and remote push to finish before delivering the final report.
    - If the user opted to skip Stage 3 in Step 1, omit `/safe-commit-loop`, record it as skipped in the final report, and end with a clear **Next Step** recommending `/safe-commit-loop` when ready.

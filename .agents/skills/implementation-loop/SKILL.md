@@ -43,10 +43,10 @@ Thin orchestrator that executes an implementation plan and then delegates qualit
    - Pass the runtime-resolved `Relevant domain skills` list (`SKILL.md` paths) explicitly as input to `/debug-optimize-loop` so optimization planning and fixes respect the same domain context.
    - Follow that skill exactly as written—do not override, duplicate, clarify, or alter its process.
    - Wait for `/debug-optimize-loop` to finish completely before advancing to Step 5.
-   - If no graphical interfaces were modified and the user did not specify any target, skip this step, mark ``- [x] **Stage 2c (`/debug-optimize-loop`)** — Evidence: N/A — no UI modified`` in `<artifactDir>/run_checklist.md`, and note why in the final summary.
+   - If no graphical interfaces were modified and the user did not specify any target, verify with `git diff --name-only` (and `git ls-files --others --exclude-standard`) that zero real UI files changed before skipping this step; then mark ``- [x] **Stage 2c (`/debug-optimize-loop`)** — Evidence: N/A — no UI modified`` in `<artifactDir>/run_checklist.md`, and note why in the final summary.
 
 5. **Enforce the Hard Closure Gate and deliver a unified final report**:
-   - Verify that `/code-review-loop` (Stage 2b) and `/debug-optimize-loop` (Stage 2c, or `N/A — no UI modified`) recorded their `Exit Evidence` in `<artifactDir>/run_checklist.md`. In standalone mode, enforce the **Hard Closure Gate** (re-read `run_checklist.md` confirming 0 `[ ]`, 0 placeholders, and 0 `HALT` states) and link `run_checklist.md` in the final report.
+   - Always verify (both standalone and orchestrated) that `/code-review-loop` (Stage 2b) and `/debug-optimize-loop` (Stage 2c, or verified `N/A — no UI modified`) recorded their `Exit Evidence` in `<artifactDir>/run_checklist.md` before exiting Stage 2. Enforce the **Hard Closure Gate** (re-read `run_checklist.md` confirming 0 `[ ]`, 0 placeholders, and 0 `HALT` states) and link `run_checklist.md` in the final report.
    - After all invoked steps complete, combine every report produced during the run into one final report, separated by topic (e.g. Implementation, Code Review Loop, and Debug & Optimize Loop).
    - Preserve each skill's reported findings, metrics, and outcomes without dropping or rewriting them.
    - Include each loop's `Skills Invoked:` list in its corresponding section of the final report.

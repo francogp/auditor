@@ -46,6 +46,11 @@ Running on the **full `chrome-devtools` MCP server** (all native tools) is the
   an existing `--autoConnect` session, invoke `/troubleshooting` and switch to a
   dedicated `chrome-devtools` MCP instance (without `--autoConnect`) rather than
   falling back to a degraded browser tool.
+- **No subagent delegation under `ui-verify-gate`**: When running Stage 2c
+  governed by `.agents/hooks.json` (`ui-verify-gate`), execute the MCP tool
+  calls directly in the parent conversation so `new_page`, `take_snapshot`,
+  `take_screenshot`, `performance_start_trace`, and `close_page` are recorded
+  in the parent `transcriptPath`.
 
 ## Skill Orchestration (Mandatory Active Invocation)
 
@@ -135,7 +140,7 @@ feature, **do not apply it**: halt, explain the trade-off, and ask the user.
 ### Isolated Context & Authentication Gate
 
 1. Open the target URL in a dedicated `isolatedContext` (e.g., `isolatedContext: "app-verify"`) via `new_page` and reuse that exact `pageId` and `isolatedContext` across Track A (`reload: true`), Track B (`reload: false`), and `close_page` so auth cookies survive reloads.
-2. Immediately after `new_page` / `navigate_page` and **before** Track A, run `take_snapshot` + `take_screenshot`—never validate UI using `list_console_messages` alone.
+2. Immediately after `new_page` / `navigate_page` and **before** Track A, run `take_snapshot` + `take_screenshot`—never validate UI using `list_console_messages` alone (in an SPA, the login screen or an unmounted route returns `200 OK` and zero console errors precisely because the app has not loaded authenticated data or views yet).
 3. If redirected to a login screen, authenticate automatically with `fill`/`fill_form` + `click`/`press_key` using local dev/test credentials in `.env` (or the project's documented local test flow) and confirm the real UI loaded via `take_snapshot` + `take_screenshot`. If `.env` lacks credentials or login fails, call `close_page`, emit `HALT` (never approve a login screen or mark `[x]`), and ask the user.
 4. Always close the temporary tab via `close_page` on both `STOP` and `HALT`.
 
@@ -343,7 +348,7 @@ Repeat until a Step 3 exit condition is met.
 
 ### Gate Decision
 
-`CONTINUE` or `STOP` — one-sentence justification.
+`CONTINUE`, `STOP`, or `HALT` — one-sentence justification.
 
 **Exit Evidence**: *(on `STOP`)* include the line defined in [Exit Evidence Contract](#exit-evidence-contract).
 
@@ -354,7 +359,7 @@ Recommend running [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) for full v
 
 ## Exit Evidence Contract
 
-On `STOP` (and when `<artifactDir>/run_checklist.md` exists), mark Stage 2c `[x]` with ``final_url=`<authenticated non-login URL>` | screenshots=`<baseline + final inspected>` | metrics=`<Track A/B summary>` | console_issues=0 | close_page=OK``. On `HALT`, call `close_page`, never mark Stage 2c `[x]`, and report the blocker truthfully.
+On `STOP` (and when `<artifactDir>/run_checklist.md` exists), mark Stage 2c `[x]` with ``skill=read | isolatedContext=`<ctx>` | final_url=`<target non-login URL>` | screenshots=`<baseline + final inspected>` | traces=`<Track A/B>` | metrics=`<Track A/B summary>` | console_issues=`<n>` | close_page=OK`` (on `STOP — Plateau`, report the actual remaining `console_issues=<n>` count). On `HALT`, call `close_page`, leave Stage 2c `- [ ]` with `HALT` and the blocker reason, and report the blocker truthfully.
 
 ## Rules
 

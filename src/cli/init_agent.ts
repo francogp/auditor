@@ -24,6 +24,7 @@ import {
   syncGitSafetyHook
 } from '../core/gitSafetyHook.ts';
 import { safeReadFileSync, safeJsonParse } from '../core/safeUtils.ts';
+import { isUiVerifyHookActive, syncUiVerifyHook } from '../core/uiVerifyHook.ts';
 import { isMainModule } from './cliUtils.ts';
 
 export interface InitAgentOptions {
@@ -133,6 +134,12 @@ export function initAgentSkill(options: InitAgentOptions = {}): {
     hookCreated = hookSync.scriptWritten || hookSync.hookMerged;
   }
 
+  let uiHookCreated = false;
+  if (!options.dryRun && isUiVerifyHookActive(config)) {
+    const uiHookSync = syncUiVerifyHook(targetDir, '.agents');
+    uiHookCreated = uiHookSync.scriptWritten || uiHookSync.hookMerged;
+  }
+
   const ruleCreated = syncExecutionHygieneRule(agentsDir, options.dryRun);
   const syncResult = syncAllAgentSkills({
     projectRoot: targetDir,
@@ -140,10 +147,15 @@ export function initAgentSkill(options: InitAgentOptions = {}): {
     dryRun: options.dryRun
   });
   const anyCreated =
-    pluginCreated || skillsCreated || hookCreated || ruleCreated || syncResult.hasChanges;
+    pluginCreated ||
+    skillsCreated ||
+    hookCreated ||
+    uiHookCreated ||
+    ruleCreated ||
+    syncResult.hasChanges;
   const message = anyCreated
-    ? `Successfully registered @francogp/auditor plugin, skills and Git Safety Gate in .agents/`
-    : `@francogp/auditor plugin, skills and Git Safety Gate are already registered in .agents`;
+    ? `Successfully registered @francogp/auditor plugin, skills, Git Safety Gate and UI Verify Gate in .agents/`
+    : `@francogp/auditor plugin, skills, Git Safety Gate and UI Verify Gate are already registered in .agents`;
 
   return {
     success: true,

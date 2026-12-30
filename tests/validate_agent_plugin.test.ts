@@ -14,6 +14,7 @@ import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
 
 import { syncGitSafetyHook } from '../src/core/gitSafetyHook.ts';
+import { syncUiVerifyHook } from '../src/core/uiVerifyHook.ts';
 import {
   AgentPluginAuditor,
   AGENT_PLUGIN_RULES
@@ -39,6 +40,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
   describe('Metadata & Configuration', () => {
     it('declares all expected canonical rules', () => {
       expect(AGENT_PLUGIN_RULES).toContain('missing-agent-plugin-registration');
+      expect(AGENT_PLUGIN_RULES).toContain('missing-agent-ui-verify-hook');
     });
 
     it('initializes with correct canonical metadata and description lengths', () => {
@@ -49,6 +51,9 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
       expect(auditor.description.length).toBeLessThanOrEqual(60);
       expect(
         auditor.formatRuleDescription('missing-agent-plugin-registration').length
+      ).toBeLessThanOrEqual(50);
+      expect(
+        auditor.formatRuleDescription('missing-agent-ui-verify-hook').length
       ).toBeLessThanOrEqual(50);
     });
   });
@@ -62,6 +67,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         'utf8'
       );
       syncGitSafetyHook(tempDir, '.agents', 'main');
+      syncUiVerifyHook(tempDir, '.agents');
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
       const result = await auditor.audit();
@@ -92,6 +98,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         'utf8'
       );
       syncGitSafetyHook(tempDir, '.agents', 'main');
+      syncUiVerifyHook(tempDir, '.agents');
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
       const result = await auditor.audit();
@@ -126,6 +133,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         ),
         'utf8'
       );
+      syncUiVerifyHook(tempDir, '.agents');
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
       const result = await auditor.audit();
@@ -170,6 +178,47 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
       await expect(
         fs.stat(path.join(agentsDir, 'scripts', 'prevent_destructive_git.js'))
       ).resolves.toBeDefined();
+      await expect(
+        fs.stat(path.join(agentsDir, 'scripts', 'verify_ui_gate.js'))
+      ).resolves.toBeDefined();
+    });
+
+    it('skips only missing-agent-ui-verify-hook when agentPlugin.uiVerifyHook is false', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: 'my-host-app', version: '1.0.0' }, null, 2),
+        'utf8'
+      );
+      const agentsDir = path.join(tempDir, '.agents');
+      await fs.mkdir(agentsDir, { recursive: true });
+      await fs.writeFile(
+        path.join(agentsDir, 'plugins.json'),
+        JSON.stringify({ entries: [{ path: 'node_modules/@francogp/auditor' }] }, null, 2),
+        'utf8'
+      );
+      await fs.writeFile(
+        path.join(agentsDir, 'skills.json'),
+        JSON.stringify(
+          { entries: [{ path: 'node_modules/@francogp/auditor/.agents/skills' }] },
+          null,
+          2
+        ),
+        'utf8'
+      );
+      await fs.mkdir(path.join(tempDir, '.auditor'), { recursive: true });
+      await fs.writeFile(
+        path.join(tempDir, '.auditor', 'audit.config.json'),
+        JSON.stringify({
+          name: 'no-ui-hook-app',
+          agentPlugin: { enabled: true, uiVerifyHook: false }
+        }),
+        'utf8'
+      );
+
+      const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
+      const result = await auditor.audit();
+      expect(result.findings.some((f) => f.ruleId === 'missing-agent-ui-verify-hook')).toBe(false);
+      expect(result.findings.some((f) => f.ruleId === 'missing-agent-git-safety-hook')).toBe(true);
     });
   });
 
@@ -197,6 +246,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         'utf8'
       );
       syncGitSafetyHook(tempDir, '.agents', 'main');
+      syncUiVerifyHook(tempDir, '.agents');
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
       const result = await auditor.audit();
@@ -219,6 +269,7 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
         'utf8'
       );
       syncGitSafetyHook(tempDir, '.agents', 'main');
+      syncUiVerifyHook(tempDir, '.agents');
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
       const result = await auditor.audit();

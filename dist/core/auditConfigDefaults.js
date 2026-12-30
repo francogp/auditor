@@ -621,6 +621,7 @@ const DEFAULT_AUDIT_CONFIG = {
 	agentPlugin: {
 		enabled: true,
 		gitSafetyHook: true,
+		uiVerifyHook: true,
 		claudeCode: true
 	},
 	gitSafety: {

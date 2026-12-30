@@ -227,7 +227,8 @@ export default defineAuditConfig({
   agentPlugin: {
     enabled: true,
     gitSafetyHook: true,
-    claudeCode: true
+    claudeCode: true,
+    uiVerifyHook: true
   },
   documentation: {
     enabled: true,

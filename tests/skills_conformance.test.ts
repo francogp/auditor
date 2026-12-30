@@ -177,8 +177,19 @@ describe('Loop & Evidence Checklist Contracts', () => {
     expect(debugOpt).toContain('.env');
     expect(debugOpt).toContain('list_console_messages');
     expect(debugOpt).toContain('## Exit Evidence Contract');
+    expect(debugOpt).toContain('skill=read');
+    expect(debugOpt).toContain('isolatedContext=');
+    expect(debugOpt).toContain('traces=');
     expect(debugOpt).toContain('**Exit Evidence**:');
     expect(debugOpt).toContain('run_checklist.md');
     expect(debugOpt).toContain('HALT');
+
+    const gateIdx = debugOpt.indexOf('### Gate Decision');
+    expect(gateIdx).toBeGreaterThan(-1);
+    const gateSection = debugOpt.slice(gateIdx, gateIdx + 200);
+    expect(gateSection).toContain('HALT');
+
+    const execLoop = readSkillFile('execute-plan-loop/SKILL.md');
+    expect(execLoop).toContain('Pre-Stage 3 Gate');
   });
 });

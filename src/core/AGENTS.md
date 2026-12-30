@@ -204,6 +204,7 @@ Architecture & Tooling Engineers.
 - [`terminalVisuals.ts`](./terminalVisuals.ts): Visual width calculation, text alignment, and ANSI color formatting helpers.
 - [`transcriptAuthorizationVerifier.ts`](./transcriptAuthorizationVerifier.ts): Antigravity conversation transcript verifier detecting USER_EXPLICIT relaxation authorization and model tool tampering.
 - [`testCoverageCore.ts`](./testCoverageCore.ts): Centralized Istanbul/C8 coverage analysis engine and metric calculations.
+- [`uiVerifyHook.ts`](./uiVerifyHook.ts): Generates, inspects, and non-destructively syncs the Antigravity `PreToolUse` UI Verify Gate hook (`.agents/hooks.json` + `.agents/scripts/verify_ui_gate.js`).
 - [`unifiedTheme.ts`](./unifiedTheme.ts): Box-Drawing terminal rendering engine.
 - [`version.ts`](./version.ts): Runtime Single Source of Truth for framework version, build ID, and timestamp metadata.
 - [`versionAnalyzer.ts`](./versionAnalyzer.ts): Heuristic Git diff analyzer, subsystem impact classifier, CandidateVersions contract, and SemVer bump calculation engine (supporting major, minor, patch, and build).

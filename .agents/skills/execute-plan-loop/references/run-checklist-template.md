@@ -23,7 +23,7 @@ Use the applicable atomic titles in Antigravity's `update_steps` tool (never col
 - [ ] **Stage 1 (`/fix-implementation-loop`)** — Evidence: `<SKILL.md read + delegate Exit Evidence, or N/A — standalone>`
 - [ ] **Stage 2a (Implementation)** — Evidence: `<SKILL.md read + targeted tests + auditor:lint exit 0, or N/A — standalone>`
 - [ ] **Stage 2b (`/code-review-loop`)** — Evidence: `<SKILL.md read + delegate Exit Evidence, or N/A — standalone>`
-- [ ] **Stage 2c (`/debug-optimize-loop`)** — Evidence: `<SKILL.md read + delegate Exit Evidence, or N/A — no UI modified>`
+- [ ] **Stage 2c (`/debug-optimize-loop`)** — Evidence: `skill=read | isolatedContext=<ctx> | final_url=<url> | screenshots=<baseline+final> | traces=<Track A/B> | metrics=<summary> | console_issues=<n> | close_page=OK` *(or `N/A — no UI modified`)*
 - [ ] **Stage 3 (`/safe-commit-loop`)** — Evidence: `<SKILL.md read + delegate Exit Evidence, or N/A — skipped per upfront choice>`
 
 ## Hard Closure Gate

@@ -8,6 +8,7 @@ import "../core/auditConfig.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs } from "../core/cli/cittyHarness.js";
 import { isGitSafetyHookActive, normalizePrimaryBranchName, syncGitSafetyHook } from "../core/gitSafetyHook.js";
 import { safeJsonParse, safeReadFileSync } from "../core/safeUtils.js";
+import { isUiVerifyHookActive, syncUiVerifyHook } from "../core/uiVerifyHook.js";
 import { isMainModule } from "./cliUtils.js";
 // src/cli/init_agent.ts
 /**
@@ -72,16 +73,21 @@ function initAgentSkill(options = {}) {
 		const hookSync = syncGitSafetyHook(targetDir, ".agents", primaryBranch);
 		hookCreated = hookSync.scriptWritten || hookSync.hookMerged;
 	}
+	let uiHookCreated = false;
+	if (!options.dryRun && isUiVerifyHookActive(config)) {
+		const uiHookSync = syncUiVerifyHook(targetDir, ".agents");
+		uiHookCreated = uiHookSync.scriptWritten || uiHookSync.hookMerged;
+	}
 	const ruleCreated = syncExecutionHygieneRule(agentsDir, options.dryRun);
 	const syncResult = syncAllAgentSkills({
 		projectRoot: targetDir,
 		config,
 		dryRun: options.dryRun
 	});
-	const anyCreated = pluginCreated || skillsCreated || hookCreated || ruleCreated || syncResult.hasChanges;
+	const anyCreated = pluginCreated || skillsCreated || hookCreated || uiHookCreated || ruleCreated || syncResult.hasChanges;
 	return {
 		success: true,
-		message: anyCreated ? `Successfully registered @francogp/auditor plugin, skills and Git Safety Gate in .agents/` : `@francogp/auditor plugin, skills and Git Safety Gate are already registered in .agents`,
+		message: anyCreated ? `Successfully registered @francogp/auditor plugin, skills, Git Safety Gate and UI Verify Gate in .agents/` : `@francogp/auditor plugin, skills, Git Safety Gate and UI Verify Gate are already registered in .agents`,
 		created: anyCreated
 	};
 }
