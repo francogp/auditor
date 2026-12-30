@@ -18,6 +18,10 @@ function checkUiSubsystems(config) {
 		const val = config.fallow.maxTargetPriority;
 		if (!(typeof val === "string" && FALLOW_TARGET_PRIORITIES_SET.has(val)) && !(typeof val === "number" && Number.isFinite(val) && val >= 0 && val <= 100)) missing.push(`  - 'fallow': Invalid target priority ('${val}'). Must be a number (0-100) or one of: ${FALLOW_TARGET_PRIORITIES.join(" | ")}.`);
 	}
+	if (config.fallow?.minSplitTargetLines !== void 0) {
+		const val = config.fallow.minSplitTargetLines;
+		if (typeof val !== "number" || !Number.isSafeInteger(val) || val < 0) missing.push(`  - 'fallow': Invalid 'minSplitTargetLines' ('${String(val)}'). Must be a non-negative integer (>= 0).`);
+	}
 	if (config.runner?.maxStalenessMinutes !== void 0 && config.runner.maxStalenessMinutes <= 0) missing.push("  - 'runner': 'maxStalenessMinutes' must be a positive number greater than 0.");
 	return missing;
 }

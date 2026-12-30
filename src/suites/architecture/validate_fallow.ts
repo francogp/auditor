@@ -10,25 +10,31 @@
  *   4. Structural complexity and refactoring targets enforcement.
  */
 
-import { execSync } from 'node:child_process';
-import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 import type {
   CheckFinding,
+  ContributingFactor,
   DuplicationFinding,
   ErrorOutput,
+  FileHealthScore,
   HealthReportFinding,
   SecurityReportFinding,
   SuppressionOrigin,
+  TargetEvidence,
   WorkspaceDiagnostic
 } from 'fallow/types';
 
 import { DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES } from '../../cli/cliUtils.ts';
 import { ensureMandatoryDirectoriesExist } from '../../core/auditBootstrap.ts';
 import { getAuditConfig, isCliPath } from '../../core/auditConfig.ts';
-import { DEFAULT_FALLOW_DUPLICATES_SETTINGS } from '../../core/auditConfigDefaults.ts';
+import {
+  DEFAULT_FALLOW_DUPLICATES_SETTINGS,
+  DEFAULT_FALLOW_MIN_SPLIT_TARGET_LINES
+} from '../../core/auditConfigDefaults.ts';
 import type {
+  AuditEngineConfig,
   AuditFallowDuplicatesConfig,
   FallowTargetPriority,
   FallowTargetPriorityNamed
@@ -42,11 +48,21 @@ import {
 } from '../../core/auditContract.ts';
 import { deriveCoverageFromRoots } from '../../core/auditCoverage.ts';
 import { BaseAuditor } from '../../core/auditorBase.ts';
-import { toPosixRelative } from '../../core/safePath.ts';
+import { createDomainSet } from '../../core/domainCollections.ts';
+import { isPathContained, toPosixRelative } from '../../core/safePath.ts';
+import { safeStatSync } from '../../core/safeUtils.ts';
 import { resolveFallowBinary } from './validate_similar_code.ts';
 
 export const DEFAULT_FALLOW_HEALTH_MAX_COGNITIVE = 20;
 export const DEFAULT_FALLOW_HEALTH_MAX_CYCLOMATIC = 25;
+const MIN_HEALTHY_MAINTAINABILITY_INDEX = 65;
+
+const FALLOW_COMPLEXITY_FINDING_RULES = createDomainSet([
+  'high-cyclomatic-complexity',
+  'high-cognitive-complexity',
+  'high-crap-score',
+  'long-file'
+] as const);
 
 export const FALLOW_RULES = [
   'fallow-refactoring-targets',
@@ -182,9 +198,9 @@ export const FALLOW_RULE_DESCRIPTIONS: Record<FallowRuleId, string> = {
 export const FALLOW_RULE_REMEDIATIONS: Record<FallowRuleId, string> = {
   'fallow-refactoring-targets':
     '1. Root Cause:\n' +
-    'The Fallow architecture analysis engine computes refactoring priority by combining ' +
-    'cyclomatic complexity, cognitive complexity, file size (LOC), afferent/efferent coupling, ' +
-    'and the count of dependent modules that amplify changes. A score above the configured threshold ' +
+    'The Fallow architecture analysis engine computes refactoring priority (0-100) by combining ' +
+    'complexity_density (total_cyclomatic / LOC), hotspot_boost (git churn), dead_code_ratio, ' +
+    'and normalized fan_in / fan_out coupling. A score above the configured threshold ' +
     '("fallow.maxTargetPriority", default "high" = 20, or "critical" = 30) indicates a high-risk architectural hotspot.\n\n' +
     '2. Diagnosis:\n' +
     '1. Run "npm run auditor:findings -- rule=fallow-refactoring-targets flat" to view affected files, ' +
@@ -192,13 +208,13 @@ export const FALLOW_RULE_REMEDIATIONS: Record<FallowRuleId, string> = {
     '2. Run "npm run auditor:complexity" to break down cyclomatic and cognitive complexity function by function.\n' +
     '3. Run "npm run auditor:fallow" to view overall dependency graph health.\n\n' +
     '3. Canonical Solution:\n' +
-    '1. Functional Decomposition: Extract high cognitive complexity functions into pure helper functions, ' +
-    'reducing nesting depth, branch conditions, and in-place mutations.\n' +
-    '2. Modularize High-Impact Files: If the report indicates "Split high-impact file (N LOC), M dependents amplify every change", ' +
-    'split the file into smaller, cohesive, decoupled subsystems.\n' +
-    '3. Configuration in .auditor/audit.config.ts: Fallow assesses targets according to "config.fallow.maxTargetPriority" ("critical" >= 30, "high" >= 20). ' +
-    'In monolithic systems or authorized coordinators, gating can be tuned via "fallow.enforceTargets: false" ' +
-    'or raising the threshold upon explicit consultation with the human developer.\n' +
+    '1. Simplify Control Flow: Reduce nesting depth with early returns, lookup tables, and flatter branching ' +
+    'instead of extracting single-use helper functions (per official Fallow guidance).\n' +
+    '2. Modularize High-Impact Files: If the report indicates "Split high-impact file" on a large or unhealthy module, ' +
+    'split it along cohesive domain boundaries.\n' +
+    '3. Configuration in .auditor/audit.config.ts: Fallow assesses targets according to "config.fallow.maxTargetPriority" ("critical" >= 30, "high" >= 20) ' +
+    'and guards compact healthy utilities below "config.fallow.minSplitTargetLines" (default 300; set 0 to disable the guard). ' +
+    'In monolithic systems or authorized coordinators, gating can be tuned upon explicit consultation with the human developer.\n' +
     '4. Disassembling node_modules or hot-patching third-party libraries to silence this check is STRICTLY PROHIBITED.\n' +
     '5. Worsened Metrics & Branch Lifecycle: If Fallow reports attribution "worsened", an existing complexity hotspot ' +
     'inherited from parent branches had its metrics degraded by recent changes. Review the specific worsened metrics ' +
@@ -407,12 +423,25 @@ const FALLOW_TRIPLETS_CONFIG = [
   '60'
 ] as const;
 
+export type FallowFileScoreSummary = Pick<
+  FileHealthScore,
+  | 'path'
+  | 'lines'
+  | 'maintainability_index'
+  | 'crap_above_threshold'
+  | 'crap_exempted'
+  | 'crap_suppressed'
+  | 'dead_code_ratio'
+>;
+
 export interface FallowTarget {
   readonly path: string;
   readonly priority?: number;
   readonly efficiency?: number;
   readonly recommendation?: string;
   readonly category?: string;
+  readonly factors?: readonly ContributingFactor[];
+  readonly evidence?: TargetEvidence | null;
 }
 
 type FallowDeadCodeRuleGroup = 'unused-deps';
@@ -444,6 +473,7 @@ export interface FallowAuditData {
   };
   readonly workspace_diagnostics?: readonly WorkspaceDiagnostic[];
   readonly targets?: readonly FallowTarget[];
+  readonly file_scores?: readonly FallowFileScoreSummary[];
 }
 
 export interface FallowFindingItem {
@@ -723,30 +753,147 @@ function mapCheckFindings(
   return result;
 }
 
-function mapHealthFindings(data: FallowAuditData, projectRoot: string): FallowFindingItem[] {
-  const findings: FallowFindingItem[] = [];
-  const cfg = getAuditConfig(projectRoot);
-  if (cfg.fallow?.enforceTargets) {
-    const minThreshold = resolveFallowTargetMinThreshold(cfg.fallow.maxTargetPriority);
-    for (const t of data.targets ?? []) {
-      // Fallow treats resolve_hidden_coupling (git co-change) as advisory and never gates on it
-      if (t.category === 'resolve_hidden_coupling' && !cfg.fallow?.enforceTemporalCoupling) {
-        continue;
-      }
-      const priority = t.priority ?? 0;
-      if (priority < minThreshold) continue;
-      findings.push({
-        file: path.resolve(projectRoot, t.path),
-        line: 1,
-        message: `Critical refactoring target (Fallow [priority: ${priority}]): ${t.recommendation || t.category || 'Critical maintenance'}`,
-        context: t.category || 'refactoring-target',
-        ruleId: 'fallow-refactoring-targets',
-        severity: 'error'
-      });
-    }
+export interface SplitTargetGuardContext {
+  readonly fileScore: FallowFileScoreSummary | undefined;
+  readonly hasComplexityFinding: boolean;
+  readonly minSplitLines: number;
+}
+
+export function isHealthyCompactSplitTarget(
+  target: FallowTarget,
+  context: SplitTargetGuardContext
+): boolean {
+  const { fileScore, hasComplexityFinding, minSplitLines } = context;
+  if (!Number.isSafeInteger(minSplitLines) || minSplitLines <= 0) return false;
+  if (target.category !== 'split_high_impact') return false;
+  if (!fileScore) return false;
+  if (hasComplexityFinding) return false;
+
+  const ev = target.evidence;
+  if (
+    (ev?.complex_functions?.length ?? 0) > 0 ||
+    (ev?.unused_exports?.length ?? 0) > 0 ||
+    (ev?.cycle_path?.length ?? 0) > 0 ||
+    (ev?.clone_siblings?.length ?? 0) > 0
+  ) {
+    return false;
   }
 
-  for (const cf of (data.findings ?? []) as readonly HealthReportFinding[]) {
+  if (target.factors?.some((factor) => factor.metric === 'hotspot_score')) {
+    return false;
+  }
+
+  return (
+    fileScore.lines < minSplitLines &&
+    fileScore.crap_above_threshold === 0 &&
+    (fileScore.crap_exempted ?? 0) === 0 &&
+    (fileScore.crap_suppressed ?? 0) === 0 &&
+    fileScore.dead_code_ratio === 0 &&
+    fileScore.maintainability_index >= MIN_HEALTHY_MAINTAINABILITY_INDEX
+  );
+}
+
+export function resolveFallowHealthCoverageArgs(
+  projectRoot: string,
+  config: AuditEngineConfig
+): string[] {
+  if (config.fallow?.coverage?.enabled === false) return [];
+
+  const candidate =
+    config.fallow?.coverage?.path?.trim() || config.testCoverage?.path?.trim() || '';
+  if (candidate.length === 0) return [];
+
+  const absCovPath = path.resolve(projectRoot, candidate);
+  const relCovPath = toPosixRelative(projectRoot, absCovPath);
+  if (relCovPath.length === 0 || !isPathContained(projectRoot, absCovPath)) return [];
+
+  if (!safeStatSync(absCovPath)?.isFile()) return [];
+
+  const args = [`--coverage=${relCovPath}`];
+  const rawRoot = config.fallow?.coverage?.root;
+  if (typeof rawRoot === 'string') {
+    const trimmedRoot = rawRoot.trim();
+    if (trimmedRoot.length > 0 && !/[\0\r\n]/.test(trimmedRoot)) {
+      args.push(`--coverage-root=${trimmedRoot}`);
+    }
+  }
+  return args;
+}
+
+function buildHealthScoreIndex(
+  fileScores: readonly FallowFileScoreSummary[] | undefined,
+  projectRoot: string
+): ReadonlyMap<string, FallowFileScoreSummary> {
+  const scoreByPath = new Map<string, FallowFileScoreSummary>();
+  for (const score of fileScores ?? []) {
+    scoreByPath.set(toPosixRelative(projectRoot, score.path), score);
+  }
+  return scoreByPath;
+}
+
+function collectComplexityFindingPaths(
+  healthFindings: readonly HealthReportFinding[],
+  projectRoot: string
+): ReadonlySet<string> {
+  const paths = new Set<string>();
+  for (const hf of healthFindings) {
+    if (FALLOW_COMPLEXITY_FINDING_RULES.has(hf.rule) && hf.location?.path) {
+      paths.add(toPosixRelative(projectRoot, hf.location.path));
+    }
+  }
+  return paths;
+}
+
+function mapHealthTargetFindings(
+  data: FallowAuditData,
+  healthFindings: readonly HealthReportFinding[],
+  projectRoot: string
+): FallowFindingItem[] {
+  const cfg = getAuditConfig(projectRoot);
+  if (!cfg.fallow?.enforceTargets) return [];
+
+  const minThreshold = resolveFallowTargetMinThreshold(cfg.fallow.maxTargetPriority);
+  const minSplitLines = cfg.fallow.minSplitTargetLines ?? DEFAULT_FALLOW_MIN_SPLIT_TARGET_LINES;
+  const scoreByPath = buildHealthScoreIndex(data.file_scores, projectRoot);
+  const complexityFindingPaths = collectComplexityFindingPaths(healthFindings, projectRoot);
+  const findings: FallowFindingItem[] = [];
+
+  for (const t of data.targets ?? []) {
+    // Fallow treats resolve_hidden_coupling (git co-change) as advisory and never gates on it
+    if (t.category === 'resolve_hidden_coupling' && !cfg.fallow?.enforceTemporalCoupling) {
+      continue;
+    }
+    const priority = t.priority ?? 0;
+    if (priority < minThreshold) continue;
+
+    const normalizedPath = toPosixRelative(projectRoot, t.path);
+    if (
+      isHealthyCompactSplitTarget(t, {
+        fileScore: scoreByPath.get(normalizedPath),
+        hasComplexityFinding: complexityFindingPaths.has(normalizedPath),
+        minSplitLines
+      })
+    ) {
+      continue;
+    }
+
+    findings.push({
+      file: path.resolve(projectRoot, t.path),
+      line: 1,
+      message: `Critical refactoring target (Fallow [priority: ${priority}]): ${t.recommendation || t.category || 'Critical maintenance'}`,
+      context: t.category || 'refactoring-target',
+      ruleId: 'fallow-refactoring-targets',
+      severity: 'error'
+    });
+  }
+  return findings;
+}
+
+function mapHealthFindings(data: FallowAuditData, projectRoot: string): FallowFindingItem[] {
+  const healthFindings = (data.findings ?? []) as readonly HealthReportFinding[];
+  const findings = mapHealthTargetFindings(data, healthFindings, projectRoot);
+
+  for (const cf of healthFindings) {
     if (cf.rule !== 'long-file') continue;
     findings.push({
       file: path.resolve(projectRoot, cf.location.path),
@@ -935,6 +1082,7 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
       defaultConfig: {
         enabled: true,
         enforceTemporalCoupling: false,
+        minSplitTargetLines: DEFAULT_FALLOW_MIN_SPLIT_TARGET_LINES,
         health: {
           maxCognitive: DEFAULT_FALLOW_HEALTH_MAX_COGNITIVE,
           maxCyclomatic: DEFAULT_FALLOW_HEALTH_MAX_CYCLOMATIC,
@@ -1013,36 +1161,38 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
     if (!fallowBin) return [];
     const args = buildFallowCliArgs(command, extraArgs);
     const cliSubCommand = command === 'triplets' || command === 'dupes' ? 'duplication' : command;
-    const cmd = `node "${fallowBin}" ${cliSubCommand} ${args.join(' ')}`;
     const primaryRule = associatedRules[0] ?? 'fallow-workspace-diagnostic';
     return this.runSubAuditorSync(primaryRule, () => {
       try {
-        const stdout = execSync(cmd, {
+        const result = spawnSync(process.execPath, [fallowBin, cliSubCommand, ...args], {
           cwd: this.projectRoot,
           encoding: 'utf8',
           stdio: ['pipe', 'pipe', 'pipe'],
           maxBuffer: DEFAULT_SUBPROCESS_MAX_BUFFER_BYTES
         });
-        const outcome = this.parseAndMapFallowOutput(stdout, primaryRule, command);
+
+        const outcome = this.parseAndMapFallowOutput(result.stdout, primaryRule, command);
         if (outcome.kind === 'error-output') return [];
-        if (outcome.mapped) return outcome.mapped;
-        if (stdout && stdout.trim().length > 0) {
-          this.addFallowDiagnostic(
-            command,
-            `Unexpected non-JSON output from fallow ${command}: ${stdout.trim().slice(0, 300)}`
-          );
+
+        if (result.status === 0 && !result.error && result.signal === null) {
+          if (outcome.mapped) return outcome.mapped;
+          if (result.stdout && result.stdout.trim().length > 0) {
+            this.addFallowDiagnostic(
+              command,
+              `Unexpected non-JSON output from fallow ${command}: ${result.stdout.trim().slice(0, 300)}`
+            );
+          }
+          return [];
         }
-      } catch (e: unknown) {
-        const err = e as {
-          stdout?: Buffer | string;
-          stderr?: Buffer | string;
-          status?: number | null;
-          message?: string;
-        };
-        const outcome = this.parseAndMapFallowOutput(err.stdout, primaryRule, command);
-        if (outcome.kind === 'error-output') return [];
-        const fallbackMessage = err.stderr?.toString().trim() || err.message || String(e);
-        if (err.status === 2) {
+
+        const fallbackMessage =
+          result.stderr?.trim() ||
+          result.error?.message ||
+          (result.signal
+            ? `Terminated by signal ${result.signal}`
+            : `Exited with status ${String(result.status)}`);
+
+        if (result.status === 2) {
           if (outcome.mapped === null) {
             this.addFallowDiagnostic(command, fallbackMessage);
             return [];
@@ -1065,6 +1215,9 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
         }
 
         this.addFallowDiagnostic(command, `Error executing fallow ${command}: ${fallbackMessage}`);
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : String(e);
+        this.addFallowDiagnostic(command, `Error executing fallow ${command}: ${message}`);
       }
       return [];
     });
@@ -1172,12 +1325,13 @@ export class FallowArchitectureAuditor extends BaseAuditor<FallowRuleId> {
 
     const healthRules: readonly FallowRuleId[] = ['fallow-refactoring-targets'];
     if (healthRules.some((r) => this.isRuleActiveForCurrentRun(r))) {
-      const healthArgs: string[] = [];
-      healthArgs.push('--targets', '--report-only');
-      const covPath = path.resolve(this.projectRoot, 'coverage/coverage-final.json');
-      if (fs.existsSync(covPath)) {
-        healthArgs.push('--coverage', 'coverage/coverage-final.json');
-      }
+      const healthArgs: string[] = [
+        '--targets',
+        '--file-scores',
+        '--complexity',
+        '--report-only',
+        ...resolveFallowHealthCoverageArgs(this.projectRoot, config)
+      ];
       const healthFindings = this.runFallowSubCommand('health', healthArgs, healthRules);
       allFindings.push(...healthFindings.filter((f) => this.isRuleActiveForCurrentRun(f.ruleId)));
     }

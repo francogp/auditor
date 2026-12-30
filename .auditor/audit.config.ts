@@ -271,6 +271,7 @@ export default defineAuditConfig({
     },
     enforceTargets: true,
     maxTargetPriority: 'medium',
+    minSplitTargetLines: 300,
     similarCode: {
       enabled: true,
       threshold: 0.95,

@@ -8,6 +8,7 @@ import { GsapDomMigrationRuleId } from "./gsapMigrationGuides.js";
 export declare const DEFAULT_DOCKER_AUDIT_CONFIG: AuditDockerConfig;
 export declare const DEFAULT_MODERN_WEB_GUIDANCE_CONFIG: AuditModernWebGuidanceConfig;
 export declare const DEFAULT_SIMILAR_CODE_THRESHOLD = 0.95;
+export declare const DEFAULT_FALLOW_MIN_SPLIT_TARGET_LINES = 300;
 export declare const DEFAULT_TEST_COVERAGE_PERCENTAGE = 80;
 export declare const DEFAULT_TYPE_COVERAGE_AT_LEAST = 95;
 export declare const DEFAULT_PRECOMPRESS_THRESHOLD_BYTES = 512;

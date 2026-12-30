@@ -36,6 +36,7 @@ export const DEFAULT_MODERN_WEB_GUIDANCE_CONFIG: AuditModernWebGuidanceConfig = 
 };
 
 export const DEFAULT_SIMILAR_CODE_THRESHOLD = 0.95;
+export const DEFAULT_FALLOW_MIN_SPLIT_TARGET_LINES = 300;
 export const DEFAULT_TEST_COVERAGE_PERCENTAGE = 80;
 export const DEFAULT_TYPE_COVERAGE_AT_LEAST = 95;
 export const DEFAULT_PRECOMPRESS_THRESHOLD_BYTES = 512;
@@ -754,6 +755,7 @@ export const DEFAULT_AUDIT_CONFIG: AuditEngineConfig = {
     enforceTargets: true,
     enforceTemporalCoupling: false,
     maxTargetPriority: 'high',
+    minSplitTargetLines: DEFAULT_FALLOW_MIN_SPLIT_TARGET_LINES,
     similarCode: {
       enabled: true,
       threshold: DEFAULT_SIMILAR_CODE_THRESHOLD,

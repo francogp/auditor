@@ -25,6 +25,7 @@ import {
   DEFAULT_MODERN_WEB_GUIDANCE_CONFIG,
   DEFAULT_SQLITE_MIGRATIONS_DIR,
   DEFAULT_SIMILAR_CODE_THRESHOLD,
+  DEFAULT_FALLOW_MIN_SPLIT_TARGET_LINES,
   DEFAULT_TEST_COVERAGE_PERCENTAGE,
   DEFAULT_TYPE_COVERAGE_AT_LEAST,
   DEFAULT_PRECOMPRESS_THRESHOLD_BYTES,
@@ -550,6 +551,8 @@ export function buildFallowConfig(
     enforceTargets: f.enforceTargets ?? def?.enforceTargets ?? true,
     enforceTemporalCoupling: f.enforceTemporalCoupling ?? def?.enforceTemporalCoupling ?? false,
     maxTargetPriority: f.maxTargetPriority ?? def?.maxTargetPriority ?? 'high',
+    minSplitTargetLines:
+      f.minSplitTargetLines ?? def?.minSplitTargetLines ?? DEFAULT_FALLOW_MIN_SPLIT_TARGET_LINES,
     similarCode: buildFallowSimilarCodeConfig(f.similarCode),
     flags: buildFallowFlagsConfig(f.flags, def?.flags),
     coverage: buildFallowCoverageConfig(f.coverage, def?.coverage),

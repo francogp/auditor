@@ -31,6 +31,7 @@ import {
   preSyncHostPackageJson
 } from '../src/cli/update_package.ts';
 import { getAuditorMinimumVersions, normalizeToCaretRange } from '../src/core/auditorMinimums.ts';
+import { resolveNpmCliScript } from '../src/core/npmCommandUtils.ts';
 import { ensureNpmrcAllowGit } from '../src/core/npmrcAllowGit.ts';
 
 function extractNpmArgs(cmd: string, args: unknown): string[] | null {
@@ -292,7 +293,7 @@ describe('update_package CLI', () => {
       expect(result.success).toBe(false);
       expect(result.error).toContain('spawnSync npm.cmd EINVAL');
       if (process.platform === 'win32') {
-        expect(passedOptions?.shell).toBe(true);
+        expect(passedOptions?.shell).toBe(resolveNpmCliScript() === null);
       }
     });
 

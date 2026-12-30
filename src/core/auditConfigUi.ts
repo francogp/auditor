@@ -34,6 +34,14 @@ export function checkUiSubsystems(config: AuditEngineConfig): readonly string[] 
       );
     }
   }
+  if (config.fallow?.minSplitTargetLines !== undefined) {
+    const val = config.fallow.minSplitTargetLines;
+    if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+      missing.push(
+        `  - 'fallow': Invalid 'minSplitTargetLines' ('${String(val)}'). Must be a non-negative integer (>= 0).`
+      );
+    }
+  }
   if (config.runner?.maxStalenessMinutes !== undefined && config.runner.maxStalenessMinutes <= 0) {
     missing.push("  - 'runner': 'maxStalenessMinutes' must be a positive number greater than 0.");
   }

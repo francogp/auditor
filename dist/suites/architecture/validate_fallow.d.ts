@@ -9,8 +9,8 @@
  *   3. Dead code, unused exports, files, dependencies, and circular dependencies.
  *   4. Structural complexity and refactoring targets enforcement.
  */
-import { CheckFinding, DuplicationFinding, ErrorOutput, HealthReportFinding, SecurityReportFinding, WorkspaceDiagnostic } from "fallow/types";
-import { AuditFallowDuplicatesConfig, FallowTargetPriority, FallowTargetPriorityNamed } from "../../core/auditConfigTypes.js";
+import { CheckFinding, ContributingFactor, DuplicationFinding, ErrorOutput, FileHealthScore, HealthReportFinding, SecurityReportFinding, TargetEvidence, WorkspaceDiagnostic } from "fallow/types";
+import { AuditEngineConfig, AuditFallowDuplicatesConfig, FallowTargetPriority, FallowTargetPriorityNamed } from "../../core/auditConfigTypes.js";
 import { RemediationPhaseId } from "../../core/remediationPhases.js";
 import { AuditorRuleCapabilities, FindingSeverity } from "../../core/auditContract.js";
 import { BaseAuditor } from "../../core/auditorBase.js";
@@ -30,12 +30,15 @@ export declare const FALLOW_LOW_PRIORITY_THRESHOLD = 5;
 export declare const FALLOW_ALL_PRIORITY_THRESHOLD = 1;
 export declare const FALLOW_PRIORITY_MIN_THRESHOLDS: Record<FallowTargetPriorityNamed, number>;
 export declare function resolveFallowTargetMinThreshold(priority: FallowTargetPriority | undefined): number;
+export type FallowFileScoreSummary = Pick<FileHealthScore, 'path' | 'lines' | 'maintainability_index' | 'crap_above_threshold' | 'crap_exempted' | 'crap_suppressed' | 'dead_code_ratio'>;
 export interface FallowTarget {
   readonly path: string;
   readonly priority?: number;
   readonly efficiency?: number;
   readonly recommendation?: string;
   readonly category?: string;
+  readonly factors?: readonly ContributingFactor[];
+  readonly evidence?: TargetEvidence | null;
 }
 export interface FallowAuditData {
   readonly kind?: string;
@@ -51,6 +54,7 @@ export interface FallowAuditData {
   };
   readonly workspace_diagnostics?: readonly WorkspaceDiagnostic[];
   readonly targets?: readonly FallowTarget[];
+  readonly file_scores?: readonly FallowFileScoreSummary[];
 }
 export interface FallowFindingItem {
   readonly file: string;
@@ -61,6 +65,13 @@ export interface FallowFindingItem {
   readonly severity: FindingSeverity;
 }
 export declare const FALLOW_RUNTIME_COMPANIONS: ReadonlySet<string>;
+export interface SplitTargetGuardContext {
+  readonly fileScore: FallowFileScoreSummary | undefined;
+  readonly hasComplexityFinding: boolean;
+  readonly minSplitLines: number;
+}
+export declare function isHealthyCompactSplitTarget(target: FallowTarget, context: SplitTargetGuardContext): boolean;
+export declare function resolveFallowHealthCoverageArgs(projectRoot: string, config: AuditEngineConfig): string[];
 export declare function mapFallowJson(command: string, data: FallowAuditData | ErrorOutput, projectRoot?: string): FallowFindingItem[];
 export type FallowDuplicationMode = NonNullable<AuditFallowDuplicatesConfig['mode']>;
 /**

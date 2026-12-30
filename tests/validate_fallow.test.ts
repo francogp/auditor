@@ -13,6 +13,7 @@ import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
 import { resetAuditConfig, setAuditConfig, defineAuditConfig } from '../src/core/auditConfig.ts';
+import type { AuditEngineConfig, DeepPartial } from '../src/core/auditConfigTypes.ts';
 import {
   FallowArchitectureAuditor,
   FALLOW_RULES,
@@ -20,6 +21,8 @@ import {
   buildFallowCliArgs,
   toFallowCliDuplicationMode,
   mapFallowJson,
+  resolveFallowHealthCoverageArgs,
+  isHealthyCompactSplitTarget,
   type FallowAuditData
 } from '../src/suites/architecture/validate_fallow.ts';
 
@@ -863,7 +866,7 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
     });
 
     it('always passes --report-only to health command and includes coverage if file exists', async () => {
-      const covDir = path.join(tempDir, 'coverage');
+      const covDir = path.join(tempDir, 'scratch', 'coverage');
       await fs.mkdir(covDir, { recursive: true });
       await fs.writeFile(path.join(covDir, 'coverage-final.json'), '{}', 'utf-8');
 
@@ -880,8 +883,10 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
 
       expect(dispatchedArgs.health).toBeDefined();
       expect(dispatchedArgs.health).toContain('--targets');
+      expect(dispatchedArgs.health).toContain('--file-scores');
+      expect(dispatchedArgs.health).toContain('--complexity');
       expect(dispatchedArgs.health).toContain('--report-only');
-      expect(dispatchedArgs.health).toContain('--coverage');
+      expect(dispatchedArgs.health).toContain('--coverage=scratch/coverage/coverage-final.json');
     });
 
     it('dispatches --format json, --report-only, and --no-baseline on baseline-capable commands while omitting --no-baseline on security', () => {
@@ -1330,7 +1335,8 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
     const runFallowCanary = async (
       name: string,
       preset: 'lint' | undefined,
-      setup: () => Promise<void>
+      setup: () => Promise<void>,
+      configOverrides?: DeepPartial<AuditEngineConfig>
     ) => {
       const prevPreset = process.env.AUDITOR_PRESET;
       const prevHome = process.env.AUDITOR_HOME_DIR;
@@ -1340,11 +1346,18 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
       process.env.AUDITOR_HOME_DIR = process.cwd();
       delete process.env.FALLOW_SKIP_BINARY_VERIFY;
       try {
-        await fs.symlink(
-          path.join(process.cwd(), 'node_modules'),
-          path.join(tempDir, 'node_modules'),
-          process.platform === 'win32' ? 'junction' : 'dir'
-        );
+        const nmLink = path.join(tempDir, 'node_modules');
+        const hasLink = await fs
+          .lstat(nmLink)
+          .then(() => true)
+          .catch(() => false);
+        if (!hasLink) {
+          await fs.symlink(
+            path.join(process.cwd(), 'node_modules'),
+            nmLink,
+            process.platform === 'win32' ? 'junction' : 'dir'
+          );
+        }
         await fs.mkdir(path.join(tempDir, 'src'), { recursive: true });
         await setup();
         setAuditConfig(
@@ -1356,7 +1369,8 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
             packageDistribution: { enabled: false },
             styles: { zLayersEnabled: false },
             templates: { requireInputIds: false },
-            agentPlugin: { enabled: false }
+            agentPlugin: { enabled: false },
+            ...configOverrides
           })
         );
         const auditor = new FallowArchitectureAuditor({ projectRoot: tempDir });
@@ -1634,6 +1648,482 @@ describe('FallowArchitectureAuditor (validate_fallow)', () => {
           delete process.env.AUDITOR_PRESET;
         }
       }
+    });
+
+    describe('split_high_impact evidence-based guard & coverage resolution', () => {
+      const baseHealthyScore = {
+        path: 'src/shared/deviceIdentity.ts',
+        lines: 57,
+        maintainability_index: 78.3,
+        crap_above_threshold: 0,
+        dead_code_ratio: 0
+      };
+
+      const baseTarget = {
+        path: 'src/shared/deviceIdentity.ts',
+        priority: 33.5,
+        recommendation: 'Split high-impact file (57 LOC, 16 dependents)',
+        category: 'split_high_impact',
+        factors: [
+          {
+            metric: 'fan_in',
+            value: 16,
+            threshold: 10,
+            detail: '16 dependents'
+          }
+        ],
+        evidence: {
+          direct_callers: [{ path: 'src/a.ts' }]
+        }
+      };
+
+      it('skips healthy compact split_high_impact targets below minSplitTargetLines', () => {
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'split-guard-healthy',
+            fallow: { enforceTargets: true, maxTargetPriority: 'medium', minSplitTargetLines: 300 }
+          })
+        );
+        const mapped = mapFallowJson(
+          'health',
+          {
+            targets: [baseTarget],
+            file_scores: [baseHealthyScore],
+            findings: []
+          },
+          tempDir
+        );
+        expect(mapped).toHaveLength(0);
+      });
+
+      it('blocks split_high_impact targets at or above minSplitTargetLines', () => {
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'split-guard-large',
+            fallow: { enforceTargets: true, maxTargetPriority: 'medium', minSplitTargetLines: 300 }
+          })
+        );
+        const mapped = mapFallowJson(
+          'health',
+          {
+            targets: [{ ...baseTarget, path: 'src/server/topologyTree.ts' }],
+            file_scores: [{ ...baseHealthyScore, path: 'src/server/topologyTree.ts', lines: 300 }],
+            findings: []
+          },
+          tempDir
+        );
+        expect(mapped).toHaveLength(1);
+        expect(mapped[0]?.ruleId).toBe('fallow-refactoring-targets');
+        expect(mapped[0]?.severity).toBe('error');
+      });
+
+      it('blocks compact split_high_impact targets when any defect signal or missing file_score exists', () => {
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'split-guard-defects',
+            fallow: { enforceTargets: true, maxTargetPriority: 'medium', minSplitTargetLines: 300 }
+          })
+        );
+
+        const defectCases: ReadonlyArray<{ label: string; data: FallowAuditData }> = [
+          {
+            label: 'missing file_scores (fail-closed)',
+            data: { targets: [baseTarget] }
+          },
+          {
+            label: 'complexity finding in data.findings',
+            data: {
+              targets: [baseTarget],
+              file_scores: [baseHealthyScore],
+              findings: [
+                {
+                  finding_id: 'f-1',
+                  rule: 'high-cognitive-complexity',
+                  severity: 'error',
+                  location: { path: 'src/shared/deviceIdentity.ts', line: 10, col: 0 },
+                  details: {
+                    path: 'src/shared/deviceIdentity.ts',
+                    name: 'resolveIdentity',
+                    line: 10,
+                    col: 0,
+                    cognitive: 24,
+                    cyclomatic: 12,
+                    line_count: 40,
+                    param_count: 2,
+                    exceeded: 'cognitive',
+                    severity: 'high'
+                  },
+                  actions: []
+                }
+              ]
+            }
+          },
+          {
+            label: 'crap_above_threshold > 0',
+            data: {
+              targets: [baseTarget],
+              file_scores: [{ ...baseHealthyScore, crap_above_threshold: 1 }]
+            }
+          },
+          {
+            label: 'crap_exempted > 0 (maxCrap: 0 scenario)',
+            data: {
+              targets: [baseTarget],
+              file_scores: [{ ...baseHealthyScore, crap_exempted: 1 }]
+            }
+          },
+          {
+            label: 'crap_suppressed > 0',
+            data: {
+              targets: [baseTarget],
+              file_scores: [{ ...baseHealthyScore, crap_suppressed: 1 }]
+            }
+          },
+          {
+            label: 'dead_code_ratio > 0',
+            data: {
+              targets: [baseTarget],
+              file_scores: [{ ...baseHealthyScore, dead_code_ratio: 0.1 }]
+            }
+          },
+          {
+            label: 'maintainability_index < 65',
+            data: {
+              targets: [baseTarget],
+              file_scores: [{ ...baseHealthyScore, maintainability_index: 64.9 }]
+            }
+          },
+          {
+            label: 'hotspot_score factor present',
+            data: {
+              targets: [
+                {
+                  ...baseTarget,
+                  factors: [
+                    { metric: 'hotspot_score', value: 42, threshold: 20, detail: 'Hotspot' }
+                  ]
+                }
+              ],
+              file_scores: [baseHealthyScore]
+            }
+          },
+          {
+            label: 'evidence.complex_functions non-empty',
+            data: {
+              targets: [
+                {
+                  ...baseTarget,
+                  evidence: {
+                    complex_functions: [{ name: 'fn', line: 1, cognitive: 25 }]
+                  }
+                }
+              ],
+              file_scores: [baseHealthyScore]
+            }
+          },
+          {
+            label: 'evidence.unused_exports non-empty',
+            data: {
+              targets: [{ ...baseTarget, evidence: { unused_exports: ['deadHelper'] } }],
+              file_scores: [baseHealthyScore]
+            }
+          },
+          {
+            label: 'evidence.cycle_path non-empty',
+            data: {
+              targets: [{ ...baseTarget, evidence: { cycle_path: ['src/a.ts', 'src/b.ts'] } }],
+              file_scores: [baseHealthyScore]
+            }
+          },
+          {
+            label: 'evidence.clone_siblings non-empty',
+            data: {
+              targets: [
+                {
+                  ...baseTarget,
+                  evidence: {
+                    clone_siblings: [
+                      { path: 'src/other.ts', start_line: 1, end_line: 10, fingerprint: 'dup:1' }
+                    ]
+                  }
+                }
+              ],
+              file_scores: [baseHealthyScore]
+            }
+          }
+        ];
+
+        for (const testCase of defectCases) {
+          const mapped = mapFallowJson('health', testCase.data, tempDir);
+          expect(mapped).toHaveLength(1);
+          expect(mapped[0]?.ruleId).toBe('fallow-refactoring-targets');
+        }
+      });
+
+      it('disables the guard when minSplitTargetLines is 0 or non-safe-integer', () => {
+        setAuditConfig(
+          defineAuditConfig({
+            name: 'split-guard-disabled',
+            fallow: { enforceTargets: true, maxTargetPriority: 'medium', minSplitTargetLines: 0 }
+          })
+        );
+        const mapped = mapFallowJson(
+          'health',
+          {
+            targets: [baseTarget],
+            file_scores: [baseHealthyScore]
+          },
+          tempDir
+        );
+        expect(mapped).toHaveLength(1);
+        expect(
+          isHealthyCompactSplitTarget(baseTarget, {
+            fileScore: baseHealthyScore,
+            hasComplexityFinding: false,
+            minSplitLines: Number.POSITIVE_INFINITY
+          })
+        ).toBe(false);
+        expect(
+          isHealthyCompactSplitTarget(baseTarget, {
+            fileScore: baseHealthyScore,
+            hasComplexityFinding: false,
+            minSplitLines: 0
+          })
+        ).toBe(false);
+      });
+
+      it('resolves health coverage args with strict precedence, containment, and --coverage-root gating', async () => {
+        await fs.mkdir(path.join(tempDir, 'scratch', 'coverage'), { recursive: true });
+        await fs.writeFile(
+          path.join(tempDir, 'scratch', 'coverage', 'coverage-final.json'),
+          '{}',
+          'utf-8'
+        );
+        await fs.mkdir(path.join(tempDir, 'custom-cov'), { recursive: true });
+        await fs.writeFile(path.join(tempDir, 'custom-cov', 'lcov.json'), '{}', 'utf-8');
+
+        // Default testCoverage.path
+        const defaultCfg = defineAuditConfig({ name: 'cov-default' });
+        expect(resolveFallowHealthCoverageArgs(tempDir, defaultCfg)).toEqual([
+          '--coverage=scratch/coverage/coverage-final.json'
+        ]);
+
+        // fallow.coverage.path takes precedence over testCoverage.path + --coverage-root CI prefix
+        const overrideCfg = defineAuditConfig({
+          name: 'cov-override',
+          fallow: {
+            coverage: { enabled: true, path: 'custom-cov/lcov.json', root: '/home/runner/work/app' }
+          }
+        });
+        expect(resolveFallowHealthCoverageArgs(tempDir, overrideCfg)).toEqual([
+          '--coverage=custom-cov/lcov.json',
+          '--coverage-root=/home/runner/work/app'
+        ]);
+
+        // fallow.coverage.enabled: false omits both --coverage and --coverage-root
+        const disabledCfg = defineAuditConfig({
+          name: 'cov-disabled',
+          fallow: {
+            coverage: { enabled: false, path: 'custom-cov/lcov.json', root: '/workspace' }
+          }
+        });
+        expect(resolveFallowHealthCoverageArgs(tempDir, disabledCfg)).toEqual([]);
+
+        // Missing coverage file omits --coverage-root too (no orphaned flag)
+        const missingCfg = defineAuditConfig({
+          name: 'cov-missing',
+          fallow: {
+            coverage: { enabled: true, path: 'custom-cov/missing.json', root: '/workspace' }
+          }
+        });
+        expect(resolveFallowHealthCoverageArgs(tempDir, missingCfg)).toEqual([]);
+
+        // Out-of-root path, directory, and empty string are rejected cleanly
+        const outsideCfg = defineAuditConfig({
+          name: 'cov-outside',
+          fallow: { coverage: { enabled: true, path: '../outside.json' } }
+        });
+        expect(resolveFallowHealthCoverageArgs(tempDir, outsideCfg)).toEqual([]);
+
+        const dirCfg = defineAuditConfig({
+          name: 'cov-dir',
+          fallow: { coverage: { enabled: true, path: 'custom-cov' } }
+        });
+        expect(resolveFallowHealthCoverageArgs(tempDir, dirCfg)).toEqual([]);
+
+        const emptyCfg = defineAuditConfig({
+          name: 'cov-empty',
+          fallow: { coverage: { enabled: true, path: '   ' } },
+          testCoverage: { path: '   ' }
+        });
+        expect(resolveFallowHealthCoverageArgs(tempDir, emptyCfg)).toEqual([]);
+
+        // NUL or newline in coverage.root is ignored while keeping --coverage
+        const unsafeRootCfg = defineAuditConfig({
+          name: 'cov-unsafe-root',
+          fallow: {
+            coverage: { enabled: true, path: 'custom-cov/lcov.json', root: '/work\nspace' }
+          }
+        });
+        expect(resolveFallowHealthCoverageArgs(tempDir, unsafeRootCfg)).toEqual([
+          '--coverage=custom-cov/lcov.json'
+        ]);
+      });
+
+      it('CANARY: health --targets --file-scores --complexity blocks uncovered high-CRAP split_high_impact and passes when covered via config.testCoverage.path', async () => {
+        const identityPath = path.join(tempDir, 'src/identity.ts');
+        const uncoveredResult = await runFallowCanary(
+          'fallow-split-high-impact-guard-canary-uncovered',
+          undefined,
+          async () => {
+            await fs.writeFile(
+              path.join(tempDir, 'package.json'),
+              JSON.stringify({
+                name: 'fallow-split-high-impact-guard-canary',
+                version: '1.0.0',
+                type: 'module',
+                main: 'src/index.ts',
+                exports: { '.': './src/index.ts' }
+              }),
+              'utf-8'
+            );
+            await fs.writeFile(
+              path.join(tempDir, '.fallowrc.json'),
+              JSON.stringify({
+                entry: ['src/index.ts'],
+                health: { maxCognitive: 20, maxCyclomatic: 25, maxCrap: 0 }
+              }),
+              'utf-8'
+            );
+            await fs.writeFile(
+              identityPath,
+              [
+                'export function normalizeId(raw: string): string {',
+                '  const t = raw ? raw.trim().toLowerCase() : "";',
+                '  if (!t || t === "none" || t === "null") return "unknown";',
+                '  return t.startsWith("id:") ? t.slice(3) : t.startsWith("uid:") ? t.slice(4) : t;',
+                '}',
+                'export function formatLabel(prefix: string, id: string, upper = false): string {',
+                '  const norm = normalizeId(id);',
+                '  const p = prefix ? prefix.trim() : "";',
+                '  const out = p && p !== "-" ? `${p}:${norm}` : norm;',
+                '  return upper ? out.toUpperCase() : out;',
+                '}',
+                'export function isValidId(raw: string): boolean {',
+                '  const t = raw ? raw.trim() : "";',
+                '  return t.length >= 2 && t.length <= 64 && !t.includes(" ") && !t.includes("/");',
+                '}',
+                'export function parseDeviceKind(raw: string): string {',
+                '  const t = normalizeId(raw);',
+                '  if (t.startsWith("sw")) return "switch";',
+                '  if (t.startsWith("rt")) return "router";',
+                '  return t.startsWith("ap") || t.startsWith("wl") ? "ap" : "host";',
+                '}',
+                ''
+              ].join('\n'),
+              'utf-8'
+            );
+            const imports: string[] = [];
+            for (let i = 1; i <= 12; i++) {
+              await fs.writeFile(
+                path.join(tempDir, `src/consumer${i}.ts`),
+                `import { formatLabel, isValidId, normalizeId, parseDeviceKind } from './identity.ts';\nexport function runConsumer${i}(v: string): string { return isValidId(v) ? formatLabel(parseDeviceKind(v), normalizeId(v)) : 'none'; }\n`,
+                'utf-8'
+              );
+              imports.push(`export { runConsumer${i} } from './consumer${i}.ts';`);
+            }
+            await fs.writeFile(
+              path.join(tempDir, 'src/index.ts'),
+              `${imports.join('\n')}\n`,
+              'utf-8'
+            );
+            // 1. Explicit 0%-coverage Istanbul file at config.testCoverage.path -> CRAP >= 30 -> crap_exempted > 0
+            await fs.mkdir(path.join(tempDir, 'scratch', 'coverage'), { recursive: true });
+            await fs.writeFile(
+              path.join(tempDir, 'scratch', 'coverage', 'coverage-final.json'),
+              JSON.stringify({}),
+              'utf-8'
+            );
+          },
+          {
+            fallow: {
+              enforceTargets: true,
+              maxTargetPriority: 'medium',
+              minSplitTargetLines: 300
+            },
+            testCoverage: {
+              path: 'scratch/coverage/coverage-final.json'
+            }
+          }
+        );
+
+        // Positive blocking: even with minSplitTargetLines: 300 and maxCrap: 0, uncovered CRAP >= 30 blocks
+        const uncoveredFindings = uncoveredResult.findings.filter(
+          (f) => f.ruleId === 'fallow-refactoring-targets' && f.file?.endsWith('src/identity.ts')
+        );
+        expect(uncoveredFindings.length).toBeGreaterThanOrEqual(1);
+
+        // 2. Write 100%-covered Istanbul coverage at config.testCoverage.path -> measured CRAP < 30 -> passes clean
+        const coveredResult = await runFallowCanary(
+          'fallow-split-high-impact-guard-canary-covered',
+          undefined,
+          async () => {
+            await fs.writeFile(
+              path.join(tempDir, 'scratch', 'coverage', 'coverage-final.json'),
+              JSON.stringify({
+                [identityPath]: {
+                  path: identityPath,
+                  statementMap: {
+                    '0': { start: { line: 1, column: 0 }, end: { line: 21, column: 1 } }
+                  },
+                  fnMap: {
+                    '0': {
+                      name: 'normalizeId',
+                      decl: { start: { line: 1, column: 0 }, end: { line: 1, column: 28 } },
+                      loc: { start: { line: 1, column: 0 }, end: { line: 5, column: 1 } }
+                    },
+                    '1': {
+                      name: 'formatLabel',
+                      decl: { start: { line: 6, column: 0 }, end: { line: 6, column: 28 } },
+                      loc: { start: { line: 6, column: 0 }, end: { line: 11, column: 1 } }
+                    },
+                    '2': {
+                      name: 'isValidId',
+                      decl: { start: { line: 12, column: 0 }, end: { line: 12, column: 26 } },
+                      loc: { start: { line: 12, column: 0 }, end: { line: 15, column: 1 } }
+                    },
+                    '3': {
+                      name: 'parseDeviceKind',
+                      decl: { start: { line: 16, column: 0 }, end: { line: 16, column: 32 } },
+                      loc: { start: { line: 16, column: 0 }, end: { line: 21, column: 1 } }
+                    }
+                  },
+                  branchMap: {},
+                  s: { '0': 10 },
+                  f: { '0': 10, '1': 10, '2': 10, '3': 10 },
+                  b: {}
+                }
+              }),
+              'utf-8'
+            );
+          },
+          {
+            fallow: {
+              enforceTargets: true,
+              maxTargetPriority: 'medium',
+              minSplitTargetLines: 300
+            },
+            testCoverage: {
+              path: 'scratch/coverage/coverage-final.json'
+            }
+          }
+        );
+
+        const coveredFindings = coveredResult.findings.filter(
+          (f) => f.ruleId === 'fallow-refactoring-targets' && f.file?.endsWith('src/identity.ts')
+        );
+        expect(coveredFindings).toHaveLength(0);
+      });
     });
   });
 });

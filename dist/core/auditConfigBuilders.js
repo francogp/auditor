@@ -277,6 +277,7 @@ function buildFallowConfig(raw, rootSecurity) {
 		enforceTargets: f.enforceTargets ?? def?.enforceTargets ?? true,
 		enforceTemporalCoupling: f.enforceTemporalCoupling ?? def?.enforceTemporalCoupling ?? false,
 		maxTargetPriority: f.maxTargetPriority ?? def?.maxTargetPriority ?? "high",
+		minSplitTargetLines: f.minSplitTargetLines ?? def?.minSplitTargetLines ?? 300,
 		similarCode: buildFallowSimilarCodeConfig(f.similarCode),
 		flags: buildFallowFlagsConfig(f.flags, def?.flags),
 		coverage: buildFallowCoverageConfig(f.coverage, def?.coverage),

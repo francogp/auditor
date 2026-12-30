@@ -309,5 +309,67 @@ export default defineAuditConfig({
       expect(relaxations).toHaveLength(1);
       expect(relaxations[0]?.description).not.toContain('[object Object]');
     });
+
+    it('ratchets fallow.minSplitTargetLines as a ceiling with canonical default 300 fallback', () => {
+      // Explicit 300 -> 600 is a relaxation
+      const explicitRaise = inspectAuditConfigChanges(
+        { fallow: { minSplitTargetLines: 300 } },
+        { fallow: { minSplitTargetLines: 600 } }
+      );
+      expect(explicitRaise).toHaveLength(1);
+      expect(explicitRaise[0]?.path).toBe('fallow.minSplitTargetLines');
+
+      // Omitted key in origin/main (with fallow block) -> 600 locally is a relaxation
+      const omittedKeyRaise = inspectAuditConfigChanges(
+        { fallow: { enabled: true } },
+        { fallow: { enabled: true, minSplitTargetLines: 600 } }
+      );
+      expect(omittedKeyRaise).toHaveLength(1);
+      expect(omittedKeyRaise[0]?.path).toBe('fallow.minSplitTargetLines');
+
+      // Omitted entire fallow block in origin/main -> 600 locally is a relaxation
+      const omittedBlockRaise = inspectAuditConfigChanges(
+        { name: 'repo' },
+        { name: 'repo', fallow: { minSplitTargetLines: 600 } }
+      );
+      expect(omittedBlockRaise).toHaveLength(1);
+      expect(omittedBlockRaise[0]?.path).toBe('fallow.minSplitTargetLines');
+
+      // Hardened 200 in origin/main -> omitted key locally (reverts to 300) is a relaxation
+      const deletedHardenedKey = inspectAuditConfigChanges(
+        { fallow: { enabled: true, minSplitTargetLines: 200 } },
+        { fallow: { enabled: true } }
+      );
+      expect(deletedHardenedKey).toHaveLength(1);
+      expect(deletedHardenedKey[0]?.path).toBe('fallow.minSplitTargetLines');
+
+      // Hardened 200 in origin/main -> omitted entire fallow block locally is a relaxation
+      const deletedHardenedBlock = inspectAuditConfigChanges(
+        { name: 'repo', fallow: { minSplitTargetLines: 200 } },
+        { name: 'repo' }
+      );
+      expect(deletedHardenedBlock).toHaveLength(1);
+      expect(deletedHardenedBlock[0]?.path).toBe('fallow.minSplitTargetLines');
+
+      // Hardening directions pass cleanly
+      expect(
+        inspectAuditConfigChanges(
+          { fallow: { minSplitTargetLines: 300 } },
+          { fallow: { minSplitTargetLines: 200 } }
+        )
+      ).toHaveLength(0);
+      expect(
+        inspectAuditConfigChanges(
+          { fallow: { minSplitTargetLines: 300 } },
+          { fallow: { minSplitTargetLines: 0 } }
+        )
+      ).toHaveLength(0);
+      expect(
+        inspectAuditConfigChanges(
+          { fallow: { enabled: true } },
+          { fallow: { enabled: true, minSplitTargetLines: 200 } }
+        )
+      ).toHaveLength(0);
+    });
   });
 });

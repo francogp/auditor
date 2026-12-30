@@ -419,5 +419,35 @@ describe('Audit Configuration Completeness & Mandato de Configuración Activa po
       expect(customCfg.supabaseDocker?.projectSlug).toBe('demo');
       expect(customCfg.supabaseDocker?.postgres.expectedMajor).toBe(17);
     });
+
+    it('defaults fallow.minSplitTargetLines to 300 and validates valid/invalid values', () => {
+      const defaultCfg = defineAuditConfig({ name: 'Default Fallow MinSplit' });
+      expect(defaultCfg.fallow?.minSplitTargetLines).toBe(300);
+      expect(() => assertAuditConfigComplete(defaultCfg)).not.toThrow();
+
+      for (const validVal of [0, 150, 300]) {
+        const cfg = defineAuditConfig({
+          name: `Valid MinSplit ${validVal}`,
+          fallow: { minSplitTargetLines: validVal }
+        });
+        expect(cfg.fallow?.minSplitTargetLines).toBe(validVal);
+        expect(() => assertAuditConfigComplete(cfg)).not.toThrow();
+      }
+
+      for (const invalidVal of [
+        -1,
+        1.5,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        Number.MAX_SAFE_INTEGER + 1,
+        '300' as unknown as number
+      ]) {
+        const cfg = defineAuditConfig({
+          name: 'Invalid MinSplit',
+          fallow: { minSplitTargetLines: invalidVal }
+        });
+        expect(() => assertAuditConfigComplete(cfg)).toThrowError(/minSplitTargetLines/i);
+      }
+    });
   });
 });

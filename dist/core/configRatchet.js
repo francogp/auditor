@@ -4,6 +4,7 @@ import path from "node:path";
 import ts from "typescript";
 import { extractExportedConfigObjectLiteral } from "./astContext.js";
 import { normalizePosixPath } from "./reportUtils.js";
+import "./auditConfigDefaults.js";
 import { isPathExemptionField, isRatchetedExemptionField, serializeExemptionItem } from "./configPropertySemantics.js";
 import { createDomainSet } from "./domainCollections.js";
 import { isPatternContainedInGlobs } from "./globContainment.js";
@@ -195,8 +196,14 @@ const CEILING_METRIC_KEYS = createDomainSet([
 	"maxChunkKb",
 	"maxLinesPerFunction",
 	"maxNestingDepth",
-	"maxLines"
+	"maxLines",
+	"minSplitTargetLines"
 ]);
+const DEFAULT_BASELINE_NUMERIC_FIELDS = { "fallow.minSplitTargetLines": 300 };
+const DEFAULT_BASELINE_PARENT_SECTIONS = new Set(Object.keys(DEFAULT_BASELINE_NUMERIC_FIELDS).map((field) => field.split(".")[0] ?? field));
+function isPlainRecord(value) {
+	return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
 /**
 * Recursively inspects parsed config objects to detect added exemptions, lowered floors, or disabled suites.
 */
@@ -204,13 +211,17 @@ function inspectAuditConfigChanges(onlineConfig, localConfig, configFile = ".aud
 	const relaxations = [];
 	const allOnlinePathExemptions = collectAllOnlinePathExemptions(onlineConfig);
 	function evaluateNumericLimit(fieldPath, key, onlineVal, localVal) {
-		if (typeof onlineVal !== "number") return false;
+		const canonicalDefault = DEFAULT_BASELINE_NUMERIC_FIELDS[fieldPath];
+		const hasNumericSide = typeof onlineVal === "number" || typeof localVal === "number";
+		const effectiveOnlineVal = canonicalDefault !== void 0 && onlineVal === void 0 && hasNumericSide ? canonicalDefault : onlineVal;
+		const effectiveLocalVal = canonicalDefault !== void 0 && localVal === void 0 && hasNumericSide ? canonicalDefault : localVal;
+		if (typeof effectiveOnlineVal !== "number") return false;
 		if (fieldPath.includes("complexity") || CEILING_METRIC_KEYS.has(key)) {
-			compareNumericBoundary(configFile, fieldPath, onlineVal, localVal, relaxations, "ceiling");
+			compareNumericBoundary(configFile, fieldPath, effectiveOnlineVal, effectiveLocalVal, relaxations, "ceiling");
 			return true;
 		}
 		if (fieldPath.includes("coverage") || fieldPath.includes("similarity") || key === "threshold" || key === "minCoverage") {
-			compareNumericBoundary(configFile, fieldPath, onlineVal, localVal, relaxations, "floor");
+			compareNumericBoundary(configFile, fieldPath, effectiveOnlineVal, effectiveLocalVal, relaxations, "floor");
 			return true;
 		}
 		return false;
@@ -246,7 +257,10 @@ function inspectAuditConfigChanges(onlineConfig, localConfig, configFile = ".aud
 			}
 			if (evaluateNumericLimit(fieldPath, key, onlineVal, localVal)) continue;
 			if (evaluateSuiteEnabled(fieldPath, key, prefix, onlineVal, localVal)) continue;
-			if (onlineVal && localVal && typeof onlineVal === "object" && typeof localVal === "object" && !Array.isArray(onlineVal) && !Array.isArray(localVal)) scanObject(onlineVal, localVal, fieldPath);
+			const onlineIsObj = isPlainRecord(onlineVal);
+			const localIsObj = isPlainRecord(localVal);
+			if (onlineIsObj && localIsObj) scanObject(onlineVal, localVal, fieldPath);
+			else if (DEFAULT_BASELINE_PARENT_SECTIONS.has(fieldPath) && (onlineIsObj || localIsObj)) scanObject(onlineIsObj ? onlineVal : {}, localIsObj ? localVal : {}, fieldPath);
 		}
 	}
 	scanObject(onlineConfig, localConfig);

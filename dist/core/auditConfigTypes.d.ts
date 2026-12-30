@@ -352,6 +352,12 @@ export interface AuditFallowConfig extends BaseAuditSubsystemConfig {
   readonly enforceTargets?: boolean;
   readonly enforceTemporalCoupling?: boolean;
   readonly maxTargetPriority?: FallowTargetPriority;
+  /**
+   * Minimum line count required before `split_high_impact` blocks healthy compact files
+   * that have no complexity findings, defect evidence, CRAP issues, dead code, or hotspots.
+   * Defaults to 300; set to 0 to disable the guard and block all `split_high_impact` targets.
+   */
+  readonly minSplitTargetLines?: number;
   readonly similarCode?: AuditFallowSimilarCodeConfig;
   readonly flags?: AuditFallowFlagsConfig;
   readonly coverage?: AuditFallowCoverageConfig;
