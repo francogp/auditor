@@ -52,7 +52,7 @@ Reports unused exports in entry files (`package.json` `main`/`exports`, framewor
 fallow dead-code --only-rules constant-parameter --production --format json --quiet
 ```
 
-The opt-in rule reports a parameter that each visible call passes the same value, or an optional parameter that no call passes; read [the triage order](patterns.md#constant-parameters) before a change.
+The opt-in rule reports a parameter that each visible call passes the same value, an optional parameter that no call passes, or a defaulted identifier parameter where each visible call passes a defined value; read [the triage order](patterns.md#constant-parameters) before a change.
 
 ### Debug why something is flagged
 
@@ -271,14 +271,14 @@ Run `fallow migrate v4 --format json --quiet` to preview the edits. Review `chan
 
 A removed selection flag exits with code 2. Use the replacement in the error. For several rules on the same command, combine the codes in one list, for example `fallow dead-code --only-rules unused-export,unused-type`.
 
-### Migrate from knip or jscpd
+### Migrate from Knip, jscpd or Stylelint
 
 ```bash
 fallow migrate --dry-run   # preview
 fallow migrate             # apply; mirrors the source extension (knip.jsonc -> .fallowrc.jsonc); --jsonc / --toml force a format
 ```
 
-Auto-detects `knip.json`, `knip.jsonc`, `.knip.json`, `.knip.jsonc`, `.jscpd.json`, and `package.json` embedded configs.
+Fallow detects [config files and `package.json` settings](cli/migrate.md#detected-source-configs) for Knip, jscpd and Stylelint. Check the warnings for skipped files and settings.
 
 ### Initialize a new config
 
