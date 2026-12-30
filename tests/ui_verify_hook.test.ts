@@ -779,5 +779,87 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
       });
       expect(res.decision).toBe('allow');
     });
+
+    it('blocks passwordless login screen (Sign in heading + email/username input) without progression', () => {
+      writeTranscript(
+        makeFullCompliantTranscript(artifactDir, {
+          withLogin: false,
+          snapshotText:
+            '## Latest page snapshot\nuid=1_0 heading "Sign in" level="1"\nuid=1_1 textbox "Email"'
+        })
+      );
+      const res = runHook({
+        toolCall: {
+          name: 'write_file',
+          args: { Path: checklistPath, Content: VALID_EVIDENCE_LINE }
+        }
+      });
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('login completed');
+    });
+
+    it('allows public page with standalone header "Sign in" link (no login heading or password field)', () => {
+      writeTranscript(
+        makeFullCompliantTranscript(artifactDir, {
+          withLogin: false,
+          snapshotText:
+            '## Latest page snapshot\nuid=1_0 navigation\nuid=1_1 link "Docs"\nuid=1_2 link "Sign in"\nuid=1_3 main\nuid=1_4 heading "Public Status Dashboard"'
+        })
+      );
+      const res = runHook({
+        toolCall: {
+          name: 'write_file',
+          args: { Path: checklistPath, Content: VALID_EVIDENCE_LINE }
+        }
+      });
+      expect(res.decision).toBe('allow');
+    });
+
+    it('ignores performance_start_trace and close_page executed BEFORE new_page', () => {
+      const earlyTraceAndClose = [
+        ...makeCallResponse(
+          [
+            {
+              name: 'call_mcp_tool',
+              args: {
+                ServerName: JSON.stringify('chrome-devtools'),
+                ToolName: JSON.stringify('performance_start_trace'),
+                Arguments: JSON.stringify({ pageId: 1, reload: true })
+              }
+            }
+          ],
+          [{ content: 'Trace finished' }]
+        ),
+        ...makeCallResponse(
+          [
+            {
+              name: 'call_mcp_tool',
+              args: {
+                ServerName: JSON.stringify('chrome-devtools'),
+                ToolName: JSON.stringify('close_page'),
+                Arguments: JSON.stringify({ pageId: 1 })
+              }
+            }
+          ],
+          [{ content: 'Closed page 1' }]
+        )
+      ];
+      const initLines = makeChecklistInitLines(artifactDir);
+      const bodyWithoutTraceOrClose = makeFullCompliantTranscript(artifactDir, {
+        skipTrace: true,
+        skipClose: true
+      }).slice(initLines.length);
+
+      writeTranscript([...initLines, ...earlyTraceAndClose, ...bodyWithoutTraceOrClose]);
+      const res = runHook({
+        toolCall: {
+          name: 'write_file',
+          args: { Path: checklistPath, Content: VALID_EVIDENCE_LINE }
+        }
+      });
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('performance_start_trace');
+      expect(res.reason).toContain('close_page');
+    });
   });
 });
