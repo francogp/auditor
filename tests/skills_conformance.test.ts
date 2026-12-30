@@ -29,6 +29,10 @@ function getDiscoveredSkills(): string[] {
     .sort();
 }
 
+function readSkillFile(relativePath: string): string {
+  return fs.readFileSync(path.join(SKILLS_ROOT, relativePath), 'utf8');
+}
+
 describe('Skill Creator Conformance & Frontmatter Verification', () => {
   const skills = getDiscoveredSkills();
 
@@ -85,4 +89,96 @@ describe('Skill Creator Conformance & Frontmatter Verification', () => {
       });
     });
   }
+});
+
+describe('Loop & Evidence Checklist Contracts', () => {
+  it('defines a thin, non-duplicative run-checklist-template.md with backticked placeholders', () => {
+    const templatePath = path.join(
+      SKILLS_ROOT,
+      'execute-plan-loop',
+      'references',
+      'run-checklist-template.md'
+    );
+    expect(fs.existsSync(templatePath)).toBe(true);
+
+    const content = fs.readFileSync(templatePath, 'utf8');
+    const lines = content.split(/\r?\n/);
+    expect(lines.length).toBeLessThanOrEqual(80);
+
+    expect(content).toContain('## Canonical `update_steps` Titles');
+    expect(content).toContain('## Stage Gates');
+    expect(content).toContain('## Hard Closure Gate');
+    expect(content).toContain('Evidence:');
+
+    // MD033 safety: no bare <...> placeholders outside backticks
+    const withoutBackticks = content.replace(/`[^`]*`/g, '');
+    expect(withoutBackticks).not.toMatch(/<[a-zA-Z][^>]*>/);
+
+    // Anti-duplication: template must not hardcode child skill internals
+    for (const forbidden of [
+      'LCPBreakdown',
+      'frame-sampler-snippet',
+      'Standards',
+      'Spec',
+      'auto accept'
+    ]) {
+      expect(content).not.toContain(forbidden);
+    }
+  });
+
+  it('wires run-checklist-template.md, run_checklist.md, and Hard Closure Gate in parent orchestrators', () => {
+    const executePlan = readSkillFile('execute-plan-loop/SKILL.md');
+    expect(executePlan).toContain('references/run-checklist-template.md');
+    expect(executePlan).toContain('run_checklist.md');
+    expect(executePlan).toContain('Hard Closure Gate');
+    expect(executePlan).toContain('HALT');
+
+    const implLoop = readSkillFile('implementation-loop/SKILL.md');
+    expect(implLoop).toContain('run-checklist-template.md');
+    expect(implLoop).toContain('run_checklist.md');
+    expect(implLoop).toContain('Hard Closure Gate');
+    expect(implLoop).toContain('N/A — no UI modified');
+    expect(implLoop).toContain('HALT');
+  });
+
+  it('defines Exit Evidence Contract and run_checklist.md updates in all delegated skills', () => {
+    const fixImpl = readSkillFile('fix-implementation-loop/SKILL.md');
+    expect(fixImpl).toContain('## Exit Evidence Contract');
+    expect(fixImpl).toContain('run_checklist.md');
+    expect(fixImpl).toContain('last_edit_round');
+    expect(fixImpl).toContain('Hard Closure Gate');
+    expect(fixImpl).not.toContain('../egm-review-loop/SKILL.md');
+
+    const codeReviewLoop = readSkillFile('code-review-loop/SKILL.md');
+    expect(codeReviewLoop).toContain('## Exit Evidence Contract');
+    expect(codeReviewLoop).toContain('run_checklist.md');
+    expect(codeReviewLoop).toMatch(/after.*last.*edit/i);
+    expect(codeReviewLoop).toMatch(/subagent.*ID/i);
+
+    const safeCommitLoop = readSkillFile('safe-commit-loop/SKILL.md');
+    expect(safeCommitLoop).toContain('## Exit Evidence Contract');
+    expect(safeCommitLoop).toContain('run_checklist.md');
+    expect(safeCommitLoop).toContain('tag=none');
+    expect(safeCommitLoop).toContain('HALT');
+  });
+
+  it('enforces isolatedContext auto-auth, visual verification, Exit Evidence, and close_page in debug-optimize-loop', () => {
+    const debugOpt = readSkillFile('debug-optimize-loop/SKILL.md');
+    expect(debugOpt.split(/\r?\n/).length).toBeLessThanOrEqual(500);
+
+    for (const mcpTool of ['new_page', 'close_page', 'fill', 'fill_form', 'wait_for']) {
+      expect(debugOpt).toContain(mcpTool);
+    }
+
+    expect(debugOpt).toContain('### Isolated Context & Authentication Gate');
+    expect(debugOpt).toContain('isolatedContext');
+    expect(debugOpt).toContain('take_snapshot');
+    expect(debugOpt).toContain('take_screenshot');
+    expect(debugOpt).toContain('.env');
+    expect(debugOpt).toContain('list_console_messages');
+    expect(debugOpt).toContain('## Exit Evidence Contract');
+    expect(debugOpt).toContain('**Exit Evidence**:');
+    expect(debugOpt).toContain('run_checklist.md');
+    expect(debugOpt).toContain('HALT');
+  });
 });

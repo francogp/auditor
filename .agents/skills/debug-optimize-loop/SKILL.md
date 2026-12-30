@@ -29,7 +29,8 @@ Running on the **full `chrome-devtools` MCP server** (all native tools) is the
 #1 non-negotiable requirement of this skill:
 
 - **Always execute against the full `chrome-devtools` MCP server** exposing
-  `list_pages`, `navigate_page`, `click`, `hover`, `drag`, `press_key`,
+  `list_pages`, `new_page`, `close_page`, `navigate_page`, `click`, `hover`,
+  `drag`, `press_key`, `fill`, `fill_form`, `wait_for`,
   `performance_start_trace`, `performance_stop_trace`,
   `performance_analyze_insight`, `performance_analyze_custom_track`,
   `take_screenshot`, `take_snapshot`, `get_css_styles`, `evaluate_script`,
@@ -130,6 +131,13 @@ feature, **do not apply it**: halt, explain the trade-off, and ask the user.
   [Priority #1](#priority-1-full-chrome-devtools-mcp-compatibility).
 - A reachable target URL. Rebuild and restart the local server whenever fixes
   change served assets so the next iteration measures the updated bundle.
+
+### Isolated Context & Authentication Gate
+
+1. Open the target URL in a dedicated `isolatedContext` (e.g., `isolatedContext: "app-verify"`) via `new_page` and reuse that exact `pageId` and `isolatedContext` across Track A (`reload: true`), Track B (`reload: false`), and `close_page` so auth cookies survive reloads.
+2. Immediately after `new_page` / `navigate_page` and **before** Track A, run `take_snapshot` + `take_screenshot`—never validate UI using `list_console_messages` alone.
+3. If redirected to a login screen, authenticate automatically with `fill`/`fill_form` + `click`/`press_key` using local dev/test credentials in `.env` (or the project's documented local test flow) and confirm the real UI loaded via `take_snapshot` + `take_screenshot`. If `.env` lacks credentials or login fails, call `close_page`, emit `HALT` (never approve a login screen or mark `[x]`), and ask the user.
+4. Always close the temporary tab via `close_page` on both `STOP` and `HALT`.
 
 ## Core Loop Workflow
 
@@ -337,16 +345,26 @@ Repeat until a Step 3 exit condition is met.
 
 `CONTINUE` or `STOP` — one-sentence justification.
 
+**Exit Evidence**: *(on `STOP`)* include the line defined in [Exit Evidence Contract](#exit-evidence-contract).
+
 ### Next Step *(on standalone `STOP`)*
 
 Recommend running [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) for full verification, build, documentation alignment, certified commit, and remote push.
 ```
+
+## Exit Evidence Contract
+
+On `STOP` (and when `<artifactDir>/run_checklist.md` exists), mark Stage 2c `[x]` with ``final_url=`<authenticated non-login URL>` | screenshots=`<baseline + final inspected>` | metrics=`<Track A/B summary>` | console_issues=0 | close_page=OK``. On `HALT`, call `close_page`, never mark Stage 2c `[x]`, and report the blocker truthfully.
 
 ## Rules
 
 - **Priority #1 — 100% full `chrome-devtools` MCP always**: Never downgrade to
   a trimmed `browser` subagent or non-MCP substitute; invoke native MCP tools
   first before `evaluate_script`.
+- **Authenticated non-login verification & cleanup**: Always verify the real UI
+  with `take_snapshot` + `take_screenshot` (never `list_console_messages` alone
+  or a login screen), auto-authenticate via `.env` when needed, and call
+  `close_page` on both `STOP` and `HALT`.
 - **Orchestrate—never duplicate**: Actively read and invoke the core (including
   all 5 phases of `/debug-optimize-lcp`), triggered specialist, and dynamic
   plan/scope skills instead of inventing or copying their rules here.

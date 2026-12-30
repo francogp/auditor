@@ -37,6 +37,13 @@ Orchestrates an automated review-and-repair loop around `/code-review` until a f
    - Run the project's fast verification gate (e.g. targeted tests + `npm run auditor:lint`) so fixes do not introduce regressions.
    - Return to **Step 2** for the next `/code-review` iteration.
 
+## Exit Evidence Contract
+
+Before exiting `/code-review-loop` cleanly:
+
+- Record `iter=<N> (after last edit) | Standards=0 | Spec=0 | subagents=<id1>, <id2>` in the final summary and, when `<artifactDir>/run_checklist.md` exists, mark Stage 2b `[x]` with that `Evidence:`.
+- On an iteration-5 `HALT`, never mark Stage 2b `[x]`; report the remaining findings truthfully.
+
 ## Rules
 
 - Do not skip `/code-review` or self-declare the diff clean without running both parallel review sub-agents on the updated code.

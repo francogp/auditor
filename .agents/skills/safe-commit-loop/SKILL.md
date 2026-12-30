@@ -26,6 +26,13 @@ Thin orchestrator that delegates the entire commit pipeline directly to [`/safe-
 4. **Deliver final output**:
    - Preserve `/safe-commit`'s completion summary and append the remote push status.
 
+## Exit Evidence Contract
+
+Before closing `/safe-commit-loop`:
+
+- Record `commit=<SHA> | tag=<tag> or tag=none (<reason>) | push=<status>` in the final output and, when `<artifactDir>/run_checklist.md` exists, mark Stage 3 `[x]` with that `Evidence:`.
+- If `/safe-commit` fails or halts (`HALT`), never mark Stage 3 `[x]` and never execute `git push`.
+
 ## Rules
 
 - Always actively read and invoke `/safe-commit` directly from its `SKILL.md` file; never rewrite, summarize, override, or duplicate its internal workflow, gates, or safety rules here.

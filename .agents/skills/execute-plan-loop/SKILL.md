@@ -20,7 +20,9 @@ Thin super-orchestrator that drives an implementation plan through the delivery 
      - **Relevant domain skills**: enumerate installed skills from `Available skills` matching the plan's files, imports, and domains (UI, Vue, SCSS, GSAP, accessibility, security, backend, SQL/database, Docker, testing, architecture, etc.), deduplicate them, and include them so the user can confirm or adjust the active set upfront.
      - **Target scope for [`/debug-optimize-loop`](../debug-optimize-loop/SKILL.md)**: confirm whether to use the default (all graphical interfaces modified by the implementation, if any) or user-specified targets.
      - **Commit & push at the end (`run /safe-commit-loop` vs. `skip`)**: unless explicitly stated in the user's prompt, ask whether to run [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) at the end (auto-accept learnings + certified commit/tag + `git push`) or skip Stage 3 and stop after `/implementation-loop` leaving verified changes uncommitted in the working tree. Do not add a separate SemVer bump question in Step 1 (`ask_question` renders all questions in the batch unconditionally); if Stage 3 is enabled and the user did not specify a bump type in their prompt, let [`/safe-commit`](../safe-commit/SKILL.md) run its standard SemVer analysis and consultation when Stage 3 starts, and never ask about SemVer when Stage 3 is skipped.
-   - Do not start Stage 1 until every required input is confirmed.
+   - After confirming inputs, read [`references/run-checklist-template.md`](references/run-checklist-template.md) and instantiate `<artifactDir>/run_checklist.md` (overwriting if any existing file belongs to a different `Target Plan`), pre-marking Setup `[x]` and Stage 3 as `- [x] ... N/A — skipped per upfront choice` if Stage 3 was opted out.
+   - Sync Antigravity's `update_steps` tool with the template's canonical atomic titles (never collapse nested loops into vague summaries).
+   - Do not start Stage 1 until every required input is confirmed and `run_checklist.md` is initialized.
 
 2. **Stage 1 — Invoke [`/fix-implementation-loop`](../fix-implementation-loop/SKILL.md)**:
    - Actively read and execute `/fix-implementation-loop` directly from its `SKILL.md` file using the confirmed plan and `Relevant domain skills` (skipping redundant re-confirmation of already confirmed inputs).
@@ -38,12 +40,13 @@ Thin super-orchestrator that drives an implementation plan through the delivery 
    - Wait for the certified commit, tag (when applicable), and remote push to finish before delivering the final report.
    - If the user opted to skip Stage 3 in Step 1, omit `/safe-commit-loop`, record it as skipped in the final report, and end with a clear **Next Step** recommending `/safe-commit-loop` when ready.
 
-5. **Deliver a unified final report**:
-   - Consolidate all executed stages into one topic-separated final report (`Fix Implementation Loop`, `Implementation Loop`, `Safe Commit Loop`), preserving each stage's `Skills Invoked:`, metrics, findings, commit/tag hash, and remote push outcome (or `Skipped per upfront choice` for Stage 3) without dropping or rewriting them.
+5. **Enforce the Hard Closure Gate and deliver a unified final report**:
+   - Before emitting the final report, re-read `<artifactDir>/run_checklist.md` with `read_file` and enforce the **Hard Closure Gate** (0 unchecked `[ ]`, 0 empty or `<...>` / `TODO` / `TBD` `Evidence:` fields, and 0 halted delegates).
+   - Consolidate all executed stages into one topic-separated final report (`Fix Implementation Loop`, `Implementation Loop`, `Safe Commit Loop`), linking `<artifactDir>/run_checklist.md` and preserving each stage's `Skills Invoked:`, metrics, findings, commit/tag hash, and remote push outcome (or `Skipped per upfront choice` for Stage 3) without dropping or rewriting them.
 
 ## Rules
 
 - Always actively read and invoke `/fix-implementation-loop`, `/implementation-loop`, and `/safe-commit-loop` directly from their `SKILL.md` files; never rewrite, summarize, override, or duplicate their internal workflows, gates, or safety rules here.
 - Never substitute plain-text bullet confirmations for `ask_question` in Step 1, and never bundle conditional follow-up questions (such as SemVer bump selection) inside the Step 1 `ask_question` batch or ask about SemVer when Stage 3 is skipped.
-- Never skip a stage (except Stage 3 when the user opted out in Step 1) or advance to the next stage if the previous stage failed or halted.
+- Never skip a stage (except Stage 3 when the user opted out in Step 1), mark `update_steps` done, or close the run with missing `run_checklist.md` evidence or after a delegated `HALT`.
 - Never run `git commit` or `git push` directly outside `/safe-commit-loop`, and never commit or push when the user opted to skip Stage 3.
