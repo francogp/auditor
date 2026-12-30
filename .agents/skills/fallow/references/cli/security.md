@@ -1,10 +1,16 @@
 # `security`: Security Candidate Detection
 
-Surfaces local security candidates for agent or human verification. The first rule, `client-server-leak`, starts at `"use client"` files and reports a candidate when that client boundary directly reads, or statically imports a path to a module that reads, a non-public `process.env` value.
+Fallow reports local security candidates for review. The `client-server-leak` rule checks whether client code reads a non-public environment variable directly or through an import.
 
 Findings are not confirmed vulnerabilities. Use the structural trace to verify whether the value can actually reach client-bundled code. Public env conventions (`NODE_ENV`, `NEXT_PUBLIC_*`, `VITE_*`, `NUXT_PUBLIC_*`, `REACT_APP_*`, `PUBLIC_*`, `GATSBY_*`, `EXPO_PUBLIC_*`, `STORYBOOK_*`) are excluded.
 
-The default report includes `weak-crypto`, `insecure-randomness`, `postmessage-wildcard-origin`, `client-server-leak`, and findings with `source_backed: true`. A module import path alone does not qualify. List codes or groups in `security.candidates` to include unverified matches. Use `--candidates` for all enabled rules. Neither setting turns a rule on.
+The default report includes `weak-crypto`, `insecure-randomness`, `postmessage-wildcard-origin`, and findings with `source_backed: true`. A module import path alone does not qualify.
+
+For `client-server-leak`, fallow keeps the whole trace if any name suggests a sensitive value, such as `DATABASE_URL`. A trace with only `PORT` and `HOST` counts as one omitted match. Use `--only-rules client-server-leak` to see all matches for this rule.
+
+List codes or groups in `security.candidates` to include unverified matches. Use `--candidates` for all enabled rules. Neither setting enables a rule.
+
+Read `matches_without_source_evidence` in JSON or `summary.matches_without_source_evidence` with `--summary`. This count shows how many matches fallow omitted for lack of source evidence. Use `--candidates` to include them. Older reports omit this field.
 
 If the v4 defaults would remove all findings that fail a gate, the command exits 2 with a migration hint. Add `--candidates` to keep the v3 gate or list the affected rules in `security.candidates`.
 
@@ -101,7 +107,7 @@ fallow security --gate newly-reachable --changed-since origin/main --candidates
   "protocol_version": 1,
   "schema_version": 1,
   "type_aware": { "enabled": false, "version": null },
-  "version": "4.1.0",
+  "version": "4.2.0",
   "elapsed_ms": 42,
   "config": {
     "rules": {
@@ -119,6 +125,7 @@ fallow security --gate newly-reachable --changed-since origin/main --candidates
   },
   "findings": [],
   "summary": { "by_rule": {} },
+  "matches_without_source_evidence": 0,
   "unresolved_edge_files": 0,
   "unresolved_callee_sites": 0,
   "unresolved_callee_diagnostics": null
@@ -133,7 +140,7 @@ fallow security --gate newly-reachable --changed-since origin/main --candidates
   "protocol_version": 1,
   "schema_version": 1,
   "type_aware": { "enabled": false, "version": null },
-  "version": "4.1.0",
+  "version": "4.2.0",
   "elapsed_ms": 42,
   "config": {
     "rules": {
@@ -174,6 +181,7 @@ fallow security --gate newly-reachable --changed-since origin/main --candidates
       "runtime_unknown": 0,
       "not_collected": 0
     },
+    "matches_without_source_evidence": 0,
     "unresolved_edge_files": 0,
     "unresolved_callee_sites": 0,
     "attack_surface_entries": 0
@@ -253,7 +261,7 @@ The JSON output has `kind: "security-survivors"`. `survivors` and `needs_human_r
   "protocol_version": 1,
   "schema_version": 1,
   "type_aware": { "enabled": false, "version": null },
-  "version": "4.1.0",
+  "version": "4.2.0",
   "elapsed_ms": 3,
   "summary": {
     "candidates": 4,

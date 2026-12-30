@@ -113,11 +113,11 @@ For pull requests, use `npx fallow@4.1.0 audit --base ${{ github.event.pull_requ
     findings-gate: true
 ```
 
-Omitting `command` runs the single-pass combined gate. Set `command: audit` on pull-request workflows to gate only introduced findings in changed files.
+Omitting `command` runs the single-pass combined gate. Set `command: audit` on pull-request workflows to gate only the findings that the pull request introduces.
 
 ### GitHub Actions: Security Delta Gate
 
-Fail a PR only when it introduces new security candidates (or makes existing ones newly reachable). Gated failures exit with code 8; the `findings` output counts only matching gate candidates. PR comment and review renderers skip security envelopes.
+Fail a PR only when it introduces new security candidates (or makes existing ones newly reachable). Gated failures exit with code 8; the `findings` output counts only matching gate candidates. Set `comment: true` for a sticky PR comment (marker `fallow-security`). Review comments and check runs skip security.
 
 ```yaml
 - uses: fallow-rs/fallow@v4
@@ -434,7 +434,7 @@ fallow duplication --format json --quiet --threshold 5 --skip-local
 fallow migrate --dry-run
 ```
 
-Shows what config would be generated. Auto-detects `knip.json`, `.knip.json`, `knip.jsonc`, `.knip.jsonc`, or `package.json#knip`.
+Check the [source files and Knip mappings](cli/migrate.md#detected-source-configs).
 
 ### Step 2: Apply migration
 
@@ -442,15 +442,14 @@ Shows what config would be generated. Auto-detects `knip.json`, `.knip.json`, `k
 fallow migrate
 ```
 
-Creates `.fallowrc.json` with mapped settings:
-- knip `rules`/`exclude`/`include` → fallow `rules` (error/warn/off)
-- knip `ignore` → fallow `ignoreFindings` (matching dead-code findings are
-  hidden, but matching files remain in the module graph; leading `!` exceptions
-  are preserved; multi-source findings stay visible unless every source owner
-  matches)
-- knip `ignoreDependencies` → fallow `ignoreDependencies` (a regex such as `@org/.+` becomes the glob `@org/*` when the glob matches the same packages; other regexes are skipped with a warning)
-- knip `ignoreExportsUsedInFile` → fallow `ignoreExportsUsedInFile` (boolean and `{ type, interface }` object form both supported; fallow groups type aliases and interfaces under one finding, so the two type-kind fields behave identically)
-- Unmappable fields generate warnings with suggestions
+- `rules`, `exclude` and `include` set `rules`. An `include` list with only `nsExports`, `nsTypes` or `classMembers` keeps the default checks.
+- `ignore` becomes `ignoreFindings`. Files stay in the graph.
+- Fallow converts `ignoreDependencies` patterns to equivalent globs.
+- `ignoreExportsUsedInFile` keeps booleans, `type` and `interface`. All four value kinds together enable `unusedExports`.
+- `ignoreUnresolved` becomes `ignoreUnresolvedImports`.
+- `cycles` becomes `circularDependencies`. Fallow skips lazy imports unless `dynamicImports` is true.
+
+Check the warnings for settings that need manual changes.
 
 ### Step 3: Compare results
 
@@ -576,42 +575,32 @@ Use full mode for:
 
 ## Debugging False Positives
 
-### Trace an export's usage chain
+### Trace an export, a file or a dependency
 
 ```bash
 fallow dead-code --format json --quiet --trace src/utils.ts:myFunction
-```
-
-Shows where `myFunction` is imported (or not imported) and why it's flagged.
-
-### Trace all edges for a file
-
-```bash
 fallow dead-code --format json --quiet --trace-file src/utils.ts
-```
-
-Shows all imports/exports for the file and their resolution status.
-
-### Trace a dependency
-
-```bash
 fallow dead-code --format json --quiet --trace-dependency lodash
 ```
 
-Shows all files that import lodash.
+Check the export reason, the file imports and exports, or the package importers.
+Before you remove code, check `reachability_caveats`.
+A trace with a caveat can miss a use.
+Check `unread_sources`, correct the errors and repeat the trace.
+For packages, check `unused_in` even if another workspace uses the package.
 
-### If the trace shows it IS used
+### If the code uses the export
 
-The export might be consumed through a pattern fallow can't resolve (fully dynamic import, reflection). Add a suppression:
+For a dynamic import or reflection that fallow cannot resolve, add a suppression.
 
 ```typescript
 // fallow-ignore-next-line unused-export
 export const dynamicallyUsed = createHandler();
 ```
 
-### If the trace shows it's NOT used
+### If the trace finds no use
 
-The trace found no static use. Check dynamic imports, reflection, and external callers before removal. If the export must remain, mark it as intentionally kept:
+Check dynamic imports, reflection and external callers before removal. Add a suppression if you must keep the export.
 
 ```typescript
 // fallow-ignore-next-line unused-export
@@ -878,7 +867,7 @@ Detail for the short workflows in `SKILL.md`.
 fallow dead-code --only-rules constant-parameter --production --format json --quiet
 ```
 
-The opt-in rule reports a function parameter that each visible call passes the same value (`identical-argument`), or an optional parameter that no call passes (`never-passed`). The same value is the same literal, or the same `const` with a literal initializer or enum member (`value.kind` is `binding`). A finding with `option_key` is about one key of an object-pattern parameter, such as `retries` in `{ retries = 3 }`. It reports only when it sees each caller, and it never reports a function that a test file declares. Start with findings where `condition_reads` is above 0: a condition tests the constant, so a branch cannot run. Read the `inspected_call_sites` and the intent before a change. Keep a deliberate option, a test seam, or a parameter that matches a sibling API. `--production` drops test callers. With `--type-aware`, the rule also reports `unused-default` (each call passes a value whose type excludes `undefined`, so the default never applies) and reads the methods of exported classes (`function_name` is `Class.method`). These findings carry `evidence: "type-aware"`: a type does not prove a run-time value, so check that no `any` value or cast reaches the parameter. There is no auto-fix.
+The opt-in rule reports a parameter passed the same value on every visible call (`identical-argument`), an optional parameter never passed (`never-passed`), or a defaulted identifier parameter (not an option key) passed a defined literal or object literal on every call (`unused-default`). The same value is the same literal, or the same `const` with a literal initializer or enum member (`value.kind` is `binding`). `option_key` names one key of an object-pattern parameter, such as `retries` in `{ retries = 3 }`. It reports only when it sees each caller, and never reports a function declared in a test file. Start with findings where `condition_reads` > 0: a condition tests the constant, so a branch cannot run. Read `inspected_call_sites` and intent before changing code. Keep a deliberate option, a test seam, or a sibling-API parameter. `--production` drops test callers. `--type-aware` adds `unused-default` for non-literal arguments excluding `undefined` and exported class methods (`Class.method`), with `evidence: "type-aware"` (a type does not prove a run-time value: check for `any` or casts). There is no auto-fix.
 
 ### Feature flag retirement
 

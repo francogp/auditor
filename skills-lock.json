@@ -43,8 +43,8 @@
       "sourceType": "github"
     },
     "ci-cd-and-automation": {
-      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
-      "computedHash": "8d7a53d810223af93c5e5d6b7fe30e49abc760e11134849a6cd4ad7b727ba2e1",
+      "commit": "abeb209c43eb9fff62ab078d48c16d8d11d6257c",
+      "computedHash": "d8d1208f48fed0556b77b1ec97e359ab351a3806646658811693c2aab93a7125",
       "skillPath": "skills/ci-cd-and-automation/SKILL.md",
       "source": "addyosmani/agent-skills",
       "sourceType": "github"
@@ -169,8 +169,8 @@
       "sourceType": "github"
     },
     "fallow": {
-      "commit": "910b182635cc0b7b999a65d9ae5e9729c75d35a7",
-      "computedHash": "880859cdf4884f90c7c732fe8e666b19c8c8ba9c967881bb95dccd90a8bdf1ca",
+      "commit": "129a281a2c7473b80e587bbf1174d03390d2e2fd",
+      "computedHash": "7626663f1ad57bf21ed92bdd7f23b33e4f6855a675434a7c30345dd233326173",
       "skillPath": "fallow/skills/fallow/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -183,8 +183,8 @@
       "sourceType": "github"
     },
     "fallow-review": {
-      "commit": "99f7ecfb8fe6c8872a4a37eddffa172ef41dbff9",
-      "computedHash": "1897a9596051e1cac82f07cf4bf8bacfc1cc6b85edeb201a0e442e088e23c72d",
+      "commit": "129a281a2c7473b80e587bbf1174d03390d2e2fd",
+      "computedHash": "e426dcc96ab4c503203a3731ca64b9e8ee478121413c953a314bb224e16581f2",
       "skillPath": "fallow/skills/fallow-review/SKILL.md",
       "source": "fallow-rs/fallow-skills",
       "sourceType": "github"
@@ -197,8 +197,8 @@
       "sourceType": "github"
     },
     "find-skills": {
-      "commit": "248fea646fa7fdc2ebee05b7c083550047bc884b",
-      "computedHash": "049631f8f56e3cab50f24a50e0f05aaa2ba8f0181e68e15b4566dad0e5c03883",
+      "commit": "d39719a60cc463f507bec94c362b15b2bdd08a4e",
+      "computedHash": "dbae978a235df400b15918518c12b274a8d31665b0f4114ecfd1154d0e5d6ae1",
       "skillPath": "skills/find-skills/SKILL.md",
       "source": "vercel-labs/skills",
       "sourceType": "github"
@@ -288,8 +288,8 @@
       "sourceType": "github"
     },
     "performance-optimization": {
-      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
-      "computedHash": "64374f391b405b10ade944ee223c1145942f1dd3ef088d5502da5c7d0d6a0a97",
+      "commit": "abeb209c43eb9fff62ab078d48c16d8d11d6257c",
+      "computedHash": "b40f26d17559369c4bbb672357f713b42d95f05bae31483fbfe3843093bb4838",
       "skillPath": "skills/performance-optimization/SKILL.md",
       "source": "addyosmani/agent-skills",
       "sourceType": "github"
@@ -344,8 +344,8 @@
       "sourceType": "github"
     },
     "security-and-hardening": {
-      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
-      "computedHash": "c63bd277409dea8d7fc37112a5f0b7dd8883441966a95c1a1888ab10fc1c46b7",
+      "commit": "abeb209c43eb9fff62ab078d48c16d8d11d6257c",
+      "computedHash": "d20090d56c7e43a078b4992dcccb5cfd4ad1b21ee5a8dd0f6679fc71f4c1f6b5",
       "skillPath": "skills/security-and-hardening/SKILL.md",
       "source": "addyosmani/agent-skills",
       "sourceType": "github"
