@@ -204,7 +204,7 @@ Architecture & Tooling Engineers.
 - [`terminalVisuals.ts`](./terminalVisuals.ts): Visual width calculation, text alignment, and ANSI color formatting helpers.
 - [`transcriptAuthorizationVerifier.ts`](./transcriptAuthorizationVerifier.ts): Antigravity conversation transcript verifier detecting USER_EXPLICIT relaxation authorization and model tool tampering.
 - [`testCoverageCore.ts`](./testCoverageCore.ts): Centralized Istanbul/C8 coverage analysis engine and metric calculations.
-- [`uiVerifyHook.ts`](./uiVerifyHook.ts): Generates, inspects, and non-destructively syncs the Antigravity `PreToolUse` UI Verify Gate hook (`.agents/hooks.json` + `.agents/scripts/verify_ui_gate.js`).
+- [`uiVerifyHook.ts`](./uiVerifyHook.ts): Generates, inspects, and non-destructively syncs the Antigravity `PreToolUse` UI Verify Gate hook (`.agents/hooks.json` + `.agents/scripts/verify_ui_gate.js`), enforcing `debug-optimize-loop/SKILL.md`, `new_page(isolatedContext)`, `take_snapshot`, `take_screenshot`, login progression, `performance_start_trace`, `performance_analyze_insight`, `lighthouse_audit`, `list_network_requests`, a fresh trace after the latest UI file edit (`isUiFilePath()`), and `close_page`.
 - [`unifiedTheme.ts`](./unifiedTheme.ts): Box-Drawing terminal rendering engine.
 - [`version.ts`](./version.ts): Runtime Single Source of Truth for framework version, build ID, and timestamp metadata.
 - [`versionAnalyzer.ts`](./versionAnalyzer.ts): Heuristic Git diff analyzer, subsystem impact classifier, CandidateVersions contract, and SemVer bump calculation engine (supporting major, minor, patch, and build).

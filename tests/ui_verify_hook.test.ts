@@ -76,6 +76,9 @@ function makeFullCompliantTranscript(
     skipClose?: boolean;
     skipSkill?: boolean;
     skipTrace?: boolean;
+    skipInsight?: boolean;
+    skipLighthouse?: boolean;
+    skipNetwork?: boolean;
   } = {}
 ): string[] {
   const lines = [...makeChecklistInitLines(artifactDir)];
@@ -223,6 +226,64 @@ function makeFullCompliantTranscript(
         )
       );
     }
+  }
+
+  if (!options.skipInsight) {
+    lines.push(
+      ...makeCallResponse(
+        [
+          {
+            name: 'call_mcp_tool',
+            args: {
+              ServerName: JSON.stringify('chrome-devtools'),
+              ToolName: JSON.stringify('performance_analyze_insight'),
+              Arguments: JSON.stringify({
+                pageId: 6,
+                insightSetId: 'set-1',
+                insightName: 'LCPBreakdown'
+              })
+            }
+          }
+        ],
+        [{ content: 'LCPBreakdown insight' }]
+      )
+    );
+  }
+
+  if (!options.skipLighthouse) {
+    lines.push(
+      ...makeCallResponse(
+        [
+          {
+            name: 'call_mcp_tool',
+            args: {
+              ServerName: JSON.stringify('chrome-devtools'),
+              ToolName: JSON.stringify('lighthouse_audit'),
+              Arguments: JSON.stringify({ pageId: 6 })
+            }
+          }
+        ],
+        [{ content: 'Lighthouse audit complete' }]
+      )
+    );
+  }
+
+  if (!options.skipNetwork) {
+    lines.push(
+      ...makeCallResponse(
+        [
+          {
+            name: 'call_mcp_tool',
+            args: {
+              ServerName: JSON.stringify('chrome-devtools'),
+              ToolName: JSON.stringify('list_network_requests'),
+              Arguments: JSON.stringify({ pageId: 6 })
+            }
+          }
+        ],
+        [{ content: 'Network requests listed' }]
+      )
+    );
   }
 
   if (!options.skipClose) {
@@ -862,6 +923,88 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
       expect(res.decision).toBe('deny');
       expect(res.reason).toContain('performance_start_trace');
       expect(res.reason).toContain('close_page');
+    });
+
+    it('blocks when performance_analyze_insight, lighthouse_audit, or list_network_requests are skipped (c39d2646)', () => {
+      for (const [opts, expectedToken] of [
+        [{ skipInsight: true }, 'performance_analyze_insight'],
+        [{ skipLighthouse: true }, 'lighthouse_audit'],
+        [{ skipNetwork: true }, 'list_network_requests']
+      ] as const) {
+        writeTranscript(makeFullCompliantTranscript(artifactDir, opts));
+        const res = runHook({
+          toolCall: {
+            name: 'write_file',
+            args: { Path: checklistPath, Content: VALID_EVIDENCE_LINE }
+          }
+        });
+        expect(res.decision).toBe('deny');
+        expect(res.reason).toContain(expectedToken);
+      }
+    });
+
+    it('blocks when a UI file is edited AFTER the last performance trace and allows after a fresh trace', () => {
+      const uiEdit = makeCallResponse(
+        [
+          {
+            name: 'edit_file',
+            args: {
+              Path: JSON.stringify('c:\\repo\\src\\ui\\settingsPanel.ts'),
+              Target: 'a',
+              Replacement: 'b'
+            }
+          }
+        ],
+        [{ content: 'Made 1 replacement' }]
+      );
+
+      // Trace happened BEFORE UI edit -> stale trace -> DENY
+      const stale = makeFullCompliantTranscript(artifactDir, { skipClose: true });
+      const closeCall = makeCallResponse(
+        [
+          {
+            name: 'call_mcp_tool',
+            args: {
+              ServerName: JSON.stringify('chrome-devtools'),
+              ToolName: JSON.stringify('close_page'),
+              Arguments: JSON.stringify({ pageId: 6 })
+            }
+          }
+        ],
+        [{ content: 'Closed page 6' }]
+      );
+      writeTranscript([...stale, ...uiEdit, ...closeCall]);
+      const denied = runHook({
+        toolCall: {
+          name: 'write_file',
+          args: { Path: checklistPath, Content: VALID_EVIDENCE_LINE }
+        }
+      });
+      expect(denied.decision).toBe('deny');
+      expect(denied.reason).toContain('fresh');
+
+      // Fresh trace AFTER UI edit -> ALLOW
+      const freshTrace = makeCallResponse(
+        [
+          {
+            name: 'call_mcp_tool',
+            args: {
+              ServerName: JSON.stringify('chrome-devtools'),
+              ToolName: JSON.stringify('performance_start_trace'),
+              Arguments: JSON.stringify({ pageId: 6, reload: true })
+            }
+          }
+        ],
+        [{ content: 'Trace finished' }]
+      );
+      writeTranscript([...stale, ...uiEdit, ...freshTrace, ...closeCall]);
+      const allowed = runHook({
+        toolCall: {
+          name: 'write_file',
+          args: { Path: checklistPath, Content: VALID_EVIDENCE_LINE }
+        }
+      });
+      expect(allowed.decision).toBe('allow');
     });
 
     it('inspectUiVerifyHook validates malformed hooks.json, invalid PreToolUse entries, and script markers', () => {
