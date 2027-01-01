@@ -44,6 +44,7 @@ export declare function findDedicatedTestFile(projectRoot: string, taskId: strin
   testFileAbs: string | null;
   testFileRel: string;
   allTestSources?: string;
+  matchedTestFiles: string[];
 };
 export declare function checkConstructionVerification(testSource: string): boolean;
 export declare function checkCleanVerification(testSource: string): boolean;

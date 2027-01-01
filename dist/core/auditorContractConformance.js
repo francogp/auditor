@@ -263,16 +263,23 @@ function findDedicatedTestFile(projectRoot, taskId, testRoots = ["tests"]) {
 		}
 	}
 	const combinedSources = [];
+	const matchedTestFiles = [];
 	if (testFileAbs) {
+		matchedTestFiles.push(testFileAbs);
 		combinedSources.push(fsSync.readFileSync(testFileAbs, "utf-8"));
 		const parentDir = path.dirname(testFileAbs);
 		const siblings = tryOrNull(() => fsSync.readdirSync(parentDir)) ?? [];
-		for (const sib of siblings) if (sib.startsWith(`${taskId}_`) && sib.endsWith(".test.ts")) combinedSources.push(fsSync.readFileSync(path.join(parentDir, sib), "utf-8"));
+		for (const sib of siblings) if (sib.startsWith(`${taskId}_`) && sib.endsWith(".test.ts")) {
+			const siblingAbs = path.join(parentDir, sib);
+			matchedTestFiles.push(siblingAbs);
+			combinedSources.push(fsSync.readFileSync(siblingAbs, "utf-8"));
+		}
 	}
 	return {
 		testFileAbs,
 		testFileRel,
-		allTestSources: combinedSources.join("\n")
+		allTestSources: combinedSources.join("\n"),
+		matchedTestFiles
 	};
 }
 function checkConstructionVerification(testSource) {

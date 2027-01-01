@@ -159,7 +159,8 @@ function deriveAuditorTestsCoverage(projectRoot: string): { include: string[]; e
     isSelfRepo && hasCoreSuites
       ? (tr: string): readonly string[] => [
           path.posix.join(tr, '**', 'validate_*.test.ts'),
-          path.posix.join(tr, 'audit_project.test.ts')
+          path.posix.join(tr, 'audit_project.test.ts'),
+          path.posix.join(tr, 'audit_project_*.test.ts')
         ]
       : (tr: string): readonly string[] => [
           path.posix.join(tr, '**', '{validate,audit}_*.test.ts')
@@ -256,7 +257,7 @@ export class AuditorTestsAuditor extends BaseAuditor<AuditorTestRuleId> {
 
     const taskContexts: TaskTestContext[] = [];
     for (const task of tasks) {
-      const { testFileAbs, testFileRel, allTestSources } = findDedicatedTestFile(
+      const { testFileAbs, testFileRel, allTestSources, matchedTestFiles } = findDedicatedTestFile(
         this.projectRoot,
         task.id,
         testRoots
@@ -274,7 +275,9 @@ export class AuditorTestsAuditor extends BaseAuditor<AuditorTestRuleId> {
           suiteSource = fs.readFileSync(suiteAbs, 'utf-8');
           testSource = allTestSources ?? fs.readFileSync(testFileAbs, 'utf-8');
           this.recordScanned(suiteAbs);
-          this.recordScanned(testFileAbs);
+          for (const matchedFile of matchedTestFiles) {
+            this.recordScanned(matchedFile);
+          }
         }
       }
       taskContexts.push({

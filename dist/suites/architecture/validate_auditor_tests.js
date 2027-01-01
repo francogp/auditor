@@ -91,7 +91,11 @@ function deriveAuditorTestsCoverage(projectRoot) {
 	const hasCoreSuites = fsSync.existsSync(path.join(projectRoot, suitesDir));
 	const defaultAuditorRoots = DEFAULT_AUDIT_CONFIG.auditorHygiene?.roots ?? ["scripts/auditors"];
 	const auditorRoots = isSelfRepo && hasCoreSuites ? [suitesDir] : config.auditorHygiene?.roots?.length ? config.auditorHygiene.roots : defaultAuditorRoots;
-	const testPatterns = isSelfRepo && hasCoreSuites ? (tr) => [path.posix.join(tr, "**", "validate_*.test.ts"), path.posix.join(tr, "audit_project.test.ts")] : (tr) => [path.posix.join(tr, "**", "{validate,audit}_*.test.ts")];
+	const testPatterns = isSelfRepo && hasCoreSuites ? (tr) => [
+		path.posix.join(tr, "**", "validate_*.test.ts"),
+		path.posix.join(tr, "audit_project.test.ts"),
+		path.posix.join(tr, "audit_project_*.test.ts")
+	] : (tr) => [path.posix.join(tr, "**", "{validate,audit}_*.test.ts")];
 	return {
 		include: [...auditorRoots.map((r) => `${r}/**/*.ts`), ...testRoots.flatMap((tr) => testPatterns(tr))],
 		exclude: isSelfRepo && hasCoreSuites ? [
@@ -156,7 +160,7 @@ var AuditorTestsAuditor = class extends BaseAuditor {
 		const testRoots = getAuditConfig(this.projectRoot).paths.testRoots ?? [];
 		const taskContexts = [];
 		for (const task of tasks) {
-			const { testFileAbs, testFileRel, allTestSources } = findDedicatedTestFile(this.projectRoot, task.id, testRoots);
+			const { testFileAbs, testFileRel, allTestSources, matchedTestFiles } = findDedicatedTestFile(this.projectRoot, task.id, testRoots);
 			let suiteSource = null;
 			let testSource = null;
 			if (testFileAbs) {
@@ -165,7 +169,7 @@ var AuditorTestsAuditor = class extends BaseAuditor {
 					suiteSource = fsSync.readFileSync(suiteAbs, "utf-8");
 					testSource = allTestSources ?? fsSync.readFileSync(testFileAbs, "utf-8");
 					this.recordScanned(suiteAbs);
-					this.recordScanned(testFileAbs);
+					for (const matchedFile of matchedTestFiles) this.recordScanned(matchedFile);
 				}
 			}
 			taskContexts.push({

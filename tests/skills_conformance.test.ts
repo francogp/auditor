@@ -217,10 +217,12 @@ describe('Recommended Workflow Guide Templates', () => {
 
       const content = readSkillFile(relPath);
       const mermaidBlocks = content.match(/```mermaid/g) ?? [];
-      expect(mermaidBlocks).toHaveLength(4);
+      expect(mermaidBlocks).toHaveLength(6);
+      expect(content).toContain('subgraph PLAN_BOX');
+      expect(content).toContain('subgraph EXEC_BOX');
 
       expect(content).toContain('npm run auditor:mutation');
-      expect(content).toContain('fallow-mutation-guide.md');
+      expect(content).toContain('./fallow-mutation-guide.md');
 
       const withoutCode = content.replace(/`{3,}[\s\S]*?`{3,}/g, '').replace(/`[^`]*`/g, '');
       expect(withoutCode).not.toMatch(/<[a-zA-Z][^>]*>/);

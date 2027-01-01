@@ -491,7 +491,12 @@ export function findDedicatedTestFile(
   projectRoot: string,
   taskId: string,
   testRoots: readonly string[] = ['tests']
-): { testFileAbs: string | null; testFileRel: string; allTestSources?: string } {
+): {
+  testFileAbs: string | null;
+  testFileRel: string;
+  allTestSources?: string;
+  matchedTestFiles: string[];
+} {
   const candidateRelPaths: string[] = [];
   for (const tr of testRoots) {
     const cleanTr = toPosixRelative(projectRoot, tr);
@@ -517,18 +522,27 @@ export function findDedicatedTestFile(
 
   // Also collect auxiliary test files if any (e.g. tests/audit_project_rules.test.ts)
   const combinedSources: string[] = [];
+  const matchedTestFiles: string[] = [];
   if (testFileAbs) {
+    matchedTestFiles.push(testFileAbs);
     combinedSources.push(fs.readFileSync(testFileAbs, 'utf-8'));
     const parentDir = path.dirname(testFileAbs);
     const siblings = tryOrNull(() => fs.readdirSync(parentDir)) ?? [];
     for (const sib of siblings) {
       if (sib.startsWith(`${taskId}_`) && sib.endsWith('.test.ts')) {
-        combinedSources.push(fs.readFileSync(path.join(parentDir, sib), 'utf-8'));
+        const siblingAbs = path.join(parentDir, sib);
+        matchedTestFiles.push(siblingAbs);
+        combinedSources.push(fs.readFileSync(siblingAbs, 'utf-8'));
       }
     }
   }
 
-  return { testFileAbs, testFileRel, allTestSources: combinedSources.join('\n') };
+  return {
+    testFileAbs,
+    testFileRel,
+    allTestSources: combinedSources.join('\n'),
+    matchedTestFiles
+  };
 }
 
 export function checkConstructionVerification(testSource: string): boolean {
