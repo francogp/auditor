@@ -27,7 +27,7 @@ Orchestrates an automated review-and-repair loop around `/code-review` until a f
 
 3. **Evaluate exit condition**:
    - If both axes report **zero** actionable violations, smells, missing spec items, bugs, or improvement suggestions, **exit the loop** and present the clean final summary.
-   - If the iteration count reaches **5** and findings persist (or two requirements conflict), **halt** and report the remaining items to the user instead of looping indefinitely.
+   - If the iteration count reaches **5** and findings persist (or two requirements conflict), **halt**, report the remaining items, and ask the user how to proceed via `ask_question` (interactive click-to-choose options, never plain-text bullets) instead of looping indefinitely.
    - Include `**Skills Invoked**: <runtime-resolved Relevant domain skills>` in both the clean exit summary and the iteration-5 halt report.
    - On a clean exit in a standalone invocation (outside `/implementation-loop`), end the final summary with a clear **Next Step** recommendation: advise running [`/debug-optimize-loop`](../debug-optimize-loop/SKILL.md) if the project has a web UI and UI/client code was affected, or [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) otherwise—without running either automatically.
 

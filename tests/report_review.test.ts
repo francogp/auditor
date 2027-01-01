@@ -69,7 +69,8 @@ describe('report_review CLI', () => {
     expect(call).toBeDefined();
     const [cmd, args, opts] = call!;
     expect(cmd).toBe('node');
-    expect(args).toContain('review');
+    expect(args).toContain('audit');
+    expect(args).toContain('--brief');
     expect(args).toContain('--base');
     expect(args).toContain('origin/main');
     expect(opts?.cwd).toBe('/dummy/root');

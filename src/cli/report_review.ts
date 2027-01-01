@@ -4,7 +4,7 @@
  *
  * CLI TOOL: CHANGE REVIEW AND PR RISK (Fallow Review)
  *
- * Runs graph-grounded change review via fallow review, displaying structural
+ * Runs graph-grounded change review via fallow audit --brief, displaying structural
  * decisions, blast radius, public API changes, and code risk.
  */
 
@@ -39,8 +39,7 @@ export function runReviewReport(projectRoot: string = process.cwd()): void {
   }
 
   const isJson = Boolean(parsed.json);
-  const args: string[] = [];
-  args.push('review');
+  const args: string[] = ['audit', '--brief'];
 
   const targetRef = parsed.ref ?? parsed['changed-since'];
   if (parsed.base) {

@@ -154,6 +154,7 @@ describe('Loop & Evidence Checklist Contracts', () => {
     expect(codeReviewLoop).toContain('run_checklist.md');
     expect(codeReviewLoop).toMatch(/after.*last.*edit/i);
     expect(codeReviewLoop).toMatch(/subagent.*ID/i);
+    expect(codeReviewLoop).toContain('ask_question');
 
     const safeCommitLoop = readSkillFile('safe-commit-loop/SKILL.md');
     expect(safeCommitLoop).toContain('## Exit Evidence Contract');
@@ -170,7 +171,11 @@ describe('Loop & Evidence Checklist Contracts', () => {
       expect(debugOpt).toContain(mcpTool);
     }
 
+    expect(debugOpt).toContain('### Fresh Build & Runtime Sync Gate');
+    expect(debugOpt).toContain('docker compose up -d --build');
+    expect(debugOpt).toContain('Build/Runtime');
     expect(debugOpt).toContain('### Isolated Context & Authentication Gate');
+    expect(debugOpt).toContain('ask_question');
     expect(debugOpt).toContain('isolatedContext');
     expect(debugOpt).toContain('take_snapshot');
     expect(debugOpt).toContain('take_screenshot');

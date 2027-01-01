@@ -582,6 +582,8 @@ Files loaded at runtime via plugin systems, locale directories, or lazy module p
 
 This is preferable to adding inline suppression comments to every dynamically loaded file.
 
+When `dynamicallyLoaded` matches an analyzed JS, TS, or component module, `constant-parameter`, `unused-return-key` and `unused-argument-key` scope computed `import()` and `require()` loads to those files. List every module that a computed loader can reach.
+
 ---
 
 ## Class Instance Members Are Tracked

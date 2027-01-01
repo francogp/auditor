@@ -11,7 +11,7 @@ import { isMainModule } from "./cliUtils.js";
 *
 * CLI TOOL: CHANGE REVIEW AND PR RISK (Fallow Review)
 *
-* Runs graph-grounded change review via fallow review, displaying structural
+* Runs graph-grounded change review via fallow audit --brief, displaying structural
 * decisions, blast radius, public API changes, and code risk.
 */
 const REVIEW_CLI_ARGS = {
@@ -38,8 +38,7 @@ function runReviewReport(projectRoot = process.cwd()) {
 		process.exit(1);
 	}
 	const isJson = Boolean(parsed.json);
-	const args = [];
-	args.push("review");
+	const args = ["audit", "--brief"];
 	const targetRef = parsed.ref ?? parsed["changed-since"];
 	if (parsed.base) args.push("--base", String(parsed.base));
 	else if (targetRef) args.push("--changed-since", targetRef);

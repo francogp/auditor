@@ -128,20 +128,43 @@ must preserve:
   number.
 
 If the only remaining option would alter the final visual result or drop a
-feature, **do not apply it**: halt, explain the trade-off, and ask the user.
+feature, **do not apply it**: halt, explain the trade-off, and ask the user via
+`ask_question` (interactive click-to-choose options, never plain-text bullets).
 
 ## Prerequisites
 
 - The full `chrome-devtools` MCP server verified reachable per
   [Priority #1](#priority-1-full-chrome-devtools-mcp-compatibility).
-- A reachable target URL. Rebuild and restart the local server whenever fixes
-  change served assets so the next iteration measures the updated bundle.
+- A reachable target URL serving the **current** code (verified via the gate
+  below—never measure a stale bundle or container).
+
+### Fresh Build & Runtime Sync Gate (Before Iteration 1 & After Fixes)
+
+Testing against an outdated `dist/` bundle, an un-rebuilt Docker image, or a
+stale server process validates **old code** and hides regressions or produces
+fake passes. Before opening the target URL for Iteration 1 (and again after
+Step 5 edits whenever served assets, backend code, or runtime config changed):
+
+1. **Compiled source build**: If the target serves compiled output (`dist/`,
+   `build/`, `.output/`) rather than live HMR, run the project's build command
+   (e.g., `npm run build` or the documented frontend/server build script).
+2. **Docker / Compose services**: If the target URL is served by Docker Compose
+   or a local container, rebuild and recreate the affected service(s) (e.g.,
+   `docker compose up -d --build <service>` or the project's documented stack
+   command) and wait until `docker compose ps` / the healthcheck reports ready.
+3. **Local server process**: Restart non-HMR backend or preview processes so
+   the listening port serves the freshly built artifacts (never attach to an
+   orphaned stale server).
+4. **Record freshness**: Log the action in the report header (`Build/Runtime:
+   <rebuilt command | fresh HMR | no runtime change>`). If a required rebuild
+   fails or the updated service refuses to become healthy, emit `HALT` and
+   report the failure instead of testing old code.
 
 ### Isolated Context & Authentication Gate
 
 1. Open the target URL in a dedicated `isolatedContext` (e.g., `isolatedContext: "app-verify"`) via `new_page` and reuse that exact `pageId` and `isolatedContext` across Track A (`reload: true`), Track B (`reload: false`), and `close_page` so auth cookies survive reloads.
 2. Immediately after `new_page` / `navigate_page` and **before** Track A, run `take_snapshot` + `take_screenshot`—never validate UI using `list_console_messages` alone (in an SPA, the login screen or an unmounted route returns `200 OK` and zero console errors precisely because the app has not loaded authenticated data or views yet).
-3. If redirected to a login screen, authenticate automatically with `fill`/`fill_form` + `click`/`press_key` using local dev/test credentials in `.env` (or the project's documented local test flow) and confirm the real UI loaded via `take_snapshot` + `take_screenshot`. If `.env` lacks credentials or login fails, call `close_page`, emit `HALT` (never approve a login screen or mark `[x]`), and ask the user.
+3. If redirected to a login screen, authenticate automatically with `fill`/`fill_form` + `click`/`press_key` using local dev/test credentials in `.env` (or the project's documented local test flow) and confirm the real UI loaded via `take_snapshot` + `take_screenshot`. If `.env` lacks credentials or login fails, call `close_page`, emit `HALT` (never approve a login screen or mark `[x]`), and ask the user via `ask_question` (never plain-text bullets).
 4. Always close the temporary tab via `close_page` on both `STOP` and `HALT`.
 
 ## Core Loop Workflow
@@ -291,7 +314,10 @@ Before modifying any code:
    `Dynamic Plan & Scope Skills` (passing them to any subagent delegated for
    fixes).
 2. Run relevant tests, lint, and build checks; confirm all affected features
-   still behave identically; rebuild/restart the server if served assets changed.
+   still behave identically; re-run the
+   [Fresh Build & Runtime Sync Gate](#fresh-build--runtime-sync-gate-before-iteration-1--after-fixes)
+   (source build, server restart, and/or Docker rebuild when applicable) so the
+   next iteration measures the updated code.
 3. Log every applied change in the Attempt Ledger.
 
 ### Step 6: Loop Back to Step 2
@@ -313,7 +339,7 @@ Repeat until a Step 3 exit condition is met.
 ```markdown
 ## Performance Report — Iteration <N>
 
-**Target**: `<url>` | **Conditions**: `<emulation / viewport / cache>`
+**Target**: `<url>` | **Conditions**: `<emulation / viewport / cache>` | **Build/Runtime**: `<rebuilt command | fresh HMR | no runtime change>`
 **Skills Invoked**: `<core + triggered specialist + dynamic plan/scope skills>`
 
 ### Track A — Initial Load & CWV (`reload: true`)

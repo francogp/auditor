@@ -39,7 +39,7 @@ Thin orchestrator that executes an implementation plan and then delegates qualit
 
 4. **Invoke [`/debug-optimize-loop`](../debug-optimize-loop/SKILL.md)**:
    - Use the scope confirmed in Step 1 (user-specified code sectors or UI targets, or by default all graphical interfaces modified by the implementation, if any exist).
-   - If there are modified graphical interfaces or user-specified targets, actively read and invoke `/debug-optimize-loop` on that scope.
+   - If there are modified graphical interfaces or user-specified targets, actively read and invoke `/debug-optimize-loop` on that scope—ensuring its **Fresh Build & Runtime Sync Gate** rebuilds compiled sources, restarts non-HMR servers, or rebuilds/recreates Docker services whenever applicable so tests never run against stale code.
    - Pass the runtime-resolved `Relevant domain skills` list (`SKILL.md` paths) explicitly as input to `/debug-optimize-loop` so optimization planning and fixes respect the same domain context.
    - Follow that skill exactly as written—do not override, duplicate, clarify, or alter its process.
    - Wait for `/debug-optimize-loop` to finish completely before advancing to Step 5.

@@ -87,16 +87,16 @@ Use `dead-code --changed-since` only when you want dead-code findings alone with
 
 ```yaml
 - name: Fallow single-pass gate
-  run: npx fallow@4.1.0 --fail-on-findings --quiet
+  run: npx fallow@4.2.0 --fail-on-findings --quiet
 ```
 
-For pull requests, use `npx fallow@4.1.0 audit --base ${{ github.event.pull_request.base.sha }}` to gate changed files in one pass.
+For pull requests, use `npx fallow@4.2.0 audit --base ${{ github.event.pull_request.base.sha }}` to gate changed files in one pass.
 
 ### GitHub Actions: With SARIF Upload
 
 ```yaml
 - name: Fallow analysis
-  run: npx fallow@4.1.0 --ci > fallow.sarif
+  run: npx fallow@4.2.0 --ci > fallow.sarif
   continue-on-error: true  # --ci sets --fail-on-findings; continue to upload SARIF even if findings found
 
 - name: Upload SARIF
@@ -186,14 +186,14 @@ Annotations appear as inline warnings on the PR diff. They work with all command
 
 ```yaml
 - name: Audit changed files
-  run: npx fallow@4.1.0 audit --format json --quiet --base ${{ github.event.pull_request.base.sha }}
+  run: npx fallow@4.2.0 audit --format json --quiet --base ${{ github.event.pull_request.base.sha }}
 ```
 
 ### GitHub Actions: Duplication Gate
 
 ```yaml
 - name: Duplication check
-  run: npx fallow@4.1.0 duplication --format json --quiet --threshold 5 --mode exact
+  run: npx fallow@4.2.0 duplication --format json --quiet --threshold 5 --mode exact
 ```
 
 Fails if overall duplication exceeds 5%.
@@ -202,7 +202,7 @@ Fails if overall duplication exceeds 5%.
 
 ```yaml
 - name: Check duplication in changed files
-  run: npx fallow@4.1.0 duplication --format json --quiet --changed-since ${{ github.event.pull_request.base.sha }}
+  run: npx fallow@4.2.0 duplication --format json --quiet --changed-since ${{ github.event.pull_request.base.sha }}
 ```
 
 Only reports duplication in files modified by the PR.
@@ -301,7 +301,7 @@ Computes the health score and compares against saved snapshots. The MR comment i
 fallow:
   image: node:22-slim
   script:
-    - npx fallow@4.1.0 --fail-on-findings --quiet --format json > fallow-results.json
+    - npx fallow@4.2.0 --fail-on-findings --quiet --format json > fallow-results.json
   artifacts:
     paths:
       - fallow-results.json
@@ -830,7 +830,7 @@ Codex loads project hooks only when the project `.codex/` layer is trusted, and 
 Excerpt of the `AGENTS.md` routing block (written for Codex, also read by other agents; the template is `crates/cli/src/setup_hooks/agents_block.md`). The block follows the installed gate. With `--strict`, or a strict gate script from an earlier install, it says that a runtime error blocks the commit or push. Otherwise it says that a runtime error does not block. The `audit.gate` hint uses the syntax of the fallow config file of the project:
 
 ```md
-Fallow checks the changed code before each `git commit` and `git push`. `fallow setup agent install` adds a `PreToolUse` hook for Claude Code and Codex and a `beforeShellExecution` hook for Grok Build (formerly Cursor). Each hook blocks the command when the verdict is `fail`. When no hook runs the gate, run `fallow audit --format json --quiet --explain --gate-marker agent` before each commit and push.
+Fallow checks the changed code before each `git commit` and `git push`. `fallow setup agent install` adds a `PreToolUse` hook for Claude Code and Codex and a `beforeShellExecution` hook for Grok Build (formerly Cursor). Each hook blocks the command when the audit exits 1: the verdict is `fail`, or an enforced gate in `gate_outcomes` failed. When no hook runs the gate, run `fallow audit --format json --quiet --explain --gate-marker agent` before each commit and push.
 ```
 
 Keep `fallow audit` in CI alongside this local gate. The hooks cover Claude Code, Codex, and Grok Build. Human pushes can still bypass them.
@@ -839,7 +839,7 @@ Keep `fallow audit` in CI alongside this local gate. The hooks cover Claude Code
 
 Run `fallow setup hooks install --target agent --agent grok` for Grok Build. The project hook runs `.cursor/hooks/fallow-gate.sh` from the workspace. With `--user`, the hook runs `./hooks/fallow-gate.sh` from `~/.cursor`. Both read `command` and `cwd` from the event. The hook returns `allow` for commands other than Git commits and pushes.
 
-The three agent hooks use the same audit rules. A valid `fail` verdict blocks the command even if the audit exits with code 2. Grok Build receives `deny` with the verdict, findings and report path in `agent_message`. Grok Build always receives this short message, even with `FALLOW_GATE_OUTPUT=json`. Other verdicts allow the command. If the audit cannot give a verdict, the hook prints a diagnostic and allows the command by default. This includes a missing binary, an error report, a timeout or unreadable output. Install with `--strict` or set `FALLOW_GATE_STRICT=1` to block the command in these cases.
+The three agent hooks use the same audit rules. A valid `fail` verdict blocks the command even if the audit exits with code 2. A failed gate also blocks the command when the verdict is `pass` or `warn`: the audit then exits with code 1, or with code 2 when Fallow cannot compare a gate setting. The message names each weakened check and each new baseline entry. Grok Build receives `deny` with the verdict, findings and report path in `agent_message`. Grok Build always receives this short message, even with `FALLOW_GATE_OUTPUT=json`. Each other result with a verdict allows the command. If the audit cannot give a verdict, the hook prints a diagnostic and allows the command by default. This includes a missing binary, an error report, a timeout or unreadable output. Install with `--strict` or set `FALLOW_GATE_STRICT=1` to block the command in these cases.
 
 ### Remove the hook
 
@@ -867,7 +867,7 @@ Detail for the short workflows in `SKILL.md`.
 fallow dead-code --only-rules constant-parameter --production --format json --quiet
 ```
 
-The opt-in rule reports a parameter passed the same value on every visible call (`identical-argument`), an optional parameter never passed (`never-passed`), or a defaulted identifier parameter (not an option key) passed a defined literal or object literal on every call (`unused-default`). The same value is the same literal, or the same `const` with a literal initializer or enum member (`value.kind` is `binding`). `option_key` names one key of an object-pattern parameter, such as `retries` in `{ retries = 3 }`. It reports only when it sees each caller, and never reports a function declared in a test file. Start with findings where `condition_reads` > 0: a condition tests the constant, so a branch cannot run. Read `inspected_call_sites` and intent before changing code. Keep a deliberate option, a test seam, or a sibling-API parameter. `--production` drops test callers. `--type-aware` adds `unused-default` for non-literal arguments excluding `undefined` and exported class methods (`Class.method`), with `evidence: "type-aware"` (a type does not prove a run-time value: check for `any` or casts). There is no auto-fix.
+The opt-in rule reports a parameter passed the same value on every visible call (`identical-argument`), an optional parameter never passed (`never-passed`), or a defaulted identifier parameter (not an option key) passed a defined literal or object literal on every call (`unused-default`). The same value is the same literal, or the same `const` with a literal initializer or enum member (`value.kind` is `binding`). `option_key` names one key of an object-pattern parameter, such as `retries` in `{ retries = 3 }`, or a key that no call sets and that the function reads as `options.tint`. It reports only when it sees each caller, and never reports a function declared in a test file. Start with findings where `condition_reads` > 0: a condition tests the constant, so a branch cannot run. Read `inspected_call_sites` and intent before changing code. Keep a deliberate option, a test seam, or a sibling-API parameter. `--production` drops test callers. `--type-aware` adds `unused-default` for non-literal arguments excluding `undefined` and exported class methods (`Class.method`), with `evidence: "type-aware"` (a type does not prove a run-time value: check for `any` or casts). There is no auto-fix.
 
 ### Feature flag retirement
 
