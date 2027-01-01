@@ -243,6 +243,14 @@ const CORE_PACKAGE_SCRIPT_REQUIREMENTS = [
 		category: "reporting"
 	},
 	{
+		name: "auditor:mutation",
+		command: "auditor-fallow category=mutation",
+		description: "Mutation testing planning and execution via Fallow",
+		category: "reporting",
+		permissions: ["--allow-addons", "--allow-worker"],
+		isApplicable: (config) => config.fallow?.enabled !== false && config.fallow?.mutation?.enabled !== false
+	},
+	{
 		name: "auditor:dupes",
 		command: "auditor-dupes",
 		description: "Deterministic refactoring and deduplication of syntactic code and clones",
@@ -359,6 +367,7 @@ const CORE_PACKAGE_SCRIPT_REQUIREMENTS = [
 		command: "auditor-fallow category=mutation",
 		description: "Mutation testing planning and mutant survival analysis via Fallow",
 		category: "fallow",
+		permissions: ["--allow-addons", "--allow-worker"],
 		isApplicable: (config) => config.fallow?.enabled !== false && config.fallow?.mutation?.enabled !== false
 	},
 	{
@@ -366,6 +375,7 @@ const CORE_PACKAGE_SCRIPT_REQUIREMENTS = [
 		command: "auditor-fallow category=mutation-tasks",
 		description: "Targeted mutation execution tasks and test coverage gaps via Fallow",
 		category: "fallow",
+		permissions: ["--allow-addons", "--allow-worker"],
 		isApplicable: (config) => config.fallow?.enabled !== false && config.fallow?.mutation?.enabled !== false
 	},
 	{

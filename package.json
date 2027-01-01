@@ -1,6 +1,6 @@
 {
   "name": "@francogp/auditor",
-  "version": "10.28.0-build.20270101-053935",
+  "version": "10.28.1-build.20270101-180819",
   "description": "High-performance, generic static analysis and architecture audit engine with Antigravity AI skills and environment governance",
   "homepage": "https://github.com/francogp/auditor#readme",
   "bugs": {
@@ -191,8 +191,8 @@
     "auditor:fallow:boundaries": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=boundaries",
     "auditor:fallow:architecture": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=architecture",
     "auditor:fallow:shared-state": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=shared-state",
-    "auditor:fallow:mutation": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=mutation",
-    "auditor:fallow:mutation:tasks": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=mutation extra=tasks",
+    "auditor:fallow:mutation": "node --disable-warning=PERM0001 --disable-warning=PERM0002 --disable-warning=PERM0006 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process --allow-addons --allow-worker src/cli/report_fallow.ts category=mutation",
+    "auditor:fallow:mutation:tasks": "node --disable-warning=PERM0001 --disable-warning=PERM0002 --disable-warning=PERM0006 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process --allow-addons --allow-worker src/cli/report_fallow.ts category=mutation-tasks",
     "auditor:fallow:suppressions": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=suppressions",
     "auditor:fallow:flags": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=flags",
     "auditor:fallow:cloud": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=cloud",
@@ -224,7 +224,7 @@
     "auditor:guard": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_guard.ts",
     "auditor:flags": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_flags.ts",
     "auditor:coverage-gaps": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=coverage-gaps",
-    "auditor:mutation": "node --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/report_fallow.ts category=mutation",
+    "auditor:mutation": "node --disable-warning=PERM0001 --disable-warning=PERM0002 --disable-warning=PERM0006 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process --allow-addons --allow-worker src/cli/report_fallow.ts category=mutation",
     "auditor:complexity": "node --permission --allow-fs-read=* --allow-child-process src/cli/report_complexity.ts",
     "auditor:project": "node --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/suites/architecture/audit_project.ts",
     "auditor:fix": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/audit_full.ts fix",
@@ -306,7 +306,7 @@
     "auditor:supabase": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/supabase_manage.ts",
     "auditor:bundle-budget": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/audit_full.ts task=validate_bundle_budget",
     "auditor:agents-size-budget": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/audit_full.ts task=validate_agents_size_budget",
-    "auditor:modern-web-guidance": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process src/cli/audit_full.ts task=validate_modern_web_guidance"
+    "auditor:modern-web-guidance": "node --disable-warning=PERM0002 --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process --allow-net src/cli/audit_full.ts task=validate_modern_web_guidance"
   },
   "dependencies": {
     "@ast-grep/napi": "^0.51.4",

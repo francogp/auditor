@@ -432,14 +432,29 @@ var ValidatePackageScriptsAuditor = class extends BaseAuditor {
 			if (command === "auditor") return runner;
 			return `${runner} ${command.slice(8)}`;
 		}
+		if ((command === "auditor-fallow" || command.startsWith("auditor-fallow ")) && req.permissions?.length) {
+			const workerWarningFlags = req.permissions.includes("--allow-worker") ? [
+				"--disable-warning=PERM0001",
+				"--disable-warning=PERM0002",
+				"--disable-warning=PERM0006"
+			] : ["--disable-warning=PERM0002"];
+			const runner = `node ${Array.from(/* @__PURE__ */ new Set([
+				...workerWarningFlags,
+				...DEFAULT_PERMISSIONS,
+				...req.permissions
+			])).join(" ")} src/cli/report_fallow.ts`;
+			if (command === "auditor-fallow") return runner;
+			return `${runner} ${command.slice(15)}`;
+		}
 		if (command === "auditor-build-deploy") return "node src/cli/build_deploy.ts";
 		return command;
 	}
-	isScriptCommandOutdated(scriptName, existingCmd) {
+	isScriptCommandOutdated(scriptName, existingCmd, req) {
 		if (scriptName === "check" && existingCmd === "vp check") return true;
 		if (scriptName === "check:fix" && existingCmd === "vp check --fix") return true;
 		if (scriptName === "auditor:by-file" && existingCmd === "auditor-by-file") return true;
 		if ((scriptName === "typecheck" || scriptName === "type-check") && (existingCmd === "vp check" || /\b(?:vue-tsc|tsc)\b/.test(existingCmd))) return true;
+		if (req?.permissions?.length && existingCmd.includes("--permission") && (req.permissions.some((flag) => !existingCmd.includes(flag)) || req.permissions.includes("--allow-worker") && (!existingCmd.includes("--allow-fs-write=*") || !existingCmd.includes("--disable-warning=PERM0001") || !existingCmd.includes("--disable-warning=PERM0006")))) return true;
 		return /\b(?:preset=lint|preset=precommit|preset=build|auditor-build-prod|build_prod\.ts|audit_build\.ts)\b/.test(existingCmd);
 	}
 	async getMissingOrOutdatedRecommendedScripts(scripts, config, isSelfPackage) {
@@ -451,7 +466,7 @@ var ValidatePackageScriptsAuditor = class extends BaseAuditor {
 			seenNames.add(req.name);
 			const existing = scripts[req.name];
 			if (existing) {
-				if (this.isScriptCommandOutdated(req.name, existing)) missingOrOutdated.push([req.name, this.buildCanonicalScriptCommand(req, isSelfPackage)]);
+				if (this.isScriptCommandOutdated(req.name, existing, req)) missingOrOutdated.push([req.name, this.buildCanonicalScriptCommand(req, isSelfPackage)]);
 				continue;
 			}
 			if (typeof req.isApplicable === "function" && !req.isApplicable(config, this.projectRoot)) continue;

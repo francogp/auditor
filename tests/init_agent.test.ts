@@ -83,7 +83,7 @@ describe('init_agent CLI Tool', () => {
     const secondResult = initAgentSkill({ targetDir: tempDir });
     expect(secondResult.success).toBe(true);
     expect(secondResult.created).toBe(false);
-    expect(secondResult.message).toContain('already registered');
+    expect(secondResult.message).toContain('already up to date');
   });
 
   it('respects dryRun option without writing to disk', () => {

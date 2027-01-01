@@ -198,3 +198,32 @@ describe('Loop & Evidence Checklist Contracts', () => {
     expect(execLoop).toContain('Pre-Stage 3 Gate');
   });
 });
+
+describe('Recommended Workflow Guide Templates', () => {
+  const templates = [
+    'auditor/references/recommended-workflow-guide.md',
+    'auditor/references/recommended-workflow-guide.es.md'
+  ] as const;
+
+  it('links recommended-workflow-guide.md from auditor/SKILL.md', () => {
+    const skillContent = readSkillFile('auditor/SKILL.md');
+    expect(skillContent).toContain('./references/recommended-workflow-guide.md');
+  });
+
+  for (const relPath of templates) {
+    it(`validates structure, Mermaid diagrams, and MD033 safety in ${relPath}`, () => {
+      const fullPath = path.join(SKILLS_ROOT, relPath);
+      expect(fs.existsSync(fullPath)).toBe(true);
+
+      const content = readSkillFile(relPath);
+      const mermaidBlocks = content.match(/```mermaid/g) ?? [];
+      expect(mermaidBlocks).toHaveLength(4);
+
+      expect(content).toContain('npm run auditor:mutation');
+      expect(content).toContain('fallow-mutation-guide.md');
+
+      const withoutCode = content.replace(/`{3,}[\s\S]*?`{3,}/g, '').replace(/`[^`]*`/g, '');
+      expect(withoutCode).not.toMatch(/<[a-zA-Z][^>]*>/);
+    });
+  }
+});

@@ -11,7 +11,11 @@ import path from 'node:path';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 
-import { runFallowReportCli, setFallowCommandRunner } from '../src/cli/report_fallow.ts';
+import {
+  buildMutationFallowConfigPath,
+  runFallowReportCli,
+  setFallowCommandRunner
+} from '../src/cli/report_fallow.ts';
 
 describe('report_fallow CLI Tool', () => {
   let originalArgv: string[];
@@ -752,6 +756,37 @@ describe('report_fallow CLI Tool', () => {
         expect(parsed.duplicateExportAliasesCount).toBe(1);
         expect(parsed.duplicateExportAliases[0]?.export_name).toBe('alpha');
         expect(parsed.duplicateExportAliases[0]?.alias_name).toBe('alphaAlias');
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('buildMutationFallowConfigPath strips testRoots/** from ignorePatterns without modifying .fallowrc.json', () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auditor-mutation-cfg-'));
+      try {
+        fs.writeFileSync(
+          path.join(tmpDir, '.fallowrc.json'),
+          JSON.stringify({
+            entry: ['.auditor/audit.config.ts'],
+            ignorePatterns: ['.agents/**', 'tests/**', '!.auditor/**']
+          }),
+          'utf8'
+        );
+        const cfgPath = buildMutationFallowConfigPath(tmpDir);
+        expect(cfgPath).not.toBeNull();
+        expect(cfgPath).toContain('scratch');
+        const generated = JSON.parse(fs.readFileSync(cfgPath!, 'utf8')) as {
+          ignorePatterns: string[];
+        };
+        expect(generated.ignorePatterns).toEqual(['.agents/**', '!.auditor/**']);
+
+        // Negative case: no testRoot in ignorePatterns returns null
+        fs.writeFileSync(
+          path.join(tmpDir, '.fallowrc.json'),
+          JSON.stringify({ ignorePatterns: ['.agents/**'] }),
+          'utf8'
+        );
+        expect(buildMutationFallowConfigPath(tmpDir)).toBeNull();
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }

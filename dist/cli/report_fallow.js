@@ -6,7 +6,7 @@ import { styleText } from "node:util";
 import "../core/auditConfig.js";
 import { getAuditConfig } from "../core/auditConfigLoader.js";
 import { COMMON_CLI_ARGS, getProcessCliArgs, parseCittyArgs, resolveHumanModeFromArgs } from "../core/cli/cittyHarness.js";
-import { parseJsonObjectOutput } from "../core/reportUtils.js";
+import { normalizePosixPath, parseJsonObjectOutput } from "../core/reportUtils.js";
 import { isInCodeRoots } from "../core/auditCodeRoots.js";
 import { toPosixRelative } from "../core/safePath.js";
 import { renderBanner, renderBoxTable } from "../core/unifiedTheme.js";
@@ -952,6 +952,35 @@ function emitMutationError(errorMessage, json, data) {
 	else console.error(`[Error] ${errorMessage}`);
 	process.exitCode = 1;
 }
+function buildMutationFallowConfigPath(projectRoot) {
+	const fallowRcPath = path.join(projectRoot, ".fallowrc.json");
+	if (!fsSync.existsSync(fallowRcPath)) return null;
+	let parsed;
+	try {
+		const raw = fsSync.readFileSync(fallowRcPath, "utf8");
+		const obj = JSON.parse(raw);
+		if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+		parsed = obj;
+	} catch {
+		return null;
+	}
+	const ignorePatterns = parsed.ignorePatterns;
+	if (!Array.isArray(ignorePatterns) || ignorePatterns.length === 0) return null;
+	const testRoots = (getAuditConfig(projectRoot).paths?.testRoots ?? []).map((r) => normalizePosixPath(r).replace(/\/+$/, "")).filter(Boolean);
+	if (testRoots.length === 0) return null;
+	const testIgnoreGlobs = testRoots.flatMap((root) => [root, `${root}/**`]);
+	const filtered = ignorePatterns.filter((entry) => typeof entry === "string" && !testIgnoreGlobs.includes(entry));
+	if (filtered.length === ignorePatterns.length) return null;
+	const scratchDir = path.join(projectRoot, "scratch");
+	fsSync.mkdirSync(scratchDir, { recursive: true });
+	const tempPath = path.join(scratchDir, `fallow-mutation-${process.pid}-${Temporal.Now.instant().epochMilliseconds}.json`);
+	const nextConfig = {
+		...parsed,
+		ignorePatterns: filtered
+	};
+	fsSync.writeFileSync(tempPath, JSON.stringify(nextConfig, null, 2), "utf8");
+	return tempPath;
+}
 function reportMutation(category, options) {
 	const json = options.json;
 	const human = options.human ?? false;
@@ -961,7 +990,17 @@ function reportMutation(category, options) {
 		return;
 	}
 	if ((mode === "recheck" || mode === "run") && !json) console.log(`[Warning] Running fallow mutation (${mode}) executes the project test suite against mutants.`);
-	const data = runFallowCommand("mutation", buildMutationSubArgs(mode, options.mutation));
+	const subArgs = buildMutationSubArgs(mode, options.mutation);
+	const mutationConfigPath = !customFallowRunner && !subArgs.includes("--config") ? buildMutationFallowConfigPath(process.cwd()) : null;
+	if (mutationConfigPath) subArgs.push("--config", mutationConfigPath);
+	let data = null;
+	try {
+		data = runFallowCommand("mutation", subArgs);
+	} finally {
+		if (mutationConfigPath) try {
+			fsSync.unlinkSync(mutationConfigPath);
+		} catch {}
+	}
 	if (!data || data.error) {
 		emitMutationError(data?.message ?? "Fallow mutation command failed.", json, data);
 		return;
@@ -1615,4 +1654,4 @@ if (isMainModule(import.meta.url)) {
 	bootstrapCliProject();
 	runFallowReportCli();
 }
-export { runFallowReportCli, setFallowCommandRunner };
+export { buildMutationFallowConfigPath, runFallowReportCli, setFallowCommandRunner };

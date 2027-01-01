@@ -262,6 +262,15 @@ export const CORE_PACKAGE_SCRIPT_REQUIREMENTS: readonly AuditorPackageScriptRequ
     description: 'Coverage gaps and unexecuted code detected by Fallow',
     category: 'reporting'
   },
+  {
+    name: 'auditor:mutation',
+    command: 'auditor-fallow category=mutation',
+    description: 'Mutation testing planning and execution via Fallow',
+    category: 'reporting',
+    permissions: ['--allow-addons', '--allow-worker'],
+    isApplicable: (config) =>
+      config.fallow?.enabled !== false && config.fallow?.mutation?.enabled !== false
+  },
 
   // Refactoring & Remediation Tools
   {
@@ -387,6 +396,7 @@ export const CORE_PACKAGE_SCRIPT_REQUIREMENTS: readonly AuditorPackageScriptRequ
     command: 'auditor-fallow category=mutation',
     description: 'Mutation testing planning and mutant survival analysis via Fallow',
     category: 'fallow',
+    permissions: ['--allow-addons', '--allow-worker'],
     isApplicable: (config) =>
       config.fallow?.enabled !== false && config.fallow?.mutation?.enabled !== false
   },
@@ -395,6 +405,7 @@ export const CORE_PACKAGE_SCRIPT_REQUIREMENTS: readonly AuditorPackageScriptRequ
     command: 'auditor-fallow category=mutation-tasks',
     description: 'Targeted mutation execution tasks and test coverage gaps via Fallow',
     category: 'fallow',
+    permissions: ['--allow-addons', '--allow-worker'],
     isApplicable: (config) =>
       config.fallow?.enabled !== false && config.fallow?.mutation?.enabled !== false
   },

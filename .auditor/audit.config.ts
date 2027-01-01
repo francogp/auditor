@@ -236,7 +236,10 @@ export default defineAuditConfig({
     chatLanguage: 'es',
     knownValidAbstractPaths: ['scripts/auditors/'],
     allowedNpxBinaries: ['@modelcontextprotocol/inspector', 'playwright'],
-    languageExemptions: ['docs/**'],
+    languageExemptions: [
+      'docs/**',
+      '.agents/skills/auditor/references/recommended-workflow-guide.es.md'
+    ],
     skillsRoots: ['.agents/skills'],
     agentsSizeBudget: {
       safeBytes: 18000,

@@ -216,9 +216,62 @@ describe('validate_agent_plugin (Agent Plugin & Skill Integration Auditor)', () 
       );
 
       const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
+      const naSpy = vi.spyOn(auditor, 'markRuleNotApplicable');
       const result = await auditor.audit();
       expect(result.findings.some((f) => f.ruleId === 'missing-agent-ui-verify-hook')).toBe(false);
       expect(result.findings.some((f) => f.ruleId === 'missing-agent-git-safety-hook')).toBe(true);
+      expect(naSpy).toHaveBeenCalledWith(
+        'missing-agent-ui-verify-hook',
+        'UI verify gate disabled in configuration'
+      );
+    });
+
+    it('detects and auto-fixes missing-agent-ui-verify-hook when uiVerifyHook is enabled', async () => {
+      await fs.writeFile(
+        path.join(tempDir, 'package.json'),
+        JSON.stringify({ name: 'my-host-app', version: '1.0.0' }, null, 2),
+        'utf8'
+      );
+      const agentsDir = path.join(tempDir, '.agents');
+      await fs.mkdir(agentsDir, { recursive: true });
+      await fs.writeFile(
+        path.join(agentsDir, 'plugins.json'),
+        JSON.stringify({ entries: [{ path: 'node_modules/@francogp/auditor' }] }, null, 2),
+        'utf8'
+      );
+      await fs.writeFile(
+        path.join(agentsDir, 'skills.json'),
+        JSON.stringify(
+          { entries: [{ path: 'node_modules/@francogp/auditor/.agents/skills' }] },
+          null,
+          2
+        ),
+        'utf8'
+      );
+      syncGitSafetyHook(tempDir, '.agents', 'main');
+
+      const auditor = new AgentPluginAuditor({ projectRoot: tempDir });
+      const result = await auditor.audit();
+
+      expect(result.summary.errors).toBe(1);
+      expect(result.status).toBe('failed');
+      const violation = result.findings.find((f) => f.ruleId === 'missing-agent-ui-verify-hook');
+      expect(violation).toBeDefined();
+      expect(violation?.severity).toBe('error');
+      expect(violation?.file).toBe('.agents/hooks.json');
+      expect(violation?.context).toBe('ui-verify-gate');
+      expect(violation?.message).toContain('.agents/hooks.json');
+      expect(violation?.message).toContain('UI Verify Gate');
+      expect(result.metrics?.['UI Verify Gate Status']).toBe('Missing');
+
+      const fixAuditor = new AgentPluginAuditor({ projectRoot: tempDir });
+      const fixResult = await fixAuditor.fix();
+      expect(fixResult.summary.errors).toBe(0);
+      expect(fixResult.status).toBe('passed');
+      expect(fixResult.metrics?.['UI Verify Gate Status']).toBe('Active');
+      await expect(
+        fs.stat(path.join(agentsDir, 'scripts', 'verify_ui_gate.js'))
+      ).resolves.toBeDefined();
     });
   });
 

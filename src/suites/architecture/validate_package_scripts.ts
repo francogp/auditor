@@ -731,6 +731,21 @@ export class ValidatePackageScriptsAuditor extends BaseAuditor<PackageScriptsRul
       return `${runner} ${command.slice('auditor '.length)}`;
     }
 
+    if (
+      (command === 'auditor-fallow' || command.startsWith('auditor-fallow ')) &&
+      req.permissions?.length
+    ) {
+      const workerWarningFlags = req.permissions.includes('--allow-worker')
+        ? ['--disable-warning=PERM0001', '--disable-warning=PERM0002', '--disable-warning=PERM0006']
+        : ['--disable-warning=PERM0002'];
+      const flags = Array.from(
+        new Set([...workerWarningFlags, ...DEFAULT_PERMISSIONS, ...req.permissions])
+      ).join(' ');
+      const runner = `node ${flags} src/cli/report_fallow.ts`;
+      if (command === 'auditor-fallow') return runner;
+      return `${runner} ${command.slice('auditor-fallow '.length)}`;
+    }
+
     if (command === 'auditor-build-deploy') {
       return 'node src/cli/build_deploy.ts';
     }
@@ -738,13 +753,28 @@ export class ValidatePackageScriptsAuditor extends BaseAuditor<PackageScriptsRul
     return command;
   }
 
-  private isScriptCommandOutdated(scriptName: string, existingCmd: string): boolean {
+  private isScriptCommandOutdated(
+    scriptName: string,
+    existingCmd: string,
+    req?: AuditorPackageScriptRequirement
+  ): boolean {
     if (scriptName === 'check' && existingCmd === 'vp check') return true;
     if (scriptName === 'check:fix' && existingCmd === 'vp check --fix') return true;
     if (scriptName === 'auditor:by-file' && existingCmd === 'auditor-by-file') return true;
     if (
       (scriptName === 'typecheck' || scriptName === 'type-check') &&
       (existingCmd === 'vp check' || /\b(?:vue-tsc|tsc)\b/.test(existingCmd))
+    ) {
+      return true;
+    }
+    if (
+      req?.permissions?.length &&
+      existingCmd.includes('--permission') &&
+      (req.permissions.some((flag) => !existingCmd.includes(flag)) ||
+        (req.permissions.includes('--allow-worker') &&
+          (!existingCmd.includes('--allow-fs-write=*') ||
+            !existingCmd.includes('--disable-warning=PERM0001') ||
+            !existingCmd.includes('--disable-warning=PERM0006'))))
     ) {
       return true;
     }
@@ -768,7 +798,7 @@ export class ValidatePackageScriptsAuditor extends BaseAuditor<PackageScriptsRul
 
       const existing = scripts[req.name];
       if (existing) {
-        if (this.isScriptCommandOutdated(req.name, existing)) {
+        if (this.isScriptCommandOutdated(req.name, existing, req)) {
           missingOrOutdated.push([req.name, this.buildCanonicalScriptCommand(req, isSelfPackage)]);
         }
         continue;

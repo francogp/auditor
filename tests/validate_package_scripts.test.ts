@@ -620,5 +620,69 @@ describe('ValidatePackageScriptsAuditor', () => {
       const repaired = JSON.parse(await fs.readFile(pkgPath, 'utf-8'));
       expect(repaired.scripts['auditor:by-file']).toBe('auditor-findings by-file');
     });
+
+    it('detects and auto-fixes self-package mutation scripts missing --allow-addons/--allow-worker/PERM flags', async () => {
+      await writeConfig({
+        name: '@francogp/auditor',
+        paths: { srcRoots: ['src'] },
+        packageScripts: { recommendedScripts: true },
+        ratchet: { enabled: false }
+      });
+
+      const pkgPath = path.join(tempDir, 'package.json');
+      await fs.writeFile(
+        pkgPath,
+        JSON.stringify(
+          {
+            name: '@francogp/auditor',
+            scripts: {
+              build: 'npm run auditor:full && vite build && npm run auditor:post-build',
+              'auditor:fallow:mutation':
+                'node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=mutation',
+              'auditor:fallow:mutation:tasks':
+                'node --permission --allow-fs-read=* --allow-child-process src/cli/report_fallow.ts category=mutation extra=tasks'
+            }
+          },
+          null,
+          2
+        ),
+        'utf-8'
+      );
+
+      const checkAuditor = new ValidatePackageScriptsAuditor({ projectRoot: tempDir });
+      const checkResult = await checkAuditor.audit();
+      expect(
+        checkResult.findings.some(
+          (f) =>
+            f.ruleId === 'package-scripts-missing-recommended' &&
+            f.context === 'auditor:fallow:mutation'
+        )
+      ).toBe(true);
+      expect(
+        checkResult.findings.some(
+          (f) =>
+            f.ruleId === 'package-scripts-missing-recommended' &&
+            f.context === 'auditor:fallow:mutation:tasks'
+        )
+      ).toBe(true);
+
+      const fixAuditor = new ValidatePackageScriptsAuditor({ projectRoot: tempDir });
+      await fixAuditor.fix();
+      const repaired = JSON.parse(await fs.readFile(pkgPath, 'utf-8'));
+      for (const scriptName of [
+        'auditor:mutation',
+        'auditor:fallow:mutation',
+        'auditor:fallow:mutation:tasks'
+      ]) {
+        const cmd: string = repaired.scripts[scriptName];
+        expect(cmd).toContain('--disable-warning=PERM0001');
+        expect(cmd).toContain('--disable-warning=PERM0002');
+        expect(cmd).toContain('--disable-warning=PERM0006');
+        expect(cmd).toContain('--allow-fs-write=*');
+        expect(cmd).toContain('--allow-addons');
+        expect(cmd).toContain('--allow-worker');
+        expect(cmd).toContain('src/cli/report_fallow.ts');
+      }
+    });
   });
 });

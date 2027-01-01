@@ -18,7 +18,7 @@ import {
   type CittyArgsDef
 } from '../core/cli/cittyHarness.ts';
 import { parseJsonObjectOutput } from '../core/reportUtils.ts';
-import { toPosixRelative } from '../core/safePath.ts';
+import { normalizePosixPath, toPosixRelative } from '../core/safePath.ts';
 import { renderBanner, renderBoxTable, type TableColumn } from '../core/unifiedTheme.ts';
 import { resolveFallowBinary } from '../suites/architecture/validate_similar_code.ts';
 import {
@@ -1478,6 +1478,45 @@ function emitMutationError(
   process.exitCode = 1;
 }
 
+export function buildMutationFallowConfigPath(projectRoot: string): string | null {
+  const fallowRcPath = path.join(projectRoot, '.fallowrc.json');
+  if (!fs.existsSync(fallowRcPath)) return null;
+  let parsed: Record<string, unknown>;
+  try {
+    const raw = fs.readFileSync(fallowRcPath, 'utf8');
+    const obj: Record<string, unknown> = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    parsed = obj;
+  } catch {
+    return null;
+  }
+  const ignorePatterns = parsed.ignorePatterns;
+  if (!Array.isArray(ignorePatterns) || ignorePatterns.length === 0) return null;
+
+  const config = getAuditConfig(projectRoot);
+  const testRoots = (config.paths?.testRoots ?? [])
+    .map((r) => normalizePosixPath(r).replace(/\/+$/, ''))
+    .filter(Boolean);
+  if (testRoots.length === 0) return null;
+
+  const testIgnoreGlobs = testRoots.flatMap((root) => [root, `${root}/**`]);
+
+  const filtered = ignorePatterns.filter(
+    (entry): entry is string => typeof entry === 'string' && !testIgnoreGlobs.includes(entry)
+  );
+  if (filtered.length === ignorePatterns.length) return null;
+
+  const scratchDir = path.join(projectRoot, 'scratch');
+  fs.mkdirSync(scratchDir, { recursive: true });
+  const tempPath = path.join(
+    scratchDir,
+    `fallow-mutation-${process.pid}-${Temporal.Now.instant().epochMilliseconds}.json`
+  );
+  const nextConfig: Record<string, unknown> = { ...parsed, ignorePatterns: filtered };
+  fs.writeFileSync(tempPath, JSON.stringify(nextConfig, null, 2), 'utf8');
+  return tempPath;
+}
+
 function reportMutation(
   category: FallowMutationCategory,
   options: FallowMutationReportOptions
@@ -1495,8 +1534,26 @@ function reportMutation(
     );
   }
   const subArgs = buildMutationSubArgs(mode, options.mutation);
+  const mutationConfigPath =
+    !customFallowRunner && !subArgs.includes('--config')
+      ? buildMutationFallowConfigPath(process.cwd())
+      : null;
+  if (mutationConfigPath) {
+    subArgs.push('--config', mutationConfigPath);
+  }
 
-  const data = runFallowCommand<FallowMutationData>('mutation', subArgs);
+  let data: FallowMutationData | null = null;
+  try {
+    data = runFallowCommand<FallowMutationData>('mutation', subArgs);
+  } finally {
+    if (mutationConfigPath) {
+      try {
+        fs.unlinkSync(mutationConfigPath);
+      } catch {
+        // Ignore cleanup failure on ephemeral config
+      }
+    }
+  }
   if (!data || data.error) {
     emitMutationError(data?.message ?? 'Fallow mutation command failed.', json, data);
     return;

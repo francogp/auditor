@@ -319,7 +319,9 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
     it('inspectUiVerifyHook detects missing script, tampered script, partial matcher, and enabled: false', () => {
       const hooksPath = path.join(tempDir, '.agents', 'hooks.json');
       fs.rmSync(hookScript);
-      expect(inspectUiVerifyHook(tempDir, '.agents').isComplete).toBe(false);
+      const missingInspection = inspectUiVerifyHook(tempDir, '.agents');
+      expect(missingInspection.scriptExists).toBe(false);
+      expect(missingInspection.isComplete).toBe(false);
 
       fs.writeFileSync(hookScript, '// missing markers', 'utf8');
       expect(inspectUiVerifyHook(tempDir, '.agents').scriptValid).toBe(false);
@@ -860,6 +862,115 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
       expect(res.decision).toBe('deny');
       expect(res.reason).toContain('performance_start_trace');
       expect(res.reason).toContain('close_page');
+    });
+
+    it('inspectUiVerifyHook validates malformed hooks.json, invalid PreToolUse entries, and script markers', () => {
+      const agentsDir = path.join(tempDir, '.agents');
+      const scriptsDir = path.join(agentsDir, 'scripts');
+      fs.mkdirSync(scriptsDir, { recursive: true });
+
+      const scriptPath = path.join(scriptsDir, 'verify_ui_gate.js');
+      const hooksPath = path.join(agentsDir, 'hooks.json');
+
+      // Remove files synced by beforeEach to verify empty default state
+      fs.rmSync(scriptPath, { force: true });
+      fs.rmSync(hooksPath, { force: true });
+
+      // Default primaryAgentDir with no files
+      expect(inspectUiVerifyHook(tempDir)).toEqual({
+        scriptExists: false,
+        scriptValid: false,
+        hookRegistered: false,
+        isComplete: false
+      });
+
+      const validScript = [
+        '[UI VERIFY GATE]',
+        'inspectTranscriptBackwards',
+        'detectModifiedUiFiles',
+        'LOGIN_SNAPSHOT_PATTERNS'
+      ].join('\n');
+
+      // Script missing each required marker
+      for (const marker of [
+        '[UI VERIFY GATE]',
+        'inspectTranscriptBackwards',
+        'detectModifiedUiFiles',
+        'LOGIN_SNAPSHOT_PATTERNS'
+      ]) {
+        fs.writeFileSync(scriptPath, validScript.replace(marker, 'MISSING'), 'utf8');
+        const res = inspectUiVerifyHook(tempDir, '.agents');
+        expect(res.scriptExists).toBe(true);
+        expect(res.scriptValid).toBe(false);
+        expect(res.isComplete).toBe(false);
+      }
+
+      fs.writeFileSync(scriptPath, validScript, 'utf8');
+
+      // Malformed JSON and invalid PreToolUse shapes
+      const invalidHookPayloads: readonly string[] = [
+        '{broken-json',
+        JSON.stringify({ 'ui-verify-gate': 'not-an-object' }),
+        JSON.stringify({ 'ui-verify-gate': { enabled: false, PreToolUse: [] } }),
+        JSON.stringify({ 'ui-verify-gate': { PreToolUse: 'not-an-array' } }),
+        JSON.stringify({ 'ui-verify-gate': { PreToolUse: [null] } }),
+        JSON.stringify({ 'ui-verify-gate': { PreToolUse: [{ matcher: 123, hooks: [] }] } }),
+        JSON.stringify({
+          'ui-verify-gate': { PreToolUse: [{ matcher: 'run_command|write_file', hooks: [] }] }
+        }),
+        JSON.stringify({
+          'ui-verify-gate': {
+            PreToolUse: [{ matcher: 'edit_file|run_command|write_file', hooks: 'not-an-array' }]
+          }
+        }),
+        JSON.stringify({
+          'ui-verify-gate': {
+            PreToolUse: [{ matcher: 'edit_file|run_command|write_file', hooks: [null] }]
+          }
+        }),
+        JSON.stringify({
+          'ui-verify-gate': {
+            PreToolUse: [
+              {
+                matcher: 'edit_file|run_command|write_file',
+                hooks: [{ command: 'node other_script.js' }]
+              }
+            ]
+          }
+        })
+      ];
+
+      for (const payload of invalidHookPayloads) {
+        fs.writeFileSync(hooksPath, payload, 'utf8');
+        const res = inspectUiVerifyHook(tempDir, '.agents');
+        expect(res.scriptExists).toBe(true);
+        expect(res.scriptValid).toBe(true);
+        expect(res.hookRegistered).toBe(false);
+        expect(res.isComplete).toBe(false);
+      }
+
+      // Valid order-independent matcher and hook command
+      fs.writeFileSync(
+        hooksPath,
+        JSON.stringify({
+          'ui-verify-gate': {
+            enabled: true,
+            PreToolUse: [
+              {
+                matcher: 'edit_file|write_file|run_command',
+                hooks: [{ command: 'node .agents/scripts/verify_ui_gate.js' }]
+              }
+            ]
+          }
+        }),
+        'utf8'
+      );
+      expect(inspectUiVerifyHook(tempDir, '.agents')).toEqual({
+        scriptExists: true,
+        scriptValid: true,
+        hookRegistered: true,
+        isComplete: true
+      });
     });
   });
 });

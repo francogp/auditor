@@ -58,6 +58,19 @@ describe('Auditor Permissions Contract & Dynamic Script Assembly', () => {
     expect(dupesReq?.permissions).toContain('--allow-addons');
   });
 
+  it('declares --allow-addons and --allow-worker on fallow mutation script requirements', () => {
+    for (const name of [
+      'auditor:mutation',
+      'auditor:fallow:mutation',
+      'auditor:fallow:mutation:tasks'
+    ]) {
+      const req = CORE_PACKAGE_SCRIPT_REQUIREMENTS.find((r) => r.name === name);
+      expect(req, `${name} should be registered`).toBeDefined();
+      expect(req?.permissions).toContain('--allow-addons');
+      expect(req?.permissions).toContain('--allow-worker');
+    }
+  });
+
   it('throws an Auditor Contract Violation when requiredPermissions is omitted', () => {
     expect(() => {
       new (class extends BaseAuditor<'mock-rule'> {
