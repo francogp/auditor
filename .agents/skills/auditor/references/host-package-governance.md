@@ -9,7 +9,7 @@ This reference details the canonical architecture and workflow for installing, u
 To install `@francogp/auditor` in a host application, run standard `npm install`:
 
 ```bash
-npm install -D github:francogp/auditor#v10.28.5 --allow-git=all
+npm install -D github:francogp/auditor#v10.28.6 --allow-git=all
 ```
 
 - **Lockfile Registration**: `npm install` fetches the package from GitHub and records the exact commit hash and checksum in `package-lock.json`.
@@ -409,4 +409,4 @@ The `fallow.health` subsystem monitors cognitive complexity, cyclomatic complexi
   ```
 
 - **Exempting Procedural & Mathematical Generators**:
-  Complex procedural generation algorithms (e.g., procedural maze generation, binary space partitioning, complex math tables) legitimately accumulate high cyclomatic complexity. Use `exemptPaths` to decouple these modules from the core production domain boundaries without degrading project-wide thresholds.
+  Refactor and modularize solvable high-complexity functions directly in source code first. Only when a specialized procedural or mathematical generator (e.g., procedural maze generation, binary space partitioning, complex math tables) is objectively impossible to decompose without degrading correctness, consult the programmer via `ask_question` before adding it to `exemptPaths` to keep project-wide thresholds intact.

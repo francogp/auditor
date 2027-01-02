@@ -212,9 +212,7 @@ export const FALLOW_RULE_REMEDIATIONS: Record<FallowRuleId, string> = {
     'instead of extracting single-use helper functions (per official Fallow guidance).\n' +
     '2. Modularize High-Impact Files: If the report indicates "Split high-impact file" on a large or unhealthy module, ' +
     'split it along cohesive domain boundaries.\n' +
-    '3. Configuration in .auditor/audit.config.ts: Fallow assesses targets according to "config.fallow.maxTargetPriority" ("critical" >= 30, "high" >= 20) ' +
-    'and guards compact healthy utilities below "config.fallow.minSplitTargetLines" (default 300; set 0 to disable the guard). ' +
-    'In monolithic systems or authorized coordinators, gating can be tuned upon explicit consultation with the human developer.\n' +
+    '3. Resolve in Source Code First (No Premature Halts): Complexity, duplication, and "Split high-impact file" targets are solvable in source code—simplify control flow and modularize the file autonomously without halting a repair loop to ask permission or propose ".auditor/audit.config.ts" relaxations. Only consult the developer about "config.fallow.maxTargetPriority" or "config.fallow.minSplitTargetLines" if resolving the finding in source code is objectively impossible.\n' +
     '4. Disassembling node_modules or hot-patching third-party libraries to silence this check is STRICTLY PROHIBITED.\n' +
     '5. Worsened Metrics & Branch Lifecycle: If Fallow reports attribution "worsened", an existing complexity hotspot ' +
     'inherited from parent branches had its metrics degraded by recent changes. Review the specific worsened metrics ' +

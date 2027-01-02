@@ -17,6 +17,11 @@ import { describe, it, expect } from 'vite-plus/test';
 import yaml from 'yaml';
 
 import { isLockedSkillPath } from '../src/core/auditorBase.ts';
+import { FALLOW_RULE_REMEDIATIONS } from '../src/suites/architecture/validate_fallow.ts';
+import {
+  CANONICAL_MANDATE_SNIPPET_EN,
+  CANONICAL_MANDATE_SNIPPET_ES
+} from '../src/suites/documentation/validate_agents_config_mandate.ts';
 
 const SKILLS_ROOT = path.resolve(import.meta.dirname, '../.agents/skills');
 
@@ -196,6 +201,103 @@ describe('Loop & Evidence Checklist Contracts', () => {
 
     const execLoop = readSkillFile('execute-plan-loop/SKILL.md');
     expect(execLoop).toContain('Pre-Stage 3 Gate');
+  });
+
+  it('enforces autonomous exhaustive repair and modularization without premature halts on solvable defects', () => {
+    const sliceSection = (content: string, startMarker: string, endMarker: string): string => {
+      const start = content.indexOf(startMarker);
+      expect(start).toBeGreaterThan(-1);
+      const end = content.indexOf(endMarker, start);
+      expect(end).toBeGreaterThan(start);
+      return content.slice(start, end);
+    };
+
+    const safeCommit = readSkillFile('safe-commit/SKILL.md');
+    const sequentialIdx = safeCommit.indexOf('## ⚡ Sequential');
+    expect(sequentialIdx).toBeGreaterThan(-1);
+    const safeCommitCaution = safeCommit.slice(0, sequentialIdx);
+    const safeCommitLines = safeCommit.split(/\r?\n/);
+    const safeCommitMandateRow = safeCommitLines.find((line) =>
+      line.includes('Autonomous Exhaustive Repair & Modularization Mandate')
+    );
+    const safeCommitCategoricalRow = safeCommitLines.find((line) =>
+      line.includes('Categorical Prohibition on Modifying or Turning Off Audit Configurations')
+    );
+    const safeCommitRepair = sliceSection(
+      safeCommit,
+      '### Repair Protocol',
+      '**✓ Completion gate**:'
+    );
+    expect(safeCommitCaution).toMatch(/MUST be fixed and modularized directly in source code/i);
+    expect(safeCommitCaution).toMatch(/objectively impossible to resolve in source code/i);
+    expect(safeCommitMandateRow).toBeDefined();
+    expect(safeCommitMandateRow).toContain('fallow-refactoring-targets');
+    expect(safeCommitMandateRow).toContain('Split high-impact file');
+    expect(safeCommitMandateRow).toMatch(/risk of regressions/i);
+    expect(safeCommitMandateRow).toMatch(/objectively impossible to resolve in source code/i);
+    expect(safeCommitMandateRow).not.toContain('genuinely unavoidable exemption');
+    expect(safeCommitCategoricalRow).toBeDefined();
+    expect(safeCommitCategoricalRow).toMatch(/objectively impossible to resolve in source code/i);
+    expect(safeCommitRepair).toContain('Split high-impact file');
+    expect(safeCommitRepair).toMatch(/never halting to ask permission/i);
+
+    const safeCommitLoop = readSkillFile('safe-commit-loop/SKILL.md');
+    expect(safeCommitLoop).toContain('Autonomous Exhaustive Repair & Modularization');
+    expect(safeCommitLoop).toContain('fallow-refactoring-targets');
+    expect(safeCommitLoop).toContain('Split high-impact file');
+    expect(safeCommitLoop).toMatch(/objectively impossible to resolve in source code/i);
+
+    const auditorSkill = readSkillFile('auditor/SKILL.md');
+    expect(auditorSkill.split(/\r?\n/).length).toBeLessThanOrEqual(500);
+    const configConsultationLine = auditorSkill
+      .split(/\r?\n/)
+      .find((line) => line.includes('Config-Consultation-First & Zero Config Tampering Mandate'));
+    const fallowSection = sliceSection(auditorSkill, '### 20. Fallow', '### 21.');
+    expect(configConsultationLine).toBeDefined();
+    expect(configConsultationLine).toMatch(/objectively impossible to resolve in source code/i);
+    expect(configConsultationLine).toMatch(/NEVER.*halt.*config relaxations/i);
+    expect(configConsultationLine).toContain('Split high-impact file');
+    expect(fallowSection).toContain('fallow-refactoring-targets');
+    expect(fallowSection).toContain('Split high-impact file');
+    expect(fallowSection).toMatch(/never halting repair loops/i);
+
+    const errorTriage = readSkillFile('auditor/references/error-triage-guide.md');
+    const fallowTriageSection = sliceSection(
+      errorTriage,
+      '### 9. `fallow-refactoring-targets`',
+      '### 10.'
+    );
+    expect(fallowTriageSection).toMatch(/modulariz/i);
+    expect(fallowTriageSection).toMatch(/without halting|never halt/i);
+    expect(fallowTriageSection).toMatch(/objectively impossible/i);
+
+    const remediation = FALLOW_RULE_REMEDIATIONS['fallow-refactoring-targets'];
+    expect(remediation).not.toContain(
+      'In monolithic systems or authorized coordinators, gating can be tuned'
+    );
+    expect(remediation).toMatch(/Resolve in Source Code First/i);
+    expect(remediation).toMatch(/without halting a repair loop/i);
+    expect(remediation).toMatch(/objectively impossible/i);
+
+    expect(CANONICAL_MANDATE_SNIPPET_EN).toContain('fallow-refactoring-targets');
+    expect(CANONICAL_MANDATE_SNIPPET_EN).toMatch(/without halting to ask permission/i);
+    expect(CANONICAL_MANDATE_SNIPPET_EN).toMatch(
+      /objectively impossible to resolve in source code/i
+    );
+    expect(CANONICAL_MANDATE_SNIPPET_ES).toContain('fallow-refactoring-targets');
+    expect(CANONICAL_MANDATE_SNIPPET_ES).toMatch(/sin detenerse a pedir permiso/i);
+    expect(CANONICAL_MANDATE_SNIPPET_ES).toMatch(
+      /objetivamente imposible de resolver en el código fuente/i
+    );
+
+    const ruleFile = fs.readFileSync(
+      path.resolve(SKILLS_ROOT, '../rules/auditor-execution-hygiene.md'),
+      'utf8'
+    );
+    expect(ruleFile).toMatch(/Resolve solvable defects directly in source code without halting/i);
+    expect(ruleFile).toContain('Split high-impact file');
+    expect(ruleFile).toMatch(/objectively impossible to resolve in source code/i);
+    expect(ruleFile).not.toContain('genuinely unavoidable exemption');
   });
 });
 

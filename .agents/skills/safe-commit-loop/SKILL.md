@@ -36,5 +36,6 @@ Before closing `/safe-commit-loop`:
 ## Rules
 
 - Always actively read and invoke `/safe-commit` directly from its `SKILL.md` file; never rewrite, summarize, override, or duplicate its internal workflow, gates, or safety rules here.
+- **Autonomous Exhaustive Repair & Modularization**: Drive `/safe-commit` Phase 2 to **0 errors** by fixing, refactoring, and modularizing source code (including `fallow-refactoring-targets` and `Split high-impact file`) without pausing to ask permission; halt ONLY when a defect is objectively impossible to resolve in source code without changing configuration or when blocked by an external/environment failure.
 - Never bypass `/safe-commit`'s setup, audit, test, build, or SemVer bump consultation gates.
 - Never execute `git push` if `/safe-commit` failed or halted before completing the certified commit.

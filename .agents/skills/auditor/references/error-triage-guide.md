@@ -147,6 +147,7 @@ npm run auditor:guide
 - **Remediation**:
   1. Run `npm run auditor:complexity` to inspect function-level hotspots.
   2. Decompose large files by extracting pure composables, utility functions, or isolated sub-modules.
+  3. **Autonomous Modularization (No Premature Halts)**: All complexity, duplication, and `Split high-impact file` findings are solvable in source code—execute the modularization autonomously without halting a repair loop to ask permission or propose `.auditor/audit.config.ts` relaxations. Only consult the developer about config thresholds when resolving the finding in source code is objectively impossible.
 
 ---
 

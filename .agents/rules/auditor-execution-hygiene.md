@@ -22,8 +22,8 @@ Verify from fastest to heaviest (`fmt ⊂ auditor:lint ⊂ auditor ⊂ auditor:f
    - `npm run build` already executes `auditor:full` (`oxlint`, `oxfmt`, `fallow`, `md`, `test_coverage`) + compile + `auditor:post-build` — **never** run `fmt`, `auditor:lint`, or `auditor` before or after `npm run build`.
 3. **Inspection CLI**: use `npm run auditor:next` (or `npm run auditor:findings phase=setup`) without unnecessary `--`.
 
-## 3. Configuration Consultation First (Anti-Workaround Mandate)
+## 3. Configuration Consultation First (No Premature Halts on Solvable Defects)
 
-- **NEVER propose workarounds, hacks, or artificial code alternatives as the first option** to bypass or ignore `/auditor` rules or configurations.
-- Whenever a finding or requirement legitimately calls for adjusting `.auditor/audit.config.ts` (e.g., `ignoreExports`, `exemptPaths`, `exemptMagicNumbers`, `vitePlusConfig.lint.overrides`, `fallow.*`), **ALWAYS propose the exact configuration change to the user FIRST and request explicit permission** (explaining pros, cons, and trade-offs).
-- **ONLY IF the user explicitly declines** the configuration change may you propose code or architectural alternatives (if any exist) — never before.
+- **Resolve solvable defects directly in source code without halting**: code, complexity, duplication, and modularization defects (`fallow-refactoring-targets`, `Split high-impact file`, `long-file`, Oxlint, Stylelint, tests) **MUST** be refactored and modularized autonomously without pausing to ask permission or propose config relaxations.
+- **Config Consultation applies strictly when a finding is objectively impossible to resolve in source code** (e.g., an intentional public API export needing `fallow.ignoreExports`, or a verified upstream tool false positive): **ALWAYS propose the exact `.auditor/audit.config.ts` change to the user FIRST and request explicit permission** (explaining pros, cons, and trade-offs).
+- **ONLY IF the user explicitly declines** the configuration change may you propose alternatives (if any exist) — never before.

@@ -218,13 +218,13 @@ describe('AgentsConfigMandateAuditor', () => {
   it('detects anti-tampering mandate across Spanish and English variations', () => {
     expect(
       containsConfigAntiTamperingMandate(
-        'Jamás se deben apagar o prender configuraciones del auditor sin consultar antes al programador, justificando siempre pros y contras con una explicación técnica, y jamás proponer workarounds como primera opción.'
+        'Jamás se deben apagar o prender configuraciones del auditor sin consultar antes al programador, justificando siempre pros y contras con una explicación técnica. Los defectos solucionables deben modularizarse sin detenerse a pedir permiso; la consulta aplica solo si es objetivamente imposible de resolver en el código fuente, y solo si se niega habrá alternativas.'
       )
     ).toBe(true);
 
     expect(
       containsConfigAntiTamperingMandate(
-        'Strictly prohibited from disabling configuration files of the auditor without consulting the human programmer, providing an explanation and justifying pros and cons, and never propose workarounds as the first option.'
+        'Strictly prohibited from disabling configuration files of the auditor without consulting the human programmer, providing an explanation and justifying pros and cons. Solvable defects must be modularized without halting to ask permission; consultation applies strictly when objectively impossible to resolve in source code, and only if refused may alternatives be proposed.'
       )
     ).toBe(true);
 
@@ -233,6 +233,57 @@ describe('AgentsConfigMandateAuditor', () => {
         'Normal local contracts without any mention of auditor config or consulting developers.'
       )
     ).toBe(false);
+
+    // Reject false positives: "unsolvable" substring, negated modularization, ask-permission-first
+    expect(
+      containsConfigAntiTamperingMandate(
+        'Strictly prohibited from disabling auditor config without consulting the programmer and explaining pros and cons. Unsolvable defects cannot be modularized without halting; only if refused may alternatives be proposed. Objectively impossible cases apply.',
+        'en'
+      )
+    ).toBe(false);
+
+    expect(
+      containsConfigAntiTamperingMandate(
+        'Strictly prohibited from disabling auditor config without consulting the programmer and explaining pros and cons. Solvable defects do NOT need to be modularized without halting; ask permission first unless objectively impossible, and only if refused may alternatives be proposed.',
+        'en'
+      )
+    ).toBe(false);
+
+    expect(
+      containsConfigAntiTamperingMandate(
+        'Strictly prohibited from disabling auditor config without consulting the programmer and explaining pros and cons. Solvable defects should be modularized after asking permission unless objectively impossible, and only if refused may alternatives be proposed.',
+        'en'
+      )
+    ).toBe(false);
+
+    expect(
+      containsConfigAntiTamperingMandate(
+        'Prohibido desactivar configuraciones del auditor sin consultar al programador explicando pros y contras. Los defectos solucionables no deben modularizarse sin detenerse a pedir permiso; la consulta aplica solo si es objetivamente imposible, y solo si se niega habrá alternativas.',
+        'es'
+      )
+    ).toBe(false);
+
+    expect(
+      containsConfigAntiTamperingMandate(
+        'Prohibido desactivar configuraciones del auditor sin consultar al programador explicando pros y contras. Los defectos solucionables no se deben resolver sin detenerse a pedir permiso; la consulta aplica solo si es objetivamente imposible, y solo si se niega habrá alternativas.',
+        'es'
+      )
+    ).toBe(false);
+
+    // Accept legitimate paraphrases: singular Spanish "solucionable", exception phrasing, and EN "refactored ... without pausing"
+    expect(
+      containsConfigAntiTamperingMandate(
+        'Prohibido desactivar configuraciones del auditor sin consultar al programador explicando pros y contras. Todo defecto solucionable debe modularizarse sin detenerse a pedir permiso; la consulta aplica solo si es objetivamente imposible y no se puede resolver en el código fuente, y solo si se niega habrá alternativas.',
+        'es'
+      )
+    ).toBe(true);
+
+    expect(
+      containsConfigAntiTamperingMandate(
+        'Strictly prohibited from disabling auditor config without consulting the programmer and explaining pros and cons. Solvable defects must be refactored directly in source code without pausing to ask permission; consultation applies only when objectively impossible and cannot be resolved in source code, and only if refused may alternatives be proposed.',
+        'en'
+      )
+    ).toBe(true);
   });
 
   it('detects backward-compatible prohibition mandate across Spanish and English variations', () => {
@@ -996,7 +1047,7 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
       expect(langResult.status).toBe('passed');
     });
 
-    it('upgrades legacy config mandate lacking Config-Consultation-First anti-workaround clause in EN and ES', async () => {
+    it('upgrades legacy config mandate lacking Config-Consultation-First anti-workaround and autonomous repair clauses in EN and ES', async () => {
       const legacyEnAgentsMd = [
         '# Purpose',
         '',
@@ -1032,8 +1083,9 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
 
       const updatedEn = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
       expect(updatedEn).toContain('Config-Consultation-First');
-      expect(updatedEn).toContain('NEVER');
-      expect(updatedEn).toContain('workarounds');
+      expect(updatedEn).toContain('fallow-refactoring-targets');
+      expect(updatedEn).toContain('without halting to ask permission');
+      expect(updatedEn).toContain('objectively impossible to resolve in source code');
 
       const verifyEn = new AgentsConfigMandateAuditor({
         projectRoot: scratchDir,
@@ -1069,7 +1121,9 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
       await fixEsAuditor.fix();
       const updatedEs = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
       expect(updatedEs).toContain('Consulta de Configuración Primero');
-      expect(updatedEs).toContain('workarounds');
+      expect(updatedEs).toContain('fallow-refactoring-targets');
+      expect(updatedEs).toContain('sin detenerse a pedir permiso');
+      expect(updatedEs).toContain('objetivamente imposible de resolver en el código fuente');
       expect(updatedEs).not.toContain('Prohibición de Modificar o Desactivar Configuraciones');
 
       const verifyEs = new AgentsConfigMandateAuditor({
@@ -1086,6 +1140,37 @@ ${CANONICAL_CHAT_LANGUAGE_SNIPPET_EN_CHAT_ES}
           'en'
         )
       ).toBe(false);
+
+      // Previous v10.28.5 Config-Consultation-First wording without autonomous repair/modularization must fail and upgrade
+      const legacyV10285En =
+        '- **Config-Consultation-First & Prohibition on Unilateral Config Changes**: Developers and AI agents are strictly prohibited from disabling, turning off, altering, or modifying auditor configurations (`.auditor/audit.config.ts`) unilaterally without consulting and obtaining explicit prior authorization from the human programmer. At the same time, agents MUST **NEVER** propose code workarounds or hacks to ignore/bypass auditor configurations as their first option: whenever a configuration adjustment in `.auditor/audit.config.ts` is warranted, **ALWAYS propose that configuration change to the user FIRST** (explaining pros, cons, and trade-offs) and ask for permission; **ONLY IF the user explicitly refuses** may alternatives be proposed (if any exist).';
+      expect(containsConfigAntiTamperingMandate(legacyV10285En, 'en')).toBe(false);
+
+      const legacyV10285Es =
+        '- **Consulta de Configuración Primero y Prohibición de Cambios Unilaterales**: Los desarrolladores y agentes de IA tienen estrictamente prohibido deshabilitar, apagar, alterar o modificar las configuraciones del auditor (`.auditor/audit.config.ts`) unilateralmente sin consultar y obtener autorización previa explícita del programador humano. Al mismo tiempo, los agentes **JAMÁS** deben proponer workarounds o parches en el código para ignorar o eludir configuraciones del auditor como primera opción: cuando se requiera un ajuste en `.auditor/audit.config.ts`, **propón SIEMPRE ese cambio de configuración al usuario PRIMERO** (explicando pros, contras y trade-offs) y pedí permiso; **SOLO SI el usuario se niega explícitamente** se podrán proponer alternativas (si existen).';
+      expect(containsConfigAntiTamperingMandate(legacyV10285Es, 'es')).toBe(false);
+
+      fs.writeFileSync(
+        path.join(scratchDir, 'AGENTS.md'),
+        ['# Purpose', '', '## Local Contracts', '', legacyV10285En].join('\n'),
+        'utf8'
+      );
+      await new AgentsConfigMandateAuditor({ projectRoot: scratchDir, language: 'en' }).fix();
+      const upgradedFromV10285 = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
+      expect(upgradedFromV10285).toContain('fallow-refactoring-targets');
+      expect(upgradedFromV10285).toContain('without halting to ask permission');
+      expect(containsConfigAntiTamperingMandate(upgradedFromV10285, 'en')).toBe(true);
+
+      fs.writeFileSync(
+        path.join(scratchDir, 'AGENTS.md'),
+        ['# Propósito', '', '## Local Contracts', '', legacyV10285Es].join('\n'),
+        'utf8'
+      );
+      await new AgentsConfigMandateAuditor({ projectRoot: scratchDir, language: 'es' }).fix();
+      const upgradedFromV10285Es = fs.readFileSync(path.join(scratchDir, 'AGENTS.md'), 'utf8');
+      expect(upgradedFromV10285Es).toContain('fallow-refactoring-targets');
+      expect(upgradedFromV10285Es).toContain('sin detenerse a pedir permiso');
+      expect(containsConfigAntiTamperingMandate(upgradedFromV10285Es, 'es')).toBe(true);
     });
   });
 });
