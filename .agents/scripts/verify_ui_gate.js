@@ -411,6 +411,106 @@ function readTranscriptTailLines(transcriptPath) {
   }
 }
 
+const DIGITS_ONLY_RE = /^\d+$/;
+const PAGES_HEADER_RE = /^\s*##\s+Pages\b/i;
+const SECTION_HEADER_RE = /^\s*##\s+/;
+const PAGE_LINE_RE = /^\s*(\d+):\s+(.*)$/;
+const ISOLATED_CONTEXT_TOKEN_RE = /(?:^|[\s,(\[])isolatedContext=([^\s,)\]]+)(?=[\s,)\]]|$)/g;
+const SELECTED_TAB_RE = /(?:^|\s)\[selected\](?=\s|$)/;
+
+function parsePageId(raw) {
+  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0) return raw;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!DIGITS_ONLY_RE.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function findPagesSectionRange(lines) {
+  const pagesHeaderIdx = lines.findIndex((line) => PAGES_HEADER_RE.test(line));
+  if (pagesHeaderIdx < 0) return { startIdx: 0, endIdx: lines.length };
+  const startIdx = pagesHeaderIdx + 1;
+  for (let i = startIdx; i < lines.length; i++) {
+    if (SECTION_HEADER_RE.test(lines[i])) return { startIdx, endIdx: i };
+  }
+  return { startIdx, endIdx: lines.length };
+}
+
+function hasExactIsolatedContext(pageEntry, isolatedContext) {
+  ISOLATED_CONTEXT_TOKEN_RE.lastIndex = 0;
+  let tokenMatch;
+  while ((tokenMatch = ISOLATED_CONTEXT_TOKEN_RE.exec(pageEntry)) !== null) {
+    if (tokenMatch[1] === isolatedContext) return true;
+  }
+  return false;
+}
+
+function extractNewPageId(resContent, isolatedContext, openPageIds) {
+  if (!resContent || !isolatedContext) return null;
+  const lines = resContent.split(/\r?\n/);
+  const { startIdx, endIdx } = findPagesSectionRange(lines);
+  let selectedNewPageId = null;
+  let lastMatchingNewPageId = null;
+  for (let i = startIdx; i < endIdx; i++) {
+    const lineMatch = lines[i].match(PAGE_LINE_RE);
+    if (!lineMatch) continue;
+    const pageId = parsePageId(lineMatch[1]);
+    if (pageId === null || openPageIds.has(pageId)) continue;
+    const pageEntry = lineMatch[2];
+    if (!hasExactIsolatedContext(pageEntry, isolatedContext)) continue;
+    lastMatchingNewPageId = pageId;
+    if (SELECTED_TAB_RE.test(pageEntry)) selectedNewPageId = pageId;
+  }
+  return selectedNewPageId !== null ? selectedNewPageId : lastMatchingNewPageId;
+}
+
+function recordNewPage(resContent, isolatedContext, tabState) {
+  const pageId = extractNewPageId(resContent, isolatedContext, tabState.openPageIds);
+  if (pageId !== null) {
+    tabState.openPageIds.add(pageId);
+    tabState.closedSinceLastUnparsed.delete(pageId);
+    return;
+  }
+  tabState.unparsedNewPageCount++;
+  tabState.closedSinceLastUnparsed.clear();
+}
+
+function handleClosePage(mcpArgs, tabState) {
+  if (mcpArgs.pageId === undefined) {
+    if (tabState.unparsedNewPageCount > 0) tabState.unparsedNewPageCount--;
+    return;
+  }
+  const pageId = parsePageId(mcpArgs.pageId);
+  if (pageId === null) return;
+  if (tabState.openPageIds.has(pageId)) {
+    tabState.openPageIds.delete(pageId);
+    tabState.closedSinceLastUnparsed.add(pageId);
+    return;
+  }
+  if (tabState.unparsedNewPageCount > 0 && !tabState.closedSinceLastUnparsed.has(pageId)) {
+    tabState.unparsedNewPageCount--;
+    tabState.closedSinceLastUnparsed.add(pageId);
+  }
+}
+
+function appendOpenTabFindings(tabState, missing) {
+  if (tabState.openPageIds.size > 0) {
+    missing.push(
+      'chrome-devtools/close_page for open verification tab(s): ' +
+        [...tabState.openPageIds].join(', ')
+    );
+  }
+  if (tabState.unparsedNewPageCount > 0) {
+    missing.push(
+      'chrome-devtools/close_page for ' +
+        (tabState.unparsedNewPageCount === 1
+          ? 'the verification tab'
+          : tabState.unparsedNewPageCount + ' unparsed verification tabs')
+    );
+  }
+}
+
 function inspectTranscriptBackwards(transcriptPath) {
   if (!transcriptPath || !fs.existsSync(transcriptPath)) {
     return { ok: false, reason: 'transcriptPath is missing or unreadable; cannot verify real debug-optimize-loop tool calls.' };
@@ -427,7 +527,11 @@ function inspectTranscriptBackwards(transcriptPath) {
 
   let skillRead = false;
   let newPageSeen = false;
-  let openedPageId = null;
+  const tabState = {
+    openPageIds: new Set(),
+    closedSinceLastUnparsed: new Set(),
+    unparsedNewPageCount: 0
+  };
   let snapshotAfterNewPage = false;
   let screenshotAfterNewPage = false;
   let traceStartReload = false;
@@ -438,7 +542,6 @@ function inspectTranscriptBackwards(transcriptPath) {
   let networkAfterNewPage = false;
   let lastUiEditIdx = -1;
   let lastTraceIdx = -1;
-  let closePageSeen = false;
   let pendingLoginSnapshotIdx = -1;
   let progressionAfterLogin = false;
   let callCounter = 0;
@@ -478,10 +581,12 @@ function inspectTranscriptBackwards(transcriptPath) {
           const mcpArgsRaw = unwrapTranscriptArg(tc.args?.Arguments ?? {});
           const mcpArgs = mcpArgsRaw && typeof mcpArgsRaw === 'object' ? mcpArgsRaw : {};
           if (server === 'chrome-devtools') {
-            if (tool === 'new_page' && typeof mcpArgs.isolatedContext === 'string' && mcpArgs.isolatedContext.trim()) {
-              newPageSeen = true;
-              const pageIdMatch = resContent.match(/^\s*(\d+):\s+.*isolatedContext=/m);
-              if (pageIdMatch) openedPageId = Number(pageIdMatch[1]);
+            if (tool === 'new_page' && typeof mcpArgs.isolatedContext === 'string') {
+              const isolatedContext = mcpArgs.isolatedContext.trim();
+              if (isolatedContext) {
+                newPageSeen = true;
+                recordNewPage(resContent, isolatedContext, tabState);
+              }
             } else if (tool === 'take_snapshot' && newPageSeen) {
               snapshotAfterNewPage = true;
               const isLogin = isLoginSnapshotText(resContent);
@@ -509,9 +614,7 @@ function inspectTranscriptBackwards(transcriptPath) {
             } else if (tool === 'list_network_requests' && newPageSeen) {
               networkAfterNewPage = true;
             } else if (tool === 'close_page' && newPageSeen) {
-              if (openedPageId === null || mcpArgs.pageId === undefined || Number(mcpArgs.pageId) === openedPageId) {
-                closePageSeen = true;
-              }
+              handleClosePage(mcpArgs, tabState);
             } else if (
               pendingLoginSnapshotIdx >= 0 &&
               (tool === 'fill' || tool === 'fill_form' || tool === 'click' || tool === 'press_key' || tool === 'navigate_page')
@@ -551,7 +654,7 @@ function inspectTranscriptBackwards(transcriptPath) {
   if (lastUiEditIdx >= 0 && lastTraceIdx >= 0 && lastTraceIdx < lastUiEditIdx) {
     missing.push('a fresh chrome-devtools/performance_start_trace after the latest UI file edit');
   }
-  if (!closePageSeen) missing.push('chrome-devtools/close_page for the verification tab');
+  appendOpenTabFindings(tabState, missing);
 
   if (missing.length > 0) {
     return { ok: false, reason: 'Missing required transcript evidence for Stage 2c: ' + missing.join('; ') };

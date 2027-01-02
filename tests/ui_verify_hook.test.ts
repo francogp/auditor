@@ -307,6 +307,72 @@ function makeFullCompliantTranscript(
   return lines;
 }
 
+function makeMcpCall(tool: string, args: Record<string, unknown>, content: string): string[] {
+  return makeCallResponse(
+    [
+      {
+        name: 'call_mcp_tool',
+        args: {
+          ServerName: JSON.stringify('chrome-devtools'),
+          ToolName: JSON.stringify(tool),
+          Arguments: JSON.stringify(args)
+        }
+      }
+    ],
+    [{ content }]
+  );
+}
+
+interface MultiTabTranscriptOptions {
+  pages: Array<{ ctx: string; response: string }>;
+  closes?: Array<{ pageId?: unknown }>;
+  extraSteps?: string[];
+}
+
+function makeMultiTabTranscript(artifactDir: string, options: MultiTabTranscriptOptions): string[] {
+  const lines = [
+    ...makeChecklistInitLines(artifactDir),
+    ...makeCallResponse(
+      [
+        {
+          name: 'read_file',
+          args: {
+            Path: JSON.stringify('c:\\repo\\.agents\\skills\\debug-optimize-loop\\SKILL.md')
+          }
+        }
+      ],
+      [{ content: '# Debug & Optimize Loop' }]
+    ),
+    ...options.pages.flatMap((page) =>
+      makeMcpCall(
+        'new_page',
+        { isolatedContext: page.ctx, url: 'http://127.0.0.1:8010/topology' },
+        page.response
+      )
+    ),
+    ...makeMcpCall(
+      'take_snapshot',
+      { pageId: 14 },
+      '## Latest page snapshot\nuid=2_0 main\nuid=2_1 button "Logout"\nuid=2_2 heading "Topology Dashboard"'
+    ),
+    ...makeMcpCall('take_screenshot', { pageId: 14 }, 'Took a screenshot'),
+    ...makeMcpCall('performance_start_trace', { pageId: 14, reload: true }, 'Trace finished'),
+    ...makeMcpCall(
+      'performance_analyze_insight',
+      { pageId: 14, insightSetId: 'set-1', insightName: 'LCPBreakdown' },
+      'LCPBreakdown insight'
+    ),
+    ...makeMcpCall('lighthouse_audit', { pageId: 14 }, 'Lighthouse audit complete'),
+    ...makeMcpCall('list_network_requests', { pageId: 14 }, 'Network requests listed'),
+    ...(options.extraSteps ?? []),
+    ...(options.closes ?? []).flatMap((closeArgs) =>
+      makeMcpCall('close_page', closeArgs, 'Closed page')
+    )
+  ];
+
+  return lines;
+}
+
 describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
   let tempDir: string;
   let artifactDir: string;
@@ -349,6 +415,15 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
 
   function writeTranscript(lines: string[]): void {
     fs.writeFileSync(transcriptPath, `${lines.join('\n')}\n`, 'utf8');
+  }
+
+  function runChecklistWrite(): HookResult {
+    return runHook({
+      toolCall: {
+        name: 'write_file',
+        args: { Path: checklistPath, Content: VALID_EVIDENCE_LINE }
+      }
+    });
   }
 
   describe('configuration & sync', () => {
@@ -678,6 +753,235 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
         toolCall: { name: 'run_command', args: { CommandLine: 'git push origin main' } }
       });
       expect(res.decision).toBe('deny');
+    });
+
+    it('blocks multi-tab partial close and reports the remaining open pageId', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'subtitle-sync-verify',
+              response:
+                '## Pages\n14: App (http://127.0.0.1:8010/) [selected] isolatedContext=subtitle-sync-verify'
+            },
+            {
+              ctx: 'subtitle-sync-verify-2',
+              response:
+                '## Pages\n14: App (http://127.0.0.1:8010/) isolatedContext=subtitle-sync-verify\n15: App (http://127.0.0.1:8010/) [selected] isolatedContext=subtitle-sync-verify-2'
+            }
+          ],
+          closes: [{ pageId: 15 }]
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('close_page');
+      expect(res.reason).toContain('14');
+    });
+
+    it('blocks duplicate isolatedContext with stale [selected] marker when the second tab stays open', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'dup-ctx',
+              response: '14: App [selected] isolatedContext=dup-ctx'
+            },
+            {
+              ctx: 'dup-ctx',
+              response:
+                '## Pages\n14: App [selected] isolatedContext=dup-ctx\n15: App isolatedContext=dup-ctx'
+            }
+          ],
+          closes: [{ pageId: 14 }]
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('15');
+    });
+
+    it('blocks pageId reuse after close when the reopened tab is not closed again', () => {
+      const reopenSteps = [
+        ...makeMcpCall('close_page', { pageId: 14 }, 'Closed page 14'),
+        ...makeMcpCall(
+          'new_page',
+          { isolatedContext: 'reuse-ctx', url: 'http://127.0.0.1:8010/topology' },
+          '## Pages\n14: App [selected] isolatedContext=reuse-ctx'
+        )
+      ];
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'reuse-ctx',
+              response: '## Pages\n14: App [selected] isolatedContext=reuse-ctx'
+            }
+          ],
+          extraSteps: reopenSteps
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('14');
+    });
+
+    it('blocks argument-less close_page({}) from bypassing multiple open tabs', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-a',
+              response: '## Pages\n14: App [selected] isolatedContext=ctx-a'
+            },
+            {
+              ctx: 'ctx-b',
+              response:
+                '## Pages\n14: App isolatedContext=ctx-a\n15: App [selected] isolatedContext=ctx-b'
+            }
+          ],
+          closes: [{}]
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('14, 15');
+    });
+
+    it('blocks invalid pageId coercions for both parsed and unparsed new_page outputs', () => {
+      const invalidIds: readonly unknown[] = [
+        null,
+        '',
+        false,
+        'abc',
+        -1,
+        1.5,
+        '9007199254740992',
+        Number.MAX_SAFE_INTEGER + 1
+      ];
+      for (const badId of invalidIds) {
+        writeTranscript(
+          makeMultiTabTranscript(artifactDir, {
+            pages: [
+              {
+                ctx: 'ctx-parsed',
+                response: '## Pages\n14: App [selected] isolatedContext=ctx-parsed'
+              }
+            ],
+            closes: [{ pageId: badId }]
+          })
+        );
+        const parsedRes = runChecklistWrite();
+        expect(parsedRes.decision).toBe('deny');
+        expect(parsedRes.reason).toContain('14');
+      }
+
+      for (const badId of [null, 'abc', false, '9007199254740992']) {
+        writeTranscript(
+          makeMultiTabTranscript(artifactDir, {
+            pages: [{ ctx: 'ctx-unparsed', response: 'Page created' }],
+            closes: [{ pageId: badId }]
+          })
+        );
+        const unparsedRes = runChecklistWrite();
+        expect(unparsedRes.decision).toBe('deny');
+        expect(unparsedRes.reason).toContain('chrome-devtools/close_page for the verification tab');
+      }
+    });
+
+    it('blocks mixed parsed + unparsed new_page when only the parsed tab is closed', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-parsed',
+              response: '## Pages\n14: App [selected] isolatedContext=ctx-parsed'
+            },
+            { ctx: 'ctx-unparsed', response: 'Page created' }
+          ],
+          closes: [{ pageId: 14 }]
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('chrome-devtools/close_page for the verification tab');
+    });
+
+    it('blocks double-closing a parsed tab from consuming an open unparsed tab', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-parsed',
+              response: '## Pages\n14: App [selected] isolatedContext=ctx-parsed'
+            },
+            { ctx: 'ctx-unparsed', response: 'Page created' }
+          ],
+          closes: [{ pageId: 14 }, { pageId: 14 }]
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('chrome-devtools/close_page for the verification tab');
+    });
+
+    it('enforces exact isolatedContext token and ## Pages section boundaries', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-0',
+              response: '## Pages\n14: App [selected] isolatedContext=ctx-0'
+            },
+            {
+              ctx: 'ctx-1',
+              response: [
+                '## Pages',
+                '14: http://127.0.0.1/?isolatedContext=ctx-1',
+                '15: App my_isolatedContext=ctx-1',
+                '16: App isolatedContext=ctx-10',
+                '17: App isolatedContext=ctx-1-extra',
+                '## Other',
+                '18: App isolatedContext=ctx-1'
+              ].join('\n')
+            }
+          ],
+          closes: [{ pageId: 14 }]
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('chrome-devtools/close_page for the verification tab');
+    });
+
+    it('blocks unparsed new_page when no close_page is called', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [{ ctx: 'ctx-unparsed', response: 'Page created' }],
+          closes: []
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('chrome-devtools/close_page for the verification tab');
+    });
+
+    it('denies closing only a preexisting tab when a new isolatedContext tab stays open', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-2',
+              response:
+                '## Pages\n14: App isolatedContext=ctx-1\n15: App [selected] isolatedContext=ctx-2'
+            }
+          ],
+          closes: [{ pageId: 14 }]
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('15');
     });
   });
 
@@ -1027,20 +1331,19 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
         isComplete: false
       });
 
-      const validScript = [
+      const requiredMarkers: readonly string[] = [
         '[UI VERIFY GATE]',
         'inspectTranscriptBackwards',
         'detectModifiedUiFiles',
-        'LOGIN_SNAPSHOT_PATTERNS'
-      ].join('\n');
+        'LOGIN_SNAPSHOT_PATTERNS',
+        'extractNewPageId',
+        'handleClosePage',
+        'appendOpenTabFindings'
+      ];
+      const validScript = requiredMarkers.join('\n');
 
       // Script missing each required marker
-      for (const marker of [
-        '[UI VERIFY GATE]',
-        'inspectTranscriptBackwards',
-        'detectModifiedUiFiles',
-        'LOGIN_SNAPSHOT_PATTERNS'
-      ]) {
+      for (const marker of requiredMarkers) {
         fs.writeFileSync(scriptPath, validScript.replace(marker, 'MISSING'), 'utf8');
         const res = inspectUiVerifyHook(tempDir, '.agents');
         expect(res.scriptExists).toBe(true);
@@ -1114,6 +1417,109 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
         hookRegistered: true,
         isComplete: true
       });
+    });
+
+    it('allows multi-tab full close when all opened isolatedContext tabs are closed', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'subtitle-sync-verify',
+              response:
+                '## Pages\n14: App (http://127.0.0.1:8010/) [selected] isolatedContext=subtitle-sync-verify'
+            },
+            {
+              ctx: 'subtitle-sync-verify-2',
+              response:
+                '## Pages\n14: App (http://127.0.0.1:8010/) isolatedContext=subtitle-sync-verify\n15: App (http://127.0.0.1:8010/) [selected] isolatedContext=subtitle-sync-verify-2'
+            }
+          ],
+          closes: [{ pageId: 14 }, { pageId: 15 }]
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('allow');
+    });
+
+    it('resolves exact isolatedContext over a preexisting tab when closing the opened tab', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-2',
+              response:
+                '## Pages\n14: App isolatedContext=ctx-1\n15: App [selected] isolatedContext=ctx-2'
+            }
+          ],
+          closes: [{ pageId: 15 }]
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
+    });
+
+    it('resolves comma-adjacent exact token without [selected] over prefix collision', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-1',
+              response:
+                '## Pages\n14: App isolatedContext=ctx-10\n15: App isolatedContext=ctx-10,isolatedContext=ctx-1'
+            }
+          ],
+          closes: [{ pageId: 15 }]
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('allow');
+    });
+
+    it('allows reusing a closed tab ID to satisfy a later unparsed new_page', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-1',
+              response: '## Pages\n14: App [selected] isolatedContext=ctx-1'
+            }
+          ],
+          extraSteps: [
+            ...makeMcpCall('close_page', { pageId: 14 }, 'Closed page 14'),
+            ...makeMcpCall(
+              'new_page',
+              { isolatedContext: 'ctx-unparsed', url: 'http://127.0.0.1:8010/topology' },
+              'Page created'
+            )
+          ],
+          closes: [{ pageId: 14 }]
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
+    });
+
+    it('allows closing a single unparsed new_page with argument-less close_page({})', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [{ ctx: 'ctx-unparsed', response: 'Page created' }],
+          closes: [{}]
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
+    });
+
+    it('allows closing a parsed tab with a string integer pageId', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-str',
+              response: '## Pages\n6: App [selected] isolatedContext=ctx-str'
+            }
+          ],
+          closes: [{ pageId: '6' }]
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
     });
   });
 });
