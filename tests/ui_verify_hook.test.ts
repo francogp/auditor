@@ -983,6 +983,162 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
       expect(res.decision).toBe('deny');
       expect(res.reason).toContain('15');
     });
+
+    it('keeps blocking when list_pages confirms an isolatedContext tab is still open', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'app-verify',
+              response: '## Pages\n1: about:blank\n14: App [selected] isolatedContext=app-verify'
+            }
+          ],
+          extraSteps: makeMcpCall(
+            'list_pages',
+            {},
+            '## Pages\n1: about:blank\n14: App [selected] isolatedContext=app-verify'
+          ),
+          closes: []
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('14');
+    });
+
+    it('keeps blocking multi-tab partial close when close_page ## Pages still lists another open tab', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'ctx-a',
+              response: '## Pages\n1: about:blank\n14: App [selected] isolatedContext=ctx-a'
+            },
+            {
+              ctx: 'ctx-b',
+              response:
+                '## Pages\n1: about:blank\n14: App isolatedContext=ctx-a\n15: App [selected] isolatedContext=ctx-b'
+            }
+          ],
+          extraSteps: makeMcpCall(
+            'close_page',
+            { pageId: 15 },
+            'Note: page closed.\n## Pages\n1: about:blank\n14: App [selected] isolatedContext=ctx-a'
+          ),
+          closes: []
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('14');
+    });
+
+    it('keeps blocking unparsed new_page when list_pages still lists an isolatedContext tab', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [{ ctx: 'ctx-unparsed', response: 'Page created' }],
+          extraSteps: makeMcpCall(
+            'list_pages',
+            {},
+            '## Pages\n1: about:blank\n14: App isolatedContext=ctx-unparsed'
+          ),
+          closes: []
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('chrome-devtools/close_page for the verification tab');
+    });
+
+    it('does not clear open tabs on empty, malformed, or HTTP-error ## Pages sections', () => {
+      for (const tool of ['list_pages', 'close_page'] as const) {
+        const args = tool === 'close_page' ? { pageId: 99 } : {};
+        for (const payload of ['## Pages\n(no entries)', '## Pages\n500: Internal Server Error']) {
+          writeTranscript(
+            makeMultiTabTranscript(artifactDir, {
+              pages: [
+                {
+                  ctx: 'ctx-open',
+                  response: '## Pages\n1: about:blank\n14: App [selected] isolatedContext=ctx-open'
+                }
+              ],
+              extraSteps: makeMcpCall(tool, args, payload),
+              closes: []
+            })
+          );
+          const res = runChecklistWrite();
+          expect(res.decision).toBe('deny');
+          expect(res.reason).toContain('14');
+        }
+      }
+    });
+
+    it('blocks close_page from decrementing an unparsed tab when ## Pages still shows an isolatedContext tab', () => {
+      for (const closeArgs of [{ pageId: 1 }, {}]) {
+        writeTranscript(
+          makeMultiTabTranscript(artifactDir, {
+            pages: [{ ctx: 'ctx-a', response: 'Page created' }],
+            extraSteps: makeMcpCall(
+              'close_page',
+              closeArgs,
+              'Note: page closed.\n## Pages\n2: App [selected] isolatedContext=ctx-a'
+            ),
+            closes: []
+          })
+        );
+        const res = runChecklistWrite();
+        expect(res.decision).toBe('deny');
+        expect(res.reason).toContain('chrome-devtools/close_page for the verification tab');
+      }
+    });
+
+    it('blocks closing a pruned ghost tab 22 from consuming an open unparsed tab', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'old-verify',
+              response:
+                '## Pages\n1: about:blank\n22: Old App [selected] isolatedContext=old-verify'
+            },
+            { ctx: 'ctx-new', response: 'Page created' }
+          ],
+          extraSteps: makeMcpCall(
+            'close_page',
+            { pageId: 22 },
+            '## Pages\n1: about:blank\n2: New App [selected] isolatedContext=ctx-new'
+          ),
+          closes: []
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).not.toContain('22');
+      expect(res.reason).toContain('chrome-devtools/close_page for the verification tab');
+    });
+
+    it('prunes ghost tab 22 after restart but still blocks when live tab 2 stays open', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'old-verify',
+              response:
+                '## Pages\n1: about:blank\n22: Old App [selected] isolatedContext=old-verify'
+            },
+            {
+              ctx: 'fresh-verify',
+              response: '## Pages\n1: about:blank\n2: App [selected] isolatedContext=fresh-verify'
+            }
+          ],
+          closes: []
+        })
+      );
+      const res = runChecklistWrite();
+      expect(res.decision).toBe('deny');
+      expect(res.reason).toContain('2');
+      expect(res.reason).not.toContain('22');
+    });
   });
 
   describe('allowing (negative / clean) cases', () => {
@@ -1338,7 +1494,8 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
         'LOGIN_SNAPSHOT_PATTERNS',
         'extractNewPageId',
         'handleClosePage',
-        'appendOpenTabFindings'
+        'appendOpenTabFindings',
+        'reconcileLivePages'
       ];
       const validScript = requiredMarkers.join('\n');
 
@@ -1517,6 +1674,175 @@ describe('uiVerifyHook (PreToolUse UI Verify Gate)', () => {
             }
           ],
           closes: [{ pageId: '6' }]
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
+    });
+
+    it('allows exact c39d2646 regression: ghost tab 22 cleared after Chrome restart via list_pages + new_page + close_page', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'old-verify',
+              response:
+                '## Pages\n1: about:blank\n22: Old App [selected] isolatedContext=old-verify'
+            }
+          ],
+          extraSteps: [
+            ...makeMcpCall('list_pages', {}, '## Pages\n1: about:blank [selected]'),
+            ...makeMcpCall(
+              'new_page',
+              { isolatedContext: 'v290-verify', url: 'http://127.0.0.1:8010/topology' },
+              '## Pages\n1: about:blank\n2: App [selected] isolatedContext=v290-verify'
+            ),
+            ...makeMcpCall(
+              'close_page',
+              { pageId: 2 },
+              'Note: the previously selected page was closed. Page 1 is now selected.\n## Pages\n1: about:blank [selected]'
+            )
+          ],
+          closes: []
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
+    });
+
+    it('allows Chrome restart reconciled by new_page ## Pages alone (no list_pages, plain close_page)', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'old-verify',
+              response:
+                '## Pages\n1: about:blank\n22: Old App [selected] isolatedContext=old-verify'
+            },
+            {
+              ctx: 'fresh-ctx',
+              response: '## Pages\n1: about:blank\n2: App [selected] isolatedContext=fresh-ctx'
+            }
+          ],
+          extraSteps: makeMcpCall('close_page', { pageId: 2 }, 'Closed page 2'),
+          closes: []
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
+    });
+
+    it('allows Chrome restart reconciled by close_page ## Pages alone (including unparsed new_page)', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'old-verify',
+              response:
+                '## Pages\n1: about:blank\n22: Old App [selected] isolatedContext=old-verify'
+            },
+            {
+              ctx: 'unparsed-ctx',
+              response: 'Page created'
+            }
+          ],
+          extraSteps: makeMcpCall(
+            'close_page',
+            { pageId: 2 },
+            'Note: the previously selected page was closed.\n## Pages\n1: about:blank [selected]'
+          ),
+          closes: []
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
+    });
+
+    it('allows Chrome restart with recycled pageId (same id 2, new isolatedContext, plain close_page)', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'old',
+              response: '## Pages\n1: about:blank\n2: Old App [selected] isolatedContext=old'
+            },
+            {
+              ctx: 'new',
+              response: '## Pages\n1: about:blank\n2: New App [selected] isolatedContext=new'
+            }
+          ],
+          extraSteps: makeMcpCall('close_page', { pageId: 2 }, 'Closed page 2'),
+          closes: []
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
+    });
+
+    it('allows manual tab close or crash confirmed by list_pages with zero isolatedContext tabs', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'manual-ctx',
+              response: '## Pages\n1: about:blank\n22: App [selected] isolatedContext=manual-ctx'
+            }
+          ],
+          extraSteps: makeMcpCall('list_pages', {}, '## Pages\n1: about:blank [selected]'),
+          closes: []
+        })
+      );
+      expect(runChecklistWrite().decision).toBe('allow');
+    });
+
+    it('prunes ghost tab 22 via select_page while keeping unparsed live tab blocking until closed', () => {
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'old-verify',
+              response:
+                '## Pages\n1: about:blank\n22: Old App [selected] isolatedContext=old-verify'
+            }
+          ],
+          extraSteps: [
+            ...makeMcpCall(
+              'new_page',
+              { isolatedContext: 'v290-verify', url: 'http://127.0.0.1:8010/topology' },
+              'Page created'
+            ),
+            ...makeMcpCall(
+              'select_page',
+              { pageId: 2 },
+              '## Pages\n1: about:blank\n2: App [selected] isolatedContext=v290-verify'
+            )
+          ],
+          closes: []
+        })
+      );
+      const stillOpen = runChecklistWrite();
+      expect(stillOpen.decision).toBe('deny');
+      expect(stillOpen.reason).not.toContain('22');
+      expect(stillOpen.reason).toContain('chrome-devtools/close_page for the verification tab');
+
+      writeTranscript(
+        makeMultiTabTranscript(artifactDir, {
+          pages: [
+            {
+              ctx: 'old-verify',
+              response:
+                '## Pages\n1: about:blank\n22: Old App [selected] isolatedContext=old-verify'
+            }
+          ],
+          extraSteps: [
+            ...makeMcpCall(
+              'new_page',
+              { isolatedContext: 'v290-verify', url: 'http://127.0.0.1:8010/topology' },
+              'Page created'
+            ),
+            ...makeMcpCall(
+              'select_page',
+              { pageId: 2 },
+              '## Pages\n1: about:blank\n2: App [selected] isolatedContext=v290-verify'
+            ),
+            ...makeMcpCall('close_page', { pageId: 2 }, '## Pages\n1: about:blank [selected]')
+          ],
+          closes: []
         })
       );
       expect(runChecklistWrite().decision).toBe('allow');

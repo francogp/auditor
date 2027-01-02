@@ -415,6 +415,7 @@ const DIGITS_ONLY_RE = /^\d+$/;
 const PAGES_HEADER_RE = /^\s*##\s+Pages\b/i;
 const SECTION_HEADER_RE = /^\s*##\s+/;
 const PAGE_LINE_RE = /^\s*(\d+):\s+(.*)$/;
+const LIVE_PAGE_ENTRY_RE = /(?:about:|https?:\/\/|chrome:|data:|file:|view-source:|isolatedContext=)/i;
 const ISOLATED_CONTEXT_TOKEN_RE = /(?:^|[\s,(\[])isolatedContext=([^\s,)\]]+)(?=[\s,)\]]|$)/g;
 const SELECTED_TAB_RE = /(?:^|\s)\[selected\](?=\s|$)/;
 
@@ -427,9 +428,11 @@ function parsePageId(raw) {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
-function findPagesSectionRange(lines) {
+function findPagesSectionRange(lines, fallbackToFull = true) {
   const pagesHeaderIdx = lines.findIndex((line) => PAGES_HEADER_RE.test(line));
-  if (pagesHeaderIdx < 0) return { startIdx: 0, endIdx: lines.length };
+  if (pagesHeaderIdx < 0) {
+    return fallbackToFull ? { startIdx: 0, endIdx: lines.length } : null;
+  }
   const startIdx = pagesHeaderIdx + 1;
   for (let i = startIdx; i < lines.length; i++) {
     if (SECTION_HEADER_RE.test(lines[i])) return { startIdx, endIdx: i };
@@ -437,16 +440,68 @@ function findPagesSectionRange(lines) {
   return { startIdx, endIdx: lines.length };
 }
 
-function hasExactIsolatedContext(pageEntry, isolatedContext) {
+function collectIsolatedContexts(pageEntry) {
+  const contexts = new Set();
   ISOLATED_CONTEXT_TOKEN_RE.lastIndex = 0;
   let tokenMatch;
   while ((tokenMatch = ISOLATED_CONTEXT_TOKEN_RE.exec(pageEntry)) !== null) {
-    if (tokenMatch[1] === isolatedContext) return true;
+    contexts.add(tokenMatch[1]);
   }
-  return false;
+  return contexts;
 }
 
-function extractNewPageId(resContent, isolatedContext, openPageIds) {
+function hasExactIsolatedContext(pageEntry, isolatedContext) {
+  return collectIsolatedContexts(pageEntry).has(isolatedContext);
+}
+
+function parseLivePagesSection(resContent) {
+  if (!resContent) return null;
+  const lines = resContent.split(/\r?\n/);
+  const range = findPagesSectionRange(lines, false);
+  if (!range) return null;
+  const livePages = new Map();
+  let hasAnyIsolatedContext = false;
+  for (let i = range.startIdx; i < range.endIdx; i++) {
+    const lineMatch = lines[i].match(PAGE_LINE_RE);
+    if (!lineMatch) continue;
+    const pageId = parsePageId(lineMatch[1]);
+    if (pageId === null) continue;
+    const pageEntry = lineMatch[2];
+    if (!LIVE_PAGE_ENTRY_RE.test(pageEntry)) continue;
+    const contexts = collectIsolatedContexts(pageEntry);
+    if (contexts.size > 0) hasAnyIsolatedContext = true;
+    livePages.set(pageId, contexts);
+  }
+  if (livePages.size === 0) return null;
+  return { livePages, hasAnyIsolatedContext };
+}
+
+function reconcileLiveSnapshot(snapshot, tabState) {
+  if (!snapshot) return;
+  if (!snapshot.hasAnyIsolatedContext) {
+    tabState.openPages.clear();
+    tabState.unparsedNewPageCount = 0;
+    tabState.closedSinceLastUnparsed.clear();
+    return;
+  }
+  for (const [pageId, recordedCtx] of tabState.openPages) {
+    const liveContexts = snapshot.livePages.get(pageId);
+    if (!liveContexts || (liveContexts.size > 0 && !liveContexts.has(recordedCtx))) {
+      tabState.openPages.delete(pageId);
+    }
+  }
+}
+
+function reconcileLivePages(resContent, tabState) {
+  reconcileLiveSnapshot(parseLivePagesSection(resContent), tabState);
+}
+
+function deleteOpenPage(tabState, pageId) {
+  tabState.openPages.delete(pageId);
+  tabState.closedSinceLastUnparsed.add(pageId);
+}
+
+function extractNewPageId(resContent, isolatedContext, openPages) {
   if (!resContent || !isolatedContext) return null;
   const lines = resContent.split(/\r?\n/);
   const { startIdx, endIdx } = findPagesSectionRange(lines);
@@ -456,7 +511,7 @@ function extractNewPageId(resContent, isolatedContext, openPageIds) {
     const lineMatch = lines[i].match(PAGE_LINE_RE);
     if (!lineMatch) continue;
     const pageId = parsePageId(lineMatch[1]);
-    if (pageId === null || openPageIds.has(pageId)) continue;
+    if (pageId === null || openPages.has(pageId)) continue;
     const pageEntry = lineMatch[2];
     if (!hasExactIsolatedContext(pageEntry, isolatedContext)) continue;
     lastMatchingNewPageId = pageId;
@@ -466,9 +521,9 @@ function extractNewPageId(resContent, isolatedContext, openPageIds) {
 }
 
 function recordNewPage(resContent, isolatedContext, tabState) {
-  const pageId = extractNewPageId(resContent, isolatedContext, tabState.openPageIds);
+  const pageId = extractNewPageId(resContent, isolatedContext, tabState.openPages);
   if (pageId !== null) {
-    tabState.openPageIds.add(pageId);
+    tabState.openPages.set(pageId, isolatedContext);
     tabState.closedSinceLastUnparsed.delete(pageId);
     return;
   }
@@ -483,9 +538,8 @@ function handleClosePage(mcpArgs, tabState) {
   }
   const pageId = parsePageId(mcpArgs.pageId);
   if (pageId === null) return;
-  if (tabState.openPageIds.has(pageId)) {
-    tabState.openPageIds.delete(pageId);
-    tabState.closedSinceLastUnparsed.add(pageId);
+  if (tabState.openPages.has(pageId)) {
+    deleteOpenPage(tabState, pageId);
     return;
   }
   if (tabState.unparsedNewPageCount > 0 && !tabState.closedSinceLastUnparsed.has(pageId)) {
@@ -495,10 +549,10 @@ function handleClosePage(mcpArgs, tabState) {
 }
 
 function appendOpenTabFindings(tabState, missing) {
-  if (tabState.openPageIds.size > 0) {
+  if (tabState.openPages.size > 0) {
     missing.push(
       'chrome-devtools/close_page for open verification tab(s): ' +
-        [...tabState.openPageIds].join(', ')
+        [...tabState.openPages.keys()].join(', ')
     );
   }
   if (tabState.unparsedNewPageCount > 0) {
@@ -528,7 +582,7 @@ function inspectTranscriptBackwards(transcriptPath) {
   let skillRead = false;
   let newPageSeen = false;
   const tabState = {
-    openPageIds: new Set(),
+    openPages: new Map(),
     closedSinceLastUnparsed: new Set(),
     unparsedNewPageCount: 0
   };
@@ -581,8 +635,12 @@ function inspectTranscriptBackwards(transcriptPath) {
           const mcpArgsRaw = unwrapTranscriptArg(tc.args?.Arguments ?? {});
           const mcpArgs = mcpArgsRaw && typeof mcpArgsRaw === 'object' ? mcpArgsRaw : {};
           if (server === 'chrome-devtools') {
-            if (tool === 'new_page' && typeof mcpArgs.isolatedContext === 'string') {
-              const isolatedContext = mcpArgs.isolatedContext.trim();
+            if (tool === 'new_page') {
+              const isolatedContext =
+                typeof mcpArgs.isolatedContext === 'string' ? mcpArgs.isolatedContext.trim() : '';
+              if (newPageSeen) {
+                reconcileLivePages(resContent, tabState);
+              }
               if (isolatedContext) {
                 newPageSeen = true;
                 recordNewPage(resContent, isolatedContext, tabState);
@@ -614,7 +672,18 @@ function inspectTranscriptBackwards(transcriptPath) {
             } else if (tool === 'list_network_requests' && newPageSeen) {
               networkAfterNewPage = true;
             } else if (tool === 'close_page' && newPageSeen) {
-              handleClosePage(mcpArgs, tabState);
+              const snapshot = parseLivePagesSection(resContent);
+              if (snapshot?.hasAnyIsolatedContext) {
+                const pageId = parsePageId(mcpArgs.pageId);
+                if (pageId !== null && tabState.openPages.has(pageId)) {
+                  deleteOpenPage(tabState, pageId);
+                }
+              } else {
+                handleClosePage(mcpArgs, tabState);
+              }
+              reconcileLiveSnapshot(snapshot, tabState);
+            } else if ((tool === 'list_pages' || tool === 'select_page') && newPageSeen) {
+              reconcileLivePages(resContent, tabState);
             } else if (
               pendingLoginSnapshotIdx >= 0 &&
               (tool === 'fill' || tool === 'fill_form' || tool === 'click' || tool === 'press_key' || tool === 'navigate_page')
