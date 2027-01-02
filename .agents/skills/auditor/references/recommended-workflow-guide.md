@@ -4,7 +4,7 @@ Cross-repository standard reusable across development repositories (reference im
 
 > [!NOTE]
 > Sections **1, 2, and 5** apply to any Git repository. Sections **3 and 7** (web frontend) and **4 / 6** (`@francogp/auditor`) are **optional depending on the project stack**.
-> If a repo uses `@francogp/auditor` with `documentation.language: 'en'` and wants to keep `PROTOCOLO.md` in Spanish at the root, declare `documentation.languageExemptions: ['PROTOCOLO.md']` and approve the `RELAX-<8hex>` code requested by the *Config Ratchet*.
+> If a repo uses `@francogp/auditor` with `documentation.language: 'en'` and wants to keep `PROTOCOLO.md` in Spanish at the root, declare `documentation.languageExemptions: ['PROTOCOLO.md']` and approve the `RELAX-<8hex>` code requested by the _Config Ratchet_.
 
 ---
 
@@ -15,7 +15,7 @@ Cross-repository standard reusable across development repositories (reference im
 
 ### Stage 1 — How to Prepare a Work Plan (includes `/egm-*` order)
 
-The **EGM** (*Elephant & Goldfish Model*) separates two contexts:
+The **EGM** (_Elephant & Goldfish Model_) separates two contexts:
 
 - **Elephant (persistent context):** the main conversation that remembers decisions and history.
 - **Goldfish (clean context):** fresh reviewer subagents without prior history to detect gaps, ambiguities, or drift without bias.
@@ -35,24 +35,24 @@ flowchart TD
     end
 ```
 
-| Order | Skill | Purpose | How to use |
-| :---: | :--- | :--- | :--- |
-| **1a** | `/deep-research` | Gather verifiable evidence from the codebase, documentation, and external sources in parallel. | Run at the start when data, precedents, or technical context are missing. |
-| **1b** | `/egm-brainstorm` · `/brainstorming` | Turn an idea into a conceptual brief / RFC while exploring alternatives. | Run once initial context is gathered and the approach needs framing. |
-| **1c** | `/grill-me` (`/grilling`) | Interactive interview (in rounds of questions with recommended answers) to resolve decisions and ambiguities. | Run before drafting the final plan to confirm complete alignment. |
-| **1d** | `/egm-draft` · `/plan` | Draft the design document or technical plan section by section. | Run once requirements and solution approach are aligned. |
-| **1e** | `/egm-review` → `/egm-resolve` | 5-stage Goldfish review (*Zoom Out*, *Comprehension*, *Design Critique*, *Intermediate Zoom Out*, *Implementation Readiness*) and finding triage/fixes (`PROPOSE FIX`, `CONTEST`, `ESCALATE`, `DECLINE`). | Manual only for standalone docs/plans; normal development automates it via `/fix-implementation-loop` (Stage 2). |
-| **Optional** | `/egm-review-loop` | Run automated adversarial review and remediation cycles on docs, READMEs, or plans. | Useful to audit and polish an existing document in a loop until clean. |
+|    Order     | Skill                                | Purpose                                                                                                                                                                                                   | How to use                                                                                                       |
+| :----------: | :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
+|    **1a**    | `/deep-research`                     | Gather verifiable evidence from the codebase, documentation, and external sources in parallel.                                                                                                            | Run at the start when data, precedents, or technical context are missing.                                        |
+|    **1b**    | `/egm-brainstorm` · `/brainstorming` | Turn an idea into a conceptual brief / RFC while exploring alternatives.                                                                                                                                  | Run once initial context is gathered and the approach needs framing.                                             |
+|    **1c**    | `/grill-me` (`/grilling`)            | Interactive interview (in rounds of questions with recommended answers) to resolve decisions and ambiguities.                                                                                             | Run before drafting the final plan to confirm complete alignment.                                                |
+|    **1d**    | `/egm-draft` · `/plan`               | Draft the design document or technical plan section by section.                                                                                                                                           | Run once requirements and solution approach are aligned.                                                         |
+|    **1e**    | `/egm-review` → `/egm-resolve`       | 5-stage Goldfish review (_Zoom Out_, _Comprehension_, _Design Critique_, _Intermediate Zoom Out_, _Implementation Readiness_) and finding triage/fixes (`PROPOSE FIX`, `CONTEST`, `ESCALATE`, `DECLINE`). | Manual only for standalone docs/plans; normal development automates it via `/fix-implementation-loop` (Stage 2). |
+| **Optional** | `/egm-review-loop`                   | Run automated adversarial review and remediation cycles on docs, READMEs, or plans.                                                                                                                       | Useful to audit and polish an existing document in a loop until clean.                                           |
 
 > [!TIP]
 > After drafting the plan (`/egm-draft` / `/plan`), do not run `/egm-review` + `/egm-resolve` manually: run **`/execute-plan-loop`** (or **`/fix-implementation-loop`**), which orchestrates `/egm-review-loop` with `auto accept` until `0` recommendations remain.
 
 #### Documentation Maintenance (`/egm-*`)
 
-| Skill | Purpose | When to use |
-| :--- | :--- | :--- |
-| `/egm-bootstrap` | Generate directory `README.md` files across a repository subtree. | When adding new modules or folders without a doc index. |
-| `/egm-drift-report` | Detect drift between design docs / `README.md` and actual code. | Periodically or after major structural changes. |
+| Skill               | Purpose                                                           | When to use                                             |
+| :------------------ | :---------------------------------------------------------------- | :------------------------------------------------------ |
+| `/egm-bootstrap`    | Generate directory `README.md` files across a repository subtree. | When adding new modules or folders without a doc index. |
+| `/egm-drift-report` | Detect drift between design docs / `README.md` and actual code.   | Periodically or after major structural changes.         |
 
 ### Stages 2 to 4 — End-to-End Execution (`/execute-plan-loop`)
 
@@ -74,12 +74,12 @@ flowchart TD
     P --> F
 ```
 
-| Stage | Skill / Command | What it orchestrates internally | What it recommends at completion |
-| :---: | :--- | :--- | :--- |
-| **1** | `/deep-research`, `/brainstorming`, `/egm-brainstorm`, `/grill-me` (`/grilling`), `/egm-draft`, `/plan` | Data research, conceptual design, decision interview, and plan drafting | **`/execute-plan-loop`** (or **`/fix-implementation-loop`**) |
-| **2** | `/fix-implementation-loop` | `/egm-review-loop` cycles with `auto accept` until `0` recommendations remain | **`/implementation-loop`** (against the hardened plan) |
-| **3** | `/implementation-loop` | Full plan implementation → `/code-review-loop` → `/debug-optimize-loop` (if UI changed) | **`/safe-commit-loop`** |
-| **4** | `/safe-commit-loop` | Full `/safe-commit` (`auditor:setup` → tests + `build` → auto-accepted `learn-with-docs` → commit/tag) → `git push` *(optional in `/execute-plan-loop`)* | *(Workflow complete)* |
+| Stage | Skill / Command                                                                                         | What it orchestrates internally                                                                                                                          | What it recommends at completion                             |
+| :---: | :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |
+| **1** | `/deep-research`, `/brainstorming`, `/egm-brainstorm`, `/grill-me` (`/grilling`), `/egm-draft`, `/plan` | Data research, conceptual design, decision interview, and plan drafting                                                                                  | **`/execute-plan-loop`** (or **`/fix-implementation-loop`**) |
+| **2** | `/fix-implementation-loop`                                                                              | `/egm-review-loop` cycles with `auto accept` until `0` recommendations remain                                                                            | **`/implementation-loop`** (against the hardened plan)       |
+| **3** | `/implementation-loop`                                                                                  | Full plan implementation → `/code-review-loop` → `/debug-optimize-loop` (if UI changed)                                                                  | **`/safe-commit-loop`**                                      |
+| **4** | `/safe-commit-loop`                                                                                     | Full `/safe-commit` (`auditor:setup` → tests + `build` → auto-accepted `learn-with-docs` → commit/tag) → `git push` _(optional in `/execute-plan-loop`)_ | _(Workflow complete)_                                        |
 
 - **Standalone invocations:** when `/code-review-loop` runs standalone and closes clean, it recommends `/debug-optimize-loop` (if the project has a web UI and UI/client code changed) or `/safe-commit-loop`; when `/debug-optimize-loop` runs standalone and closes with `STOP`, it recommends `/safe-commit-loop`.
 
@@ -102,18 +102,18 @@ flowchart LR
 > [!NOTE]
 > `/code-review`, `/code-review-loop`, and `/debug-optimize-loop` are internal building blocks orchestrated by **`/implementation-loop`**. Use them standalone only for targeted audits of already-written changes.
 
-| Skill | Purpose | When to use |
-| :--- | :--- | :--- |
-| `/implementation-loop` | Executes the ready implementation plan (or asks which document to implement if unspecified), actively invokes `/code-review-loop` over all implemented changes, then `/debug-optimize-loop` over specified sectors or all modified graphical interfaces by default, and delivers a single topic-separated final report. | Moving from an approved plan to finished code ready to commit. |
-| `/code-review` | Reviews the diff since a fixed point (default `HEAD`) along two parallel axes: **Standards** (repo standards + Fowler smells) and **Spec** (plan or issue fidelity). | After implementing a feature or fix before committing (or when a single pass is needed). |
-| `/code-review-loop` | Runs repeated `/code-review` + fix + quick verification cycles until both axes report **0 findings** (max 5 iterations). | When code is already implemented and you want a clean diff without manual iteration. |
-| `/debug-optimize-loop` | Verifies initial load (`reload: true`) and live interaction (`reload: false`) via Chrome DevTools MCP after a fresh build and auth gate. | When web UI changed and you want step-by-step performance/visual verification. |
-| `/safe-commit` | Full certified commit pipeline (`auditor:setup` → tests + `build` → manual approval of `learn-with-docs` → commit/tag, **without** automatic `git push`). | When you want to review `learning_proposal.md` manually and push yourself later. |
-| `/safe-commit-loop` | Same as `/safe-commit`, but auto-accepts `learning_proposal.md` and runs `git push` automatically after the certified commit succeeds. | When you want to close the full flow in one step (`commit` + `tag` + `push`). |
+| Skill                  | Purpose                                                                                                                                                                                                                                                                                                                 | When to use                                                                              |
+| :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| `/implementation-loop` | Executes the ready implementation plan (or asks which document to implement if unspecified), actively invokes `/code-review-loop` over all implemented changes, then `/debug-optimize-loop` over specified sectors or all modified graphical interfaces by default, and delivers a single topic-separated final report. | Moving from an approved plan to finished code ready to commit.                           |
+| `/code-review`         | Reviews the diff since a fixed point (default `HEAD`) along two parallel axes: **Standards** (repo standards + Fowler smells) and **Spec** (plan or issue fidelity).                                                                                                                                                    | After implementing a feature or fix before committing (or when a single pass is needed). |
+| `/code-review-loop`    | Runs repeated `/code-review` + fix + quick verification cycles until both axes report **0 findings** (max 5 iterations).                                                                                                                                                                                                | When code is already implemented and you want a clean diff without manual iteration.     |
+| `/debug-optimize-loop` | Verifies initial load (`reload: true`) and live interaction (`reload: false`) via Chrome DevTools MCP after a fresh build and auth gate.                                                                                                                                                                                | When web UI changed and you want step-by-step performance/visual verification.           |
+| `/safe-commit`         | Full certified commit pipeline (`auditor:setup` → tests + `build` → manual approval of `learn-with-docs` → commit/tag, **without** automatic `git push`).                                                                                                                                                               | When you want to review `learning_proposal.md` manually and push yourself later.         |
+| `/safe-commit-loop`    | Same as `/safe-commit`, but auto-accepts `learning_proposal.md` and runs `git push` automatically after the certified commit succeeds.                                                                                                                                                                                  | When you want to close the full flow in one step (`commit` + `tag` + `push`).            |
 
 ---
 
-## 3. Web & UI Modernization (`/modern-web-guidance`) *(web frontend projects only)*
+## 3. Web & UI Modernization (`/modern-web-guidance`) _(web frontend projects only)_
 
 ```mermaid
 flowchart LR
@@ -125,7 +125,7 @@ flowchart LR
     G --> D
 ```
 
-Applies **only** to projects with client-side HTML, CSS, or JS (modals, `<dialog>`, popovers, tables, *dark mode*, accessibility, CWV, sanitization, dates/timezones, animations).
+Applies **only** to projects with client-side HTML, CSS, or JS (modals, `<dialog>`, popovers, tables, _dark mode_, accessibility, CWV, sanitization, dates/timezones, animations).
 
 - **When starting a UI/CSS task:** search the specific guide before writing code or adding dependencies.
 - **When auditing/modernizing existing code:** run `legacy-scan` and turn applicable improvements into a `/plan`.
@@ -133,7 +133,7 @@ Applies **only** to projects with client-side HTML, CSS, or JS (modals, `<dialog
 
 ---
 
-## 4. Governance & Proactive Improvements with `/auditor` *(`@francogp/auditor` repos only)*
+## 4. Governance & Proactive Improvements with `/auditor` _(`@francogp/auditor` repos only)_
 
 ### Updating `@francogp/auditor` and skills
 
@@ -154,10 +154,10 @@ flowchart LR
     F --> A
 ```
 
-- **Harden configuration (*Config Ratchet*):** `npm run auditor:config` / `npm run auditor:config diff` (compare `.auditor/audit.config.ts` against defaults before `apply`).
+- **Harden configuration (_Config Ratchet_):** `npm run auditor:config` / `npm run auditor:config diff` (compare `.auditor/audit.config.ts` against defaults before `apply`).
 - **Reviews and test quality (opt-in):**
-  - `npm run auditor:review` — Architectural brief of recent changes (`fallow audit --brief`, `schema_version: 2`: coupling, public contracts, *blast radius*).
-  - `npm run auditor:mutation` — Mutation testing (opt-in, never inside `auditor:lint` / `auditor` / `auditor:full`; preview with `--plan` first and delegate weak assertions to `/fallow-mutation`). See [fallow-mutation-guide.md](./fallow-mutation-guide.md).
+  - `npm run auditor:review` — Architectural brief of recent changes (`fallow audit --brief`, `schema_version: 2`: coupling, public contracts, _blast radius_).
+  - `npm run auditor:mutation` — Mutation testing (opt-in, never inside `auditor:lint` / `auditor` / `auditor:full`; preview with `--plan` first and delegate weak assertions to `/fallow-mutation`). Both `auditor:mutation` and `auditor:fallow:mutation` are injected into `package.json` only when `fallow.mutation.enabled` is not `false` in `.auditor/audit.config.ts`. See [fallow-mutation-guide.md](./fallow-mutation-guide.md).
   - `npm run auditor:dependencies` — Library minimum floors and upgrade opportunities.
 - **Interactive refactor engines (`discover` → `inspect` → `apply`):** `auditor:dupes`, `auditor:magic`, `auditor:motion`, `auditor:o1`, `auditor:types`, `auditor:domain`, `auditor:hygiene`.
 - **Golden rule:** never edit satellite files (`.fallowrc.json`, `vite.config.ts`, `.stylelintrc.json`, `tsconfig.json`) or `node_modules/` by hand; every approved change goes into `.auditor/audit.config.ts` and is synchronized with `npm run auditor:fix`.
@@ -187,7 +187,7 @@ git reset HEAD --hard && git clean -fd && git pull
 
 ---
 
-## 6. Installing & Updating `@francogp/auditor` *(`@francogp/auditor` repos with `setup-*` scripts only)*
+## 6. Installing & Updating `@francogp/auditor` _(`@francogp/auditor` repos with `setup-*` scripts only)_
 
 ```mermaid
 flowchart LR
@@ -225,7 +225,7 @@ npm run auditor
 
 ---
 
-## 7. Web Debugging & Performance with `/chrome-devtools` (`chrome-devtools-mcp`) *(web frontend projects only)*
+## 7. Web Debugging & Performance with `/chrome-devtools` (`chrome-devtools-mcp`) _(web frontend projects only)_
 
 > [!IMPORTANT]
 > The `chrome-devtools-plugin` plugin **only** installs `skills/` (`plugin.json` + `skills/`) and does **not** include `mcp_config.json`. For `/chrome-devtools`, `/debug-optimize-lcp`, `/a11y-debugging`, `/cookie-debugging`, and `/memory-leak-debugging` to work, declare the MCP server manually in `~/.gemini/config/mcp_config.json`.
@@ -255,7 +255,8 @@ npm run auditor
    }
    ```
 
-   *(On Windows the path is `C:\Users\<User>\.gemini\config\mcp_config.json`.)*
+   _(On Windows the path is `C:\Users\<User>\.gemini\config\mcp_config.json`.)_
+
 2. **Optional — `--autoConnect` for authenticated sessions only:** if you need to inspect an already-open session in your primary Chrome (144+), enable **Allow remote debugging for this browser instance** at `chrome://inspect/#remote-debugging` and add `--autoConnect` (accepting the Chrome permission prompt and potential collision if Antigravity's internal browser also uses `--autoConnect`).
 3. **Restart/reload Antigravity** (or start a new session) so it discovers the MCP tools (`list_pages`, `navigate_page`, `performance_start_trace`, `performance_analyze_insight`, `list_network_requests`, `lighthouse_audit`, etc.) and verify with `list_pages`.
 

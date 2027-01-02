@@ -76,19 +76,19 @@ export default defineAuditConfig({
 
 ## 3. CLI Command Options & Flags
 
-| Flag / Option     | Description                                                                           | Example Usage                                        |
-| :---------------- | :------------------------------------------------------------------------------------ | :--------------------------------------------------- |
-| `run`             | Runs the test suite with coverage before analyzing.                                   | `npm run auditor:coverage run`                       |
-| `check`           | Quality Gate: Exits with code `1` if overall statements coverage is below threshold.  | `npm run auditor:coverage check`                     |
-| `threshold=<N>`   | Sets custom target coverage threshold percentage (default: `80`). Alias: `min=<N>`.   | `npm run auditor:coverage threshold=85`              |
-| `dir=<path>`      | Filters directory breakdown and file listings to a specific subsystem prefix.         | `npm run auditor:coverage dir=src/core`              |
-| `file=<path>`     | Displays detailed file metrics and exact uncovered line ranges.                       | `npm run auditor:coverage file=src/core/math.ts`     |
-| `below`           | Displays only files whose statements coverage is below the threshold.                 | `npm run auditor:coverage below`                     |
-| `zero`            | Displays only files with 0% test coverage.                                            | `npm run auditor:coverage zero`                      |
-| `untracked`       | Identifies files existing on disk in `roots` that were never executed in tests.       | `npm run auditor:coverage untracked`                 |
-| `hotspots`        | Correlates Fallow cognitive complexity with lack of tests to prioritize risk.         | `npm run auditor:coverage hotspots`                  |
-| `top=<N>`         | Limits the number of rows rendered in detailed tables (default: `20`).                | `npm run auditor:coverage below top=50`              |
-| `json`            | Outputs machine-readable JSON for CI integration or programmatic scripts.             | `npm run auditor:coverage json`                      |
+| Flag / Option   | Description                                                                          | Example Usage                                    |
+| :-------------- | :----------------------------------------------------------------------------------- | :----------------------------------------------- |
+| `run`           | Runs the test suite with coverage before analyzing.                                  | `npm run auditor:coverage run`                   |
+| `check`         | Quality Gate: Exits with code `1` if overall statements coverage is below threshold. | `npm run auditor:coverage check`                 |
+| `threshold=<N>` | Sets custom target coverage threshold percentage (default: `80`). Alias: `min=<N>`.  | `npm run auditor:coverage threshold=85`          |
+| `dir=<path>`    | Filters directory breakdown and file listings to a specific subsystem prefix.        | `npm run auditor:coverage dir=src/core`          |
+| `file=<path>`   | Displays detailed file metrics and exact uncovered line ranges.                      | `npm run auditor:coverage file=src/core/math.ts` |
+| `below`         | Displays only files whose statements coverage is below the threshold.                | `npm run auditor:coverage below`                 |
+| `zero`          | Displays only files with 0% test coverage.                                           | `npm run auditor:coverage zero`                  |
+| `untracked`     | Identifies files existing on disk in `roots` that were never executed in tests.      | `npm run auditor:coverage untracked`             |
+| `hotspots`      | Correlates Fallow cognitive complexity with lack of tests to prioritize risk.        | `npm run auditor:coverage hotspots`              |
+| `top=<N>`       | Limits the number of rows rendered in detailed tables (default: `20`).               | `npm run auditor:coverage below top=50`          |
+| `json`          | Outputs machine-readable JSON for CI integration or programmatic scripts.            | `npm run auditor:coverage json`                  |
 
 ---
 

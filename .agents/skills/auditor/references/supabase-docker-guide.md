@@ -96,33 +96,33 @@ export default defineAuditConfig({
 
 ### Responsibility Boundary: `auditor-supabase` vs. Host Project Scripts
 
-| Concern | Owned by `@francogp/auditor/supabase` | Owned by Host Project |
-| :--- | :--- | :--- |
-| Upstream `docker/` clone, `Dockerfile`, Envoy/PostgREST/Postgres AST | Yes (`clone`, `generate`, `build`, `publish`) | Optional `customComposeOverlay` / `extraEnvVars` |
-| Stack lifecycle (`up`, `down`, `restart`, `status`, `upgrade-pg`) | Yes | Domain wrappers (`run_dev.ts`, `deploy-*.sh`) |
-| Idempotent SQL migration sync & transactional pre-flight | Yes (`migrate`, `-v ON_ERROR_STOP=1`, combined `BEGIN...ROLLBACK`, `supabase_admin` bootstrap, `postMigrateSql`) | Ephemeral schema/RLS domain tests (`test:migrations`) |
-| Server `.env` inventory, key generation & `local.env` | Yes (`add-server`, `generate`) | App-specific outputs via `postGenerateCommand` (e.g. `servers:configure`) & `auth:sync` |
+| Concern                                                              | Owned by `@francogp/auditor/supabase`                                                                            | Owned by Host Project                                                                   |
+| :------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
+| Upstream `docker/` clone, `Dockerfile`, Envoy/PostgREST/Postgres AST | Yes (`clone`, `generate`, `build`, `publish`)                                                                    | Optional `customComposeOverlay` / `extraEnvVars`                                        |
+| Stack lifecycle (`up`, `down`, `restart`, `status`, `upgrade-pg`)    | Yes                                                                                                              | Domain wrappers (`run_dev.ts`, `deploy-*.sh`)                                           |
+| Idempotent SQL migration sync & transactional pre-flight             | Yes (`migrate`, `-v ON_ERROR_STOP=1`, combined `BEGIN...ROLLBACK`, `supabase_admin` bootstrap, `postMigrateSql`) | Ephemeral schema/RLS domain tests (`test:migrations`)                                   |
+| Server `.env` inventory, key generation & `local.env`                | Yes (`add-server`, `generate`)                                                                                   | App-specific outputs via `postGenerateCommand` (e.g. `servers:configure`) & `auth:sync` |
 
 ---
 
 ## 3. CLI Commands (`auditor-supabase` / `npm run auditor:supabase`)
 
-| Command | Flags | Profiles | Action |
-| :--- | :--- | :--- | :--- |
-| `clone` | `--ref <tag>` | `remote`, `localFull` | Cleanly clones `upstreamRef` `docker` dir and generates `Dockerfile`. |
-| `generate` | `--profile <name>` | All | Generates compose, nginx, and per-server `.env` files + fail-loud checks. |
-| `add-server` | `--name <srv> [--non-interactive]` | `remote` | Registers/updates a server block in master `.env` using Upstream-First keys. |
-| `list` | `--json` | `remote` | Lists configured servers from master `.env`. |
-| `build` | `--tag <tag>` | `remote` | Builds the custom Postgres image from the cloned `docker` directory. |
-| `publish` | `--tag <tag>` | `remote` | Pushes the custom Postgres image to the configured registry. |
-| `release` | `--tag <tag>` | `remote` | Runs `build` followed by `publish`. |
-| `all` | `--tag <tag>` | `remote` | Runs `clone`, `generate`, `build`, and `publish` in sequence. |
-| `up` | `--profile <name>` | `localFull`, `lite` | Starts the stack (`lite` boots `db` -> runs `bootstrapSql` & migrations -> starts `rest`/`gateway`). |
-| `down` | `--profile <name> --volumes` | `localFull`, `lite` | Stops the stack (`docker compose down`). |
-| `restart` | `--profile <name>` | `localFull`, `lite` | Restarts the stack. |
-| `status` | `[--profile <name>]` | All | Shows running containers, ports, Postgres version, and migration state. |
-| `migrate` | `--profile <name>` | `localFull`, `lite` | Applies pending SQL migrations via `supabase_migrations.schema_migrations`. |
-| `upgrade-pg` | `--from-volume <v> --to-volume <v> \| --profile <name>` | All | Orchestrates official `upgrade-pg*.sh` with `0700`/`0600` `scratch` manifest. |
+| Command      | Flags                                                   | Profiles              | Action                                                                                               |
+| :----------- | :------------------------------------------------------ | :-------------------- | :--------------------------------------------------------------------------------------------------- |
+| `clone`      | `--ref <tag>`                                           | `remote`, `localFull` | Cleanly clones `upstreamRef` `docker` dir and generates `Dockerfile`.                                |
+| `generate`   | `--profile <name>`                                      | All                   | Generates compose, nginx, and per-server `.env` files + fail-loud checks.                            |
+| `add-server` | `--name <srv> [--non-interactive]`                      | `remote`              | Registers/updates a server block in master `.env` using Upstream-First keys.                         |
+| `list`       | `--json`                                                | `remote`              | Lists configured servers from master `.env`.                                                         |
+| `build`      | `--tag <tag>`                                           | `remote`              | Builds the custom Postgres image from the cloned `docker` directory.                                 |
+| `publish`    | `--tag <tag>`                                           | `remote`              | Pushes the custom Postgres image to the configured registry.                                         |
+| `release`    | `--tag <tag>`                                           | `remote`              | Runs `build` followed by `publish`.                                                                  |
+| `all`        | `--tag <tag>`                                           | `remote`              | Runs `clone`, `generate`, `build`, and `publish` in sequence.                                        |
+| `up`         | `--profile <name>`                                      | `localFull`, `lite`   | Starts the stack (`lite` boots `db` -> runs `bootstrapSql` & migrations -> starts `rest`/`gateway`). |
+| `down`       | `--profile <name> --volumes`                            | `localFull`, `lite`   | Stops the stack (`docker compose down`).                                                             |
+| `restart`    | `--profile <name>`                                      | `localFull`, `lite`   | Restarts the stack.                                                                                  |
+| `status`     | `[--profile <name>]`                                    | All                   | Shows running containers, ports, Postgres version, and migration state.                              |
+| `migrate`    | `--profile <name>`                                      | `localFull`, `lite`   | Applies pending SQL migrations via `supabase_migrations.schema_migrations`.                          |
+| `upgrade-pg` | `--from-volume <v> --to-volume <v> \| --profile <name>` | All                   | Orchestrates official `upgrade-pg*.sh` with `0700`/`0600` `scratch` manifest.                        |
 
 ---
 

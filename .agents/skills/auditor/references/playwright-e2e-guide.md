@@ -11,6 +11,7 @@ When `@playwright/test` is installed or upgraded, Playwright bumps its expected 
 > `Error: browserType.launch: Executable doesn't exist at .../ms-playwright/chromium_headless_shell-<rev>/...`
 
 **Canonical Remediation (Zero `npx` Mandate)**:
+
 - **Automated via Auditor**: Run `npm run auditor:fix`. The `validate_playwright_config` suite detects `playwright-browser-missing` in `phase: 'setup'` and executes the local installer automatically. In production deploy builds (`AUDITOR_ENV=production` / `npm run build:deploy` / `CI=true`), `playwright-browser-missing` is skipped automatically so servers do not need to download Chromium.
 - **Direct CLI Invocation**: Run `npm exec -- playwright install chromium` (or `node_modules/.bin/playwright install chromium`).
 - **Linux System Libraries (if missing)**: Run `npm exec -- playwright install-deps chromium`.
@@ -33,6 +34,7 @@ When `@playwright/test` is installed or upgraded, Playwright bumps its expected 
 Choose the right Playwright tool based on the task:
 
 ### A. Interactive Probing with `/playwright-cli`
+
 Activate and follow the **`/playwright-cli`** skill when diagnosing a live dev/preview server (`http://localhost:PORT`) interactively (inspecting DOM snapshots, console errors, network 404/500 responses, and taking screenshots):
 
 ```bash
@@ -45,9 +47,10 @@ npm exec -- playwright-cli screenshot --filename=scratch/ui_bug.png
 npm exec -- playwright-cli close
 ```
 
-*(If `playwright-cli` is installed globally, `playwright-cli <subcommand>` works directly without `npm exec --`.)*
+_(If `playwright-cli` is installed globally, `playwright-cli <subcommand>` works directly without `npm exec --`.)_
 
 ### B. Automated Deterministic Regression (`reproduce_<slug>.spec.ts`)
+
 When reproducing a UI/API/chart/modal bug under `/systematic-debugging` (Tier 3), write an **isolated** reproduction test under `config.paths.e2eRoots` (e.g. `tests/e2e/reproduce_<slug>.spec.ts`):
 
 1. **Never Depend on Unrelated Legacy E2E Matrices**: Do NOT blindly run unrelated multi-table or visual E2E suites whose assertions depend on mutable database rows (`#tab-table-2`, seeded counts) and fail for reasons unrelated to the bug.

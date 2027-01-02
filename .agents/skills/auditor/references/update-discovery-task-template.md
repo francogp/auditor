@@ -43,15 +43,15 @@
 
 ### Skills Status Table
 
-| Skill | Status | Source | Action |
-| :--- | :--- | :--- | :--- |
-| `(pending)` | `PENDING` | `-` | `-` |
+| Skill       | Status    | Source | Action |
+| :---------- | :-------- | :----- | :----- |
+| `(pending)` | `PENDING` | `-`    | `-`    |
 
 ### Pending Libraries & Changelogs Table
 
-| Library | Current | Latest | Bump | Changelog Summary |
-| :--- | :--- | :--- | :--- | :--- |
-| `(pending)` | `-` | `-` | `-` | `-` |
+| Library     | Current | Latest | Bump | Changelog Summary |
+| :---------- | :------ | :----- | :--- | :---------------- |
+| `(pending)` | `-`     | `-`    | `-`  | `-`               |
 
 ### Required Project Changes
 

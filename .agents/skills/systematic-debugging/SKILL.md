@@ -90,11 +90,11 @@ flowchart TD
 
 Create deterministic reproduction tests before touching `src/`:
 
-| Testing Tier                                      | Scope & Trigger Condition                                                                                                        | Target Location (`config.paths.testRoots` / `e2eRoots`) | Template                                                                      |
-| :------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------ | :---------------------------------------------------------------------------- |
-| **Tier 1: Unit Test (Mandatory)**                 | Isolated logic, pure functions, state actions, schema parsing, SQL queries.                                                      | `<testRoot>/reproduce_<slug>.test.ts`                   | [Unit Template](./templates/reproduction_unit_test.template.ts)               |
-| **Tier 2: Integrity Test (Mandatory)**            | Cross-boundary contracts, state engine parity, database roundtrips, SQL migrations.                                              | `<testRoot>/<domain>/reproduce_<slug>.test.ts`          | [Integration Template](./templates/reproduction_integration_test.template.ts) |
-| **Tier 3A: UI Component Test (Conditional)**      | Vue SFC rendering, props/emits, reactive stores in JSDOM/Happy-DOM.                                                              | `<testRoot>/views/reproduce_<slug>.test.ts`             | [Unit Template](./templates/reproduction_unit_test.template.ts)               |
+| Testing Tier                                      | Scope & Trigger Condition                                                                                                       | Target Location (`config.paths.testRoots` / `e2eRoots`)   | Template                                                                      |
+| :------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| **Tier 1: Unit Test (Mandatory)**                 | Isolated logic, pure functions, state actions, schema parsing, SQL queries.                                                     | `<testRoot>/reproduce_<slug>.test.ts`                     | [Unit Template](./templates/reproduction_unit_test.template.ts)               |
+| **Tier 2: Integrity Test (Mandatory)**            | Cross-boundary contracts, state engine parity, database roundtrips, SQL migrations.                                             | `<testRoot>/<domain>/reproduce_<slug>.test.ts`            | [Integration Template](./templates/reproduction_integration_test.template.ts) |
+| **Tier 3A: UI Component Test (Conditional)**      | Vue SFC rendering, props/emits, reactive stores in JSDOM/Happy-DOM.                                                             | `<testRoot>/views/reproduce_<slug>.test.ts`               | [Unit Template](./templates/reproduction_unit_test.template.ts)               |
 | **Tier 3B: Real Browser E2E & CLI (Conditional)** | **MANDATORY** when the bug involves layout, CSS, GSAP animations, modals/z-index, real DOM focus/scroll, or full browser flows. | `<e2eRoot>/reproduce_<slug>.spec.ts` or `/playwright-cli` | [Playwright E2E Guide](../auditor/references/playwright-e2e-guide.md)         |
 
 #### Rules for Reproduction Tests
@@ -171,6 +171,7 @@ Once all tests pass cleanly:
    ```
 
    Verifies Oxlint, type checking, Oxfmt, architecture, and all Markdown/DOX suites (`auditor:md`) in a single pass. Never run `npm run lint` and `npm run auditor:md` separately, and skip this step if you are immediately running `npm run build` (which executes `auditor:full`).
+
 3. **Final Status Walkthrough**:
    - Present a concise walkthrough summarizing root cause, files touched, test results, and critical decisions.
 

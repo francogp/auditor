@@ -50,19 +50,19 @@ flowchart TD
 
 ## 2. Subpath Exports Compatibility Matrix (`package.json#exports`)
 
-| Import Path | Runtime Environment | Primary Exports | Typical Consumer Usage |
-| :--- | :--- | :--- | :--- |
-| `@francogp/auditor/modals` | Browser, SSR, Web Worker, Node | `createModalStack`, `ModalStackManager`, `ModalDomController`, `createBackdropPointerGuard`, `ModalSequenceQueue`, `ModalAnimationController`, `createWaapiModalDriver`, `createGsapModalDriver`, `resolveModalZLayers`, `resolveModalCssVars`, `resolveModalDomIds`, `resolveModalMotionPreset`, `resolveModalStructuralStyles` | Frontend LIFO modal stack, customizable `z-index` governance, customizable motion presets, safe light-dismiss, and priority modal sequences. |
-| `@francogp/auditor/supabase` | Node (`auditor-supabase`) | `transformRemoteComposeYaml`, `transformLocalFullComposeYaml`, `writeLiteProfileArtifacts`, `cloneUpstreamSupabaseDocker`, `generateSupabaseKeys`, `syncDatabaseMigrations`, `runUpgradePostgres` | Unified Upstream-First Supabase Docker stack generator (`remote`, `localFull`, `lite`), `.env` key orchestrator, and `upgrade-pg` wrapper. |
-| `@francogp/auditor/domain` | Browser, SSR, Web Worker, Node | `createDomainSet`, `createDomainMap`, `DomainSet` | Compile-time narrowed `ReadonlySet` / `ReadonlyMap` with `has(x: unknown): x is T` type guard and zero `as string` casts. |
-| `@francogp/auditor/version` | Browser, SSR, Node | `AUDITOR_VERSION`, `AUDITOR_SEMVER`, `AUDITOR_BUILD_ID` | Runtime telemetry and package stamp verification. |
-| `@francogp/auditor/domain-type-plugin` | Vite+ / Oxlint | Default Oxlint JS plugin | Enforces `/domain-type-first`, security, and query rules inside `vite.config.ts`. |
-| `@francogp/auditor/config` | Node (`.auditor/audit.config.ts`) | `defineAuditConfig`, `AuditEngineConfig` | Strongly typed Single Source of Truth configuration authoring. |
-| `@francogp/auditor/base` | Node (Custom Sub-Auditors) | `BaseAuditor`, `FileScanAuditor`, `createUniformRuleCapabilities`, `resolveFileScanRoots` | Authoring domain-specific static analysis suites in host projects. |
-| `@francogp/auditor/plugin` | Node (Custom Extensions) | `defineAuditorExtension` | Registering custom host sub-auditors cleanly with `.auditor/audit.config.ts`. |
-| `@francogp/auditor/contract` | Node / Tooling | `AuditFinding`, `StandardAuditResult`, `AuditStatus`, `AuditorManifestDTO` | Consuming structured audit reports and rule metadata. |
-| `@francogp/auditor/theme` | Node CLI | `renderBoxTable`, `stringWidth`, `padVisual`, `formatStatusPill` | 80-column Unicode-aligned Box-Drawing terminal tables and banners. |
-| `@francogp/auditor` | Node (Full SDK Barrel) | All of the above + `vitePrecompressPlugin`, `BaseEntityRegistry`, `COMMON_CLI_ARGS`, `safeResolve`, `tryCatchSync`, `parseVueSfc`, `runAuditorContractConformanceTests` | Build plugins (`vite.plugins.ts`), Node backend/CLI scripts, and Vitest suites. |
+| Import Path                            | Runtime Environment               | Primary Exports                                                                                                                                                                                                                                                                                                                  | Typical Consumer Usage                                                                                                                       |
+| :------------------------------------- | :-------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@francogp/auditor/modals`             | Browser, SSR, Web Worker, Node    | `createModalStack`, `ModalStackManager`, `ModalDomController`, `createBackdropPointerGuard`, `ModalSequenceQueue`, `ModalAnimationController`, `createWaapiModalDriver`, `createGsapModalDriver`, `resolveModalZLayers`, `resolveModalCssVars`, `resolveModalDomIds`, `resolveModalMotionPreset`, `resolveModalStructuralStyles` | Frontend LIFO modal stack, customizable `z-index` governance, customizable motion presets, safe light-dismiss, and priority modal sequences. |
+| `@francogp/auditor/supabase`           | Node (`auditor-supabase`)         | `transformRemoteComposeYaml`, `transformLocalFullComposeYaml`, `writeLiteProfileArtifacts`, `cloneUpstreamSupabaseDocker`, `generateSupabaseKeys`, `syncDatabaseMigrations`, `runUpgradePostgres`                                                                                                                                | Unified Upstream-First Supabase Docker stack generator (`remote`, `localFull`, `lite`), `.env` key orchestrator, and `upgrade-pg` wrapper.   |
+| `@francogp/auditor/domain`             | Browser, SSR, Web Worker, Node    | `createDomainSet`, `createDomainMap`, `DomainSet`                                                                                                                                                                                                                                                                                | Compile-time narrowed `ReadonlySet` / `ReadonlyMap` with `has(x: unknown): x is T` type guard and zero `as string` casts.                    |
+| `@francogp/auditor/version`            | Browser, SSR, Node                | `AUDITOR_VERSION`, `AUDITOR_SEMVER`, `AUDITOR_BUILD_ID`                                                                                                                                                                                                                                                                          | Runtime telemetry and package stamp verification.                                                                                            |
+| `@francogp/auditor/domain-type-plugin` | Vite+ / Oxlint                    | Default Oxlint JS plugin                                                                                                                                                                                                                                                                                                         | Enforces `/domain-type-first`, security, and query rules inside `vite.config.ts`.                                                            |
+| `@francogp/auditor/config`             | Node (`.auditor/audit.config.ts`) | `defineAuditConfig`, `AuditEngineConfig`                                                                                                                                                                                                                                                                                         | Strongly typed Single Source of Truth configuration authoring.                                                                               |
+| `@francogp/auditor/base`               | Node (Custom Sub-Auditors)        | `BaseAuditor`, `FileScanAuditor`, `createUniformRuleCapabilities`, `resolveFileScanRoots`                                                                                                                                                                                                                                        | Authoring domain-specific static analysis suites in host projects.                                                                           |
+| `@francogp/auditor/plugin`             | Node (Custom Extensions)          | `defineAuditorExtension`                                                                                                                                                                                                                                                                                                         | Registering custom host sub-auditors cleanly with `.auditor/audit.config.ts`.                                                                |
+| `@francogp/auditor/contract`           | Node / Tooling                    | `AuditFinding`, `StandardAuditResult`, `AuditStatus`, `AuditorManifestDTO`                                                                                                                                                                                                                                                       | Consuming structured audit reports and rule metadata.                                                                                        |
+| `@francogp/auditor/theme`              | Node CLI                          | `renderBoxTable`, `stringWidth`, `padVisual`, `formatStatusPill`                                                                                                                                                                                                                                                                 | 80-column Unicode-aligned Box-Drawing terminal tables and banners.                                                                           |
+| `@francogp/auditor`                    | Node (Full SDK Barrel)            | All of the above + `vitePrecompressPlugin`, `BaseEntityRegistry`, `COMMON_CLI_ARGS`, `safeResolve`, `tryCatchSync`, `parseVueSfc`, `runAuditorContractConformanceTests`                                                                                                                                                          | Build plugins (`vite.plugins.ts`), Node backend/CLI scripts, and Vitest suites.                                                              |
 
 ---
 
@@ -147,9 +147,7 @@ interface WebhookHandler {
   handle(payload: string): Promise<void>;
 }
 
-export const WebhookRegistry = new BaseEntityRegistry<WebhookHandler>(
-  (item) => item.eventId
-);
+export const WebhookRegistry = new BaseEntityRegistry<WebhookHandler>((item) => item.eventId);
 
 // In Vitest afterEach():
 resetAllEntityRegistries();
@@ -162,9 +160,9 @@ resetAllEntityRegistries();
 Generates companion `.br` (Brotli Quality 11) and `.gz` (Gzip Level 9) production bundles using native `node:zlib` and optionally scaffolds static-serving snippets (`'nginx' | 'apache' | 'caddy' | 'all'`):
 
 ```typescript
+import { vitePrecompressPlugin } from '@francogp/auditor';
 // vite.plugins.ts (100% developer/AI-owned module)
 import vue from '@vitejs/plugin-vue';
-import { vitePrecompressPlugin } from '@francogp/auditor';
 import type { PluginOption } from 'vite-plus';
 
 export const plugins: PluginOption[] = [
@@ -187,12 +185,7 @@ export const plugins: PluginOption[] = [
 All maintenance and operational scripts in consumer projects (configured via `paths.cliRoots`) must use the Citty harness rather than reading `process.argv` directly:
 
 ```typescript
-import {
-  COMMON_CLI_ARGS,
-  defineCommand,
-  isMainModule,
-  runNormalizedMain
-} from '@francogp/auditor';
+import { COMMON_CLI_ARGS, defineCommand, isMainModule, runNormalizedMain } from '@francogp/auditor';
 
 export const syncCatalogCommand = defineCommand({
   meta: {
@@ -258,9 +251,9 @@ if (rawContent !== null) {
 Host projects can author custom domain rules using `FileScanAuditor` / `BaseAuditor`, `SharedAstContext`, `WorkspaceFileCache`, and `parseVueSfc`, then verify 100% contract compliance in Vitest with `runAuditorContractConformanceTests`:
 
 ```typescript
+import { runAuditorContractConformanceTests } from '@francogp/auditor';
 // Host extension conformance suite (e.g. all_auditors_contract_conformance.test.ts)
 import { describe, it, expect, beforeAll, afterAll } from 'vite-plus/test';
-import { runAuditorContractConformanceTests } from '@francogp/auditor';
 
 runAuditorContractConformanceTests({
   vitest: { describe, it, expect, beforeAll, afterAll }
@@ -300,43 +293,43 @@ if (scssPath !== undefined && stringWidth(scssPath) > 0) {
 
 ## 4. Complete 35-Binary Native CLI Ecosystem (`package.json#bin`)
 
-| Binary Command | Category | Purpose |
-| :--- | :--- | :--- |
-| `auditor` | Core CI Gate | Master multi-worker audit runner (`speed=light\|heavy\|full`, `fix`, `guide <id>`, `info`, `list`). |
-| `auditor-post-build` | Core CI Gate | Post-build verification against compiled `dist/` artifacts (`phase=post-build`). |
-| `auditor-build-deploy` | Deployment | Production deployment build runner (`AUDITOR_ENV=production`). |
-| `auditor-next` | Diagnostics | Isolates findings in the earliest active strategic phase (`setup` -> `polish`). |
-| `auditor-findings` | Diagnostics | Interactive multi-dimensional query engine over `scratch/audits/latest_audit.json` (npm severity presets: `auditor:errors`, `auditor:warnings`, `auditor:summary`). |
-| `auditor-report-findings` | Diagnostics | Alias for `auditor-findings`. |
-| `auditor-rules` | Diagnostics | Consolidated Box-Drawing breakdown grouped by `ruleId`. |
-| `auditor-by-rule` | Diagnostics | Alias for `auditor-rules`. |
-| `auditor-by-file` | Diagnostics | Hierarchical file-tree report ordered by line number ascending. |
-| `auditor-guard` | Pre-Flight | Inspects architectural boundaries and active policies for target files. |
-| `auditor-config` | Advisor | Unidirectional Config Ratchet hardening advisor (`diff`, `apply`, `human`). |
-| `auditor-dependencies` | Advisor | Audits shared package version floors and outputs grouped `npm install` upgrade commands. |
-| `auditor-fallow` | Intelligence | Fallow codebase intelligence reporter (`dupes`, `architecture`, `shared-state`, `mutation`, `doctor`). |
-| `auditor-complexity` | Intelligence | Code complexity hotspots and Fallow refactoring target rankings. |
-| `auditor-similar` | Intelligence | Semantic function clone detection powered by vector embeddings. |
-| `auditor-review` | Intelligence | Graph-grounded architectural review brief for changed code. |
-| `auditor-css` | Intelligence | Stylelint and SCSS hygiene diagnostic reporter. |
-| `auditor-flags` | Intelligence | Feature flag discovery and retirement candidate report. |
-| `auditor-test-coverage` | Coverage | Istanbul/V8 test coverage analyzer and hotspot correlator. |
-| `auditor-coverage` | Coverage | Alias for `auditor-test-coverage`. |
-| `auditor-coverage-map` | Coverage | Static audit suite file-coverage mapper across workspace directories. |
-| `auditor-dupes` | Dirac Refactor | Clone discovery, Dirac micro-context extraction, and `--worktree` refactoring engine. |
-| `auditor-magic` | Dirac Refactor | Magic numbers Super-Dirac clustering and design-token extraction engine. |
-| `auditor-motion` | Dirac Refactor | UI animation, timer, and GPU transform refactoring engine. |
-| `auditor-o1` | Dirac Refactor | Linear-to-$O(1)$ `Set`/`Map` and `structuredClone` refactoring engine. |
-| `auditor-types` | Dirac Refactor | Type assertion, double-cast, and explicit return-contract refactoring engine. |
-| `auditor-domain` | Dirac Refactor | Frozen catalog, union derivation, and nominal branded ID refactoring engine. |
-| `auditor-hygiene` | Dirac Refactor | Member accessibility, `globalThis`, and `void` expression refactoring engine. |
-| `auditor-version` | Lifecycle | SemVer diff analyzer (`analyze`), deterministic version bumper (`bump`), and stamp verifier. |
-| `auditor-update` | Lifecycle | Pulls upstream `@francogp/auditor` tags, syncs skills/scripts, and runs `auditor fix`. |
-| `auditor-init` | Bootstrap | Initializes a zero-defect Vite+ repository with `.auditor/audit.config.ts` and `AGENTS.md`. |
-| `auditor-init-agent` | Bootstrap | Registers `@francogp/auditor` in `.agents/plugins.json`. |
-| `auditor-sync-env` | Environment | Synchronizes canonical `setup-linux.sh` and `setup-windows.ps1` scripts. |
-| `auditor-setup-env` | Environment | Runs cross-platform runtime environment initialization. |
-| `auditor-check-env` | Environment | Validates Node.js, npm, and system tool prerequisites. |
+| Binary Command            | Category       | Purpose                                                                                                                                                             |
+| :------------------------ | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auditor`                 | Core CI Gate   | Master multi-worker audit runner (`speed=light\|heavy\|full`, `fix`, `guide <id>`, `info`, `list`).                                                                 |
+| `auditor-post-build`      | Core CI Gate   | Post-build verification against compiled `dist/` artifacts (`phase=post-build`).                                                                                    |
+| `auditor-build-deploy`    | Deployment     | Production deployment build runner (`AUDITOR_ENV=production`).                                                                                                      |
+| `auditor-next`            | Diagnostics    | Isolates findings in the earliest active strategic phase (`setup` -> `polish`).                                                                                     |
+| `auditor-findings`        | Diagnostics    | Interactive multi-dimensional query engine over `scratch/audits/latest_audit.json` (npm severity presets: `auditor:errors`, `auditor:warnings`, `auditor:summary`). |
+| `auditor-report-findings` | Diagnostics    | Alias for `auditor-findings`.                                                                                                                                       |
+| `auditor-rules`           | Diagnostics    | Consolidated Box-Drawing breakdown grouped by `ruleId`.                                                                                                             |
+| `auditor-by-rule`         | Diagnostics    | Alias for `auditor-rules`.                                                                                                                                          |
+| `auditor-by-file`         | Diagnostics    | Hierarchical file-tree report ordered by line number ascending.                                                                                                     |
+| `auditor-guard`           | Pre-Flight     | Inspects architectural boundaries and active policies for target files.                                                                                             |
+| `auditor-config`          | Advisor        | Unidirectional Config Ratchet hardening advisor (`diff`, `apply`, `human`).                                                                                         |
+| `auditor-dependencies`    | Advisor        | Audits shared package version floors and outputs grouped `npm install` upgrade commands.                                                                            |
+| `auditor-fallow`          | Intelligence   | Fallow codebase intelligence reporter (`dupes`, `architecture`, `shared-state`, `mutation`, `doctor`).                                                              |
+| `auditor-complexity`      | Intelligence   | Code complexity hotspots and Fallow refactoring target rankings.                                                                                                    |
+| `auditor-similar`         | Intelligence   | Semantic function clone detection powered by vector embeddings.                                                                                                     |
+| `auditor-review`          | Intelligence   | Graph-grounded architectural review brief for changed code.                                                                                                         |
+| `auditor-css`             | Intelligence   | Stylelint and SCSS hygiene diagnostic reporter.                                                                                                                     |
+| `auditor-flags`           | Intelligence   | Feature flag discovery and retirement candidate report.                                                                                                             |
+| `auditor-test-coverage`   | Coverage       | Istanbul/V8 test coverage analyzer and hotspot correlator.                                                                                                          |
+| `auditor-coverage`        | Coverage       | Alias for `auditor-test-coverage`.                                                                                                                                  |
+| `auditor-coverage-map`    | Coverage       | Static audit suite file-coverage mapper across workspace directories.                                                                                               |
+| `auditor-dupes`           | Dirac Refactor | Clone discovery, Dirac micro-context extraction, and `--worktree` refactoring engine.                                                                               |
+| `auditor-magic`           | Dirac Refactor | Magic numbers Super-Dirac clustering and design-token extraction engine.                                                                                            |
+| `auditor-motion`          | Dirac Refactor | UI animation, timer, and GPU transform refactoring engine.                                                                                                          |
+| `auditor-o1`              | Dirac Refactor | Linear-to-$O(1)$ `Set`/`Map` and `structuredClone` refactoring engine.                                                                                              |
+| `auditor-types`           | Dirac Refactor | Type assertion, double-cast, and explicit return-contract refactoring engine.                                                                                       |
+| `auditor-domain`          | Dirac Refactor | Frozen catalog, union derivation, and nominal branded ID refactoring engine.                                                                                        |
+| `auditor-hygiene`         | Dirac Refactor | Member accessibility, `globalThis`, and `void` expression refactoring engine.                                                                                       |
+| `auditor-version`         | Lifecycle      | SemVer diff analyzer (`analyze`), deterministic version bumper (`bump`), and stamp verifier.                                                                        |
+| `auditor-update`          | Lifecycle      | Pulls upstream `@francogp/auditor` tags, syncs skills/scripts, and runs `auditor fix`.                                                                              |
+| `auditor-init`            | Bootstrap      | Initializes a zero-defect Vite+ repository with `.auditor/audit.config.ts` and `AGENTS.md`.                                                                         |
+| `auditor-init-agent`      | Bootstrap      | Registers `@francogp/auditor` in `.agents/plugins.json`.                                                                                                            |
+| `auditor-sync-env`        | Environment    | Synchronizes canonical `setup-linux.sh` and `setup-windows.ps1` scripts.                                                                                            |
+| `auditor-setup-env`       | Environment    | Runs cross-platform runtime environment initialization.                                                                                                             |
+| `auditor-check-env`       | Environment    | Validates Node.js, npm, and system tool prerequisites.                                                                                                              |
 
 ---
 

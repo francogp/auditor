@@ -138,11 +138,7 @@ export class ValidateRenderPerformanceAuditor extends FileScanAuditor<RenderPerf
     });
   }
 
-  protected override scanFile(
-    relPath: string,
-    content: string,
-    sourceFile?: ts.SourceFile
-  ): void {
+  protected override scanFile(relPath: string, content: string, sourceFile?: ts.SourceFile): void {
     const normalizedPath = normalizePosixPath(relPath);
     const config = getAuditConfig(this.projectRoot);
     const heavyPaths = config.styles?.heavyEffectPaths ?? [];

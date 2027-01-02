@@ -89,7 +89,7 @@ under sustained severe jank):
 
   window.__perfLoopSampler = state;
   return { started: true };
-}
+};
 ```
 
 ## Stop Sampler & Read Summary
@@ -101,5 +101,5 @@ Run immediately after the gesture completes:
   const result = window.__perfLoopSampler?.stop?.() ?? null;
   delete window.__perfLoopSampler;
   return result;
-}
+};
 ```

@@ -117,6 +117,17 @@ export function resolveAuditConfigIgnoreGlobs(
 ): string[] {
   const baseIgnores: string[] = [...CANONICAL_SYSTEM_IGNORE_GLOBS, '**/*.d.ts'];
   if (target === 'fmt') {
+    const agentsGlobIdx = baseIgnores.indexOf('.agents/**');
+    if (agentsGlobIdx !== -1) {
+      baseIgnores.splice(
+        agentsGlobIdx,
+        1,
+        '.agents/hooks.json',
+        '.agents/scripts/**',
+        '.agents/plugins.json',
+        '.agents/skills.json'
+      );
+    }
     baseIgnores.push('package-lock.json');
   }
 

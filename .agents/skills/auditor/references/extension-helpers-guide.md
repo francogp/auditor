@@ -722,9 +722,9 @@ export class ValidateAssetIntegrityAuditor extends BaseAuditor<AssetIntegrityRul
 Every host extension must be tested with Vite+ / Vitest according to the 5-point contract:
 
 ```typescript
-import ts from 'typescript';
 import type { ViolationInput } from '@francogp/auditor';
 import { validateAuditorConstruction } from '@francogp/auditor/contract';
+import ts from 'typescript';
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 
 import {
@@ -780,7 +780,10 @@ describe('ValidateGameDesignAuditor (5-Point Contract)', () => {
   // Point 3 & 5: Violation Detection & 100% Rule ID Testing
   it('fulfills Point 3 & 5: detects game-banned-magic-speed and game-missing-layer-tag', () => {
     const auditor = new TestableGameDesignAuditor();
-    auditor.testScanFile('src/entities/Enemy.ts', 'export class EnemyEntity { speed = { speed: 500 }; }');
+    auditor.testScanFile(
+      'src/entities/Enemy.ts',
+      'export class EnemyEntity { speed = { speed: 500 }; }'
+    );
     expect(auditor.recordedViolations.map((v) => v.ruleId)).toEqual(
       expect.arrayContaining(['game-banned-magic-speed', 'game-missing-layer-tag'])
     );

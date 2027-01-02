@@ -433,6 +433,11 @@ function inspectTranscriptBackwards(transcriptPath) {
   let traceStartReload = false;
   let traceStartAny = false;
   let traceStopSeen = false;
+  let insightAfterNewPage = false;
+  let lighthouseAfterNewPage = false;
+  let networkAfterNewPage = false;
+  let lastUiEditIdx = -1;
+  let lastTraceIdx = -1;
   let closePageSeen = false;
   let pendingLoginSnapshotIdx = -1;
   let progressionAfterLogin = false;
@@ -462,6 +467,11 @@ function inspectTranscriptBackwards(transcriptPath) {
           if (p.includes('debug-optimize-loop/skill.md')) {
             skillRead = true;
           }
+        } else if (tc.name === 'write_file' || tc.name === 'edit_file') {
+          const p = String(unwrapTranscriptArg(tc.args?.Path ?? tc.args?.path ?? ''));
+          if (isUiFilePath(p)) {
+            lastUiEditIdx = callCounter;
+          }
         } else if (tc.name === 'call_mcp_tool') {
           const server = String(unwrapTranscriptArg(tc.args?.ServerName ?? '')).toLowerCase();
           const tool = String(unwrapTranscriptArg(tc.args?.ToolName ?? '')).toLowerCase();
@@ -485,9 +495,19 @@ function inspectTranscriptBackwards(transcriptPath) {
               screenshotAfterNewPage = true;
             } else if (tool === 'performance_start_trace' && newPageSeen) {
               traceStartAny = true;
-              if (mcpArgs.reload === true) traceStartReload = true;
+              if (mcpArgs.reload === true) {
+                traceStartReload = true;
+                lastTraceIdx = callCounter;
+              }
             } else if (tool === 'performance_stop_trace' && newPageSeen) {
               traceStopSeen = true;
+              if (traceStartAny) lastTraceIdx = callCounter;
+            } else if (tool === 'performance_analyze_insight' && newPageSeen) {
+              insightAfterNewPage = true;
+            } else if (tool === 'lighthouse_audit' && newPageSeen) {
+              lighthouseAfterNewPage = true;
+            } else if (tool === 'list_network_requests' && newPageSeen) {
+              networkAfterNewPage = true;
             } else if (tool === 'close_page' && newPageSeen) {
               if (openedPageId === null || mcpArgs.pageId === undefined || Number(mcpArgs.pageId) === openedPageId) {
                 closePageSeen = true;
@@ -518,6 +538,18 @@ function inspectTranscriptBackwards(transcriptPath) {
   }
   if (!traceStartReload && !(traceStartAny && traceStopSeen)) {
     missing.push('chrome-devtools/performance_start_trace (reload: true) or paired start/stop trace');
+  }
+  if (!insightAfterNewPage) {
+    missing.push('chrome-devtools/performance_analyze_insight after new_page');
+  }
+  if (!lighthouseAfterNewPage) {
+    missing.push('chrome-devtools/lighthouse_audit after new_page');
+  }
+  if (!networkAfterNewPage) {
+    missing.push('chrome-devtools/list_network_requests after new_page');
+  }
+  if (lastUiEditIdx >= 0 && lastTraceIdx >= 0 && lastTraceIdx < lastUiEditIdx) {
+    missing.push('a fresh chrome-devtools/performance_start_trace after the latest UI file edit');
   }
   if (!closePageSeen) missing.push('chrome-devtools/close_page for the verification tab');
 

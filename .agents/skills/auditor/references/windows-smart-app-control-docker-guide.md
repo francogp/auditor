@@ -9,7 +9,7 @@ When running Vite+ (`vp`), Oxlint, Oxfmt, or Vitest on Windows 11, **Smart App C
 ### Symptoms
 
 - `Error: Cannot find native binding` followed by `An Application Control policy has blocked this file`
-- Windows Security toast: *"Part of this app has been blocked"* referencing `.node` files such as `vite-plus.win32-x64-msvc.node`, `parser.win32-x64-msvc.node`, `oxlint.win32-x64-msvc.node`, `oxfmt.win32-x64-msvc.node`, `rolldown-binding.win32-x64-msvc.node`, `ast-grep-napi.win32-x64-msvc.node`, or `lightningcss.win32-x64-msvc.node`
+- Windows Security toast: _"Part of this app has been blocked"_ referencing `.node` files such as `vite-plus.win32-x64-msvc.node`, `parser.win32-x64-msvc.node`, `oxlint.win32-x64-msvc.node`, `oxfmt.win32-x64-msvc.node`, `rolldown-binding.win32-x64-msvc.node`, `ast-grep-napi.win32-x64-msvc.node`, or `lightningcss.win32-x64-msvc.node`
 - `validate_oxlint` / `validate_oxfmt` automatically detect this condition and report a Smart App Control diagnostic referencing upstream issue `https://github.com/oxc-project/oxc/issues/27486`
 
 ### Why Defender Exclusions and Dev Drive Do Not Bypass SAC

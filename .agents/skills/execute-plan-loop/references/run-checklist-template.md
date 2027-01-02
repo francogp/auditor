@@ -11,11 +11,11 @@
 
 Use the applicable atomic titles in Antigravity's `update_steps` tool (never collapse loops into one generic title):
 
-- `Run /fix-implementation-loop to 0 findings` *(Stage 1)*
-- `Implement all plan phases` *(Stage 2a)*
-- `Run /code-review-loop to 0 findings` *(Stage 2b)*
-- `Run /debug-optimize-loop on UI targets` *(Stage 2c, omit if N/A)*
-- `Run /safe-commit-loop (commit + push)` *(Stage 3, omit if skipped)*
+- `Run /fix-implementation-loop to 0 findings` _(Stage 1)_
+- `Implement all plan phases` _(Stage 2a)_
+- `Run /code-review-loop to 0 findings` _(Stage 2b)_
+- `Run /debug-optimize-loop on UI targets` _(Stage 2c, omit if N/A)_
+- `Run /safe-commit-loop (commit + push)` _(Stage 3, omit if skipped)_
 
 ## Stage Gates
 
@@ -23,7 +23,7 @@ Use the applicable atomic titles in Antigravity's `update_steps` tool (never col
 - [ ] **Stage 1 (`/fix-implementation-loop`)** — Evidence: `<SKILL.md read + delegate Exit Evidence, or N/A — standalone>`
 - [ ] **Stage 2a (Implementation)** — Evidence: `<SKILL.md read + targeted tests + auditor:lint exit 0, or N/A — standalone>`
 - [ ] **Stage 2b (`/code-review-loop`)** — Evidence: `<SKILL.md read + delegate Exit Evidence, or N/A — standalone>`
-- [ ] **Stage 2c (`/debug-optimize-loop`)** — Evidence: `skill=read | isolatedContext=<ctx> | final_url=<url> | screenshots=<baseline+final> | traces=<Track A/B> | metrics=<summary> | console_issues=<n> | close_page=OK` *(or `N/A — no UI modified`)*
+- [ ] **Stage 2c (`/debug-optimize-loop`)** — Evidence: `skill=read | isolatedContext=<ctx> | final_url=<url> | screenshots=<baseline+final> | traces=<Track A/B> | metrics=<summary> | console_issues=<n> | close_page=OK` _(or `N/A — no UI modified`)_
 - [ ] **Stage 3 (`/safe-commit-loop`)** — Evidence: `<SKILL.md read + delegate Exit Evidence, or N/A — skipped per upfront choice>`
 
 ## Hard Closure Gate

@@ -238,10 +238,10 @@ The `ClassHierarchyHoister` (`action: 'hoist-to-base-class'`):
 
 ## 2. Candidate Catalog (Dirac Micro-Context)
 
-| File                        | Lines | Local Function | Proposed Extraction                          |
-| :-------------------------- | :---- | :------------- | :------------------------------------------- |
-| `src/views/ProfileView.vue` | 42-46 | `formatDate()` | `extractCalendarDate(iso: IsoDateString)`    |
-| `src/views/InvoiceView.vue` | 78-82 | `formatDate()` | `extractCalendarDate(iso: IsoDateString)`    |
+| File                        | Lines | Local Function | Proposed Extraction                       |
+| :-------------------------- | :---- | :------------- | :---------------------------------------- |
+| `src/views/ProfileView.vue` | 42-46 | `formatDate()` | `extractCalendarDate(iso: IsoDateString)` |
+| `src/views/InvoiceView.vue` | 78-82 | `formatDate()` | `extractCalendarDate(iso: IsoDateString)` |
 
 ## 3. Declarative Plan (`scratch/refactor_plan.json`)
 

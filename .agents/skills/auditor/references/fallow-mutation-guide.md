@@ -39,6 +39,8 @@ However, if you run the raw `fallow mutation` binary directly against `.fallowrc
 
 ## Canonical Commands
 
+Both `npm run auditor:mutation` and `npm run auditor:fallow:mutation` (plus `npm run auditor:fallow:mutation:tasks`) are canonical scripts registered in `PackageScriptRegistry`. They are **only injected into a project's `package.json` when `fallow.enabled !== false && fallow.mutation.enabled !== false`** in `.auditor/audit.config.ts`. If a consumer repository sets `fallow.mutation.enabled: false`, neither script is added.
+
 Pass Citty arguments without `--` (never use `npx`):
 
 ```bash

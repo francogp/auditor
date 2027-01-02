@@ -287,8 +287,8 @@ In complex configurations combining multiple third-party Vite plugins (e.g. `vit
    ```ts
    // vite.plugins.ts (100% developer/AI-owned module)
    import vue from '@vitejs/plugin-vue';
-   import type { PluginOption } from 'vite-plus';
    import { VitePWA } from 'vite-plugin-pwa';
+   import type { PluginOption } from 'vite-plus';
 
    export const plugins: PluginOption[] = [vue(), VitePWA({/* ... */})];
    ```
@@ -373,7 +373,9 @@ When declaring plugins in `vite.plugins.ts` (never manually in `vite.config.ts`)
    function myCustomPlugin(): Plugin {
      return {
        name: 'my-custom-plugin',
-       configureServer(server): void { /* ... */ }
+       configureServer(server): void {
+         /* ... */
+       }
      };
    }
    ```

@@ -73,21 +73,21 @@ metadata:
 
 ## Async Code
 
-| Rule                 | Description                                                                                                                   |
-| :------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
-| **Await Rejections** | Always `await` async calls inside `try/catch` to ensure rejections are caught.                                                |
+| Rule                 | Description                                                                                                                                            |
+| :------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Await Rejections** | Always `await` async calls inside `try/catch` to ensure rejections are caught.                                                                         |
 | **Fail Loud**        | Throw descriptive errors preserving `{ cause: err }` (or return typed `OperationResult<T>` at explicit I/O boundaries); never swallow errors silently. |
 
 ---
 
 ## AI Coding Style
 
-| Situation                       | Action                                                                                                              |
-| :------------------------------ | :------------------------------------------------------------------------------------------------------------------ |
-| User asks for feature           | Write it directly                                                                                                   |
-| User reports bug                | Trigger `/systematic-debugging` (reproduce in RED first, then fix cleanly without prose lectures)                   |
-| No clear requirement            | Ask, don't assume                                                                                                   |
-| Complex refactor / Tool failure | Prioritize `write_file` over partial edits to ensure 100% parity and avoid "phantom" bugs from silent mismatches    |
+| Situation                       | Action                                                                                                           |
+| :------------------------------ | :--------------------------------------------------------------------------------------------------------------- |
+| User asks for feature           | Write it directly                                                                                                |
+| User reports bug                | Trigger `/systematic-debugging` (reproduce in RED first, then fix cleanly without prose lectures)                |
+| No clear requirement            | Ask, don't assume                                                                                                |
+| Complex refactor / Tool failure | Prioritize `write_file` over partial edits to ensure 100% parity and avoid "phantom" bugs from silent mismatches |
 
 ---
 
@@ -144,14 +144,14 @@ File to edit: UserService.ts
 
 ## Summary
 
-| Do                       | Don't                      |
-| :----------------------- | :------------------------- |
-| Write code directly      | Write tutorials            |
-| Let code self-document   | Add obvious comments       |
-| Reproduce RED, then fix  | Patch speculatively        |
-| Inline small things      | Create unnecessary files   |
-| Name things clearly      | Use abbreviations          |
-| Keep cognitive load low  | Write high-complexity code |
+| Do                      | Don't                      |
+| :---------------------- | :------------------------- |
+| Write code directly     | Write tutorials            |
+| Let code self-document  | Add obvious comments       |
+| Reproduce RED, then fix | Patch speculatively        |
+| Inline small things     | Create unnecessary files   |
+| Name things clearly     | Use abbreviations          |
+| Keep cognitive load low | Write high-complexity code |
 
 > **Remember: The user wants working code, not a programming lesson.**
 
@@ -179,13 +179,13 @@ File to edit: UserService.ts
 
 ### Agent → Script Mapping
 
-| Role / Concern                 | Scope                    | Command                                                                                                 |
-| :----------------------------- | :----------------------- | :------------------------------------------------------------------------------------------------------ |
-| **Database & Persistence**     | Schema & Parity          | `auditor family=persistence`                                                                            |
-| **Frontend & Styles**          | Accessibility & Styles   | `npm run auditor task=validate_component_styles` (or `auditor task=validate_component_styles`)          |
-| **Security & Vulnerabilities** | Security Audit           | `npm run auditor:fallow:security`                                                                       |
-| **Testing & Parity**           | Non-Interactive Test Run | `npm test` (or `vp test run`, executes 100% of unit and node projects once)                             |
-| **Iterative Edit Cadence**     | Fast Critical Lint Gate  | `npm run auditor:lint` (already includes `auditor:md`; or `vp check` for fast syntax/type check)        |
+| Role / Concern                 | Scope                    | Command                                                                                                  |
+| :----------------------------- | :----------------------- | :------------------------------------------------------------------------------------------------------- |
+| **Database & Persistence**     | Schema & Parity          | `auditor family=persistence`                                                                             |
+| **Frontend & Styles**          | Accessibility & Styles   | `npm run auditor task=validate_component_styles` (or `auditor task=validate_component_styles`)           |
+| **Security & Vulnerabilities** | Security Audit           | `npm run auditor:fallow:security`                                                                        |
+| **Testing & Parity**           | Non-Interactive Test Run | `npm test` (or `vp test run`, executes 100% of unit and node projects once)                              |
+| **Iterative Edit Cadence**     | Fast Critical Lint Gate  | `npm run auditor:lint` (already includes `auditor:md`; or `vp check` for fast syntax/type check)         |
 | **Work-Complete Gate**         | Unified Global Audit     | `npm run auditor` (superset of `auditor:lint`, `oxfmt`, `oxlint`, `fallow`, `md` -> `latest_audit.json`) |
 
 > ❌ **WRONG:** Chaining `auditor:lint` + `auditor` + `build`, running watch-mode `vp test` without `run`, or invoking removed `audit:for-commit` / `auditor-commit`.

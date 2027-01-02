@@ -28,15 +28,15 @@ flowchart TD
     S6 --> S7["6. ## Child DOX Index"]
 ```
 
-| Order | Heading              |  Requirement  | Content Purpose                                                                                                                               |
-| :---: | :------------------- | :-----------: | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1** | `# Purpose`          | **Mandatory** | High-level role of the directory, subsystem boundaries, and primary responsibilities.                                                         |
-| **2** | `## Ownership`       | **Mandatory** | Explicit engineering team or role owning the subsystem (e.g. `Architecture & Tooling Engineers.`).                                            |
-| **3** | `## Local Contracts` | **Mandatory** | Inviolable architectural invariants, domain rules, naming conventions, and constraints governing code inside this directory.                  |
-| _opt_ | `## Key Files`       |  _Optional_   | Bidirectional file inventory mapping every non-test source code file in this directory to its architectural role.                             |
-| **4** | `## Work Guidance`   | **Mandatory** | Actionable instructions for developers and AI agents on how to modify, extend, or refactor code in this folder.                               |
+| Order | Heading              |  Requirement  | Content Purpose                                                                                                                                   |
+| :---: | :------------------- | :-----------: | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1** | `# Purpose`          | **Mandatory** | High-level role of the directory, subsystem boundaries, and primary responsibilities.                                                             |
+| **2** | `## Ownership`       | **Mandatory** | Explicit engineering team or role owning the subsystem (e.g. `Architecture & Tooling Engineers.`).                                                |
+| **3** | `## Local Contracts` | **Mandatory** | Inviolable architectural invariants, domain rules, naming conventions, and constraints governing code inside this directory.                      |
+| _opt_ | `## Key Files`       |  _Optional_   | Bidirectional file inventory mapping every non-test source code file in this directory to its architectural role.                                 |
+| **4** | `## Work Guidance`   | **Mandatory** | Actionable instructions for developers and AI agents on how to modify, extend, or refactor code in this folder.                                   |
 | **5** | `## Verification`    | **Mandatory** | Real, runnable terminal commands (e.g. `vp test run tests/...` or `npm test -- tests/...`, `npm run auditor:...`) to verify changes hermetically. |
-| **6** | `## Child DOX Index` | **Mandatory** | Relative links to child `AGENTS.md` files, or an explicit note stating that no subdirectories exist.                                          |
+| **6** | `## Child DOX Index` | **Mandatory** | Relative links to child `AGENTS.md` files, or an explicit note stating that no subdirectories exist.                                              |
 
 > [!NOTE]
 > **Placement of Optional `## Key Files`**:

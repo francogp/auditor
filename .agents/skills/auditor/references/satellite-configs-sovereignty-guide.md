@@ -22,14 +22,14 @@ To eliminate these hazards, the framework enforces the **Auditor Exclusive SSoT 
 
 The following table documents every satellite configuration file, its governing setup suite, its SSoT section in `.auditor/audit.config.ts`, and its blocking undeclared entries detection rule:
 
-| Satellite Config File | Governing Setup Suite           | SSoT Section in `.auditor/audit.config.ts`                                 | Blocking Undeclared Entries Rule        | Auto-Fix Command      |
-| --------------------- | ------------------------------- | -------------------------------------------------------------------------- | --------------------------------------- | --------------------- |
+| Satellite Config File | Governing Setup Suite           | SSoT Section in `.auditor/audit.config.ts`                                         | Blocking Undeclared Entries Rule        | Auto-Fix Command      |
+| --------------------- | ------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------- | --------------------- |
 | `.fallowrc.json`      | `validate_fallow_config`        | `config.fallow.ignoreGlobs` / `ignorePatterns`, `config.fallow.ignoreDependencies` | `fallow-undeclared-config-entry`        | `npm run auditor:fix` |
-| `vite.config.ts`      | `validate_vite_plus_config`     | `config.vitePlusConfig`, `config.paths.ignoreGlobs`, `config.testCoverage` | `vite-plus-undeclared-config-entry`     | `npm run auditor:fix` |
-| `.stylelintrc.json`   | `validate_stylelint_config`     | `config.stylelint.strictValues.properties`, `ignoreValues`                 | `stylelint-undeclared-config-entry`     | `npm run auditor:fix` |
-| `tsconfig.json`       | `validate_tsconfig`             | `config.paths.ignoreGlobs`, `config.paths.dataRoots`                       | `tsconfig-undeclared-config-entry`      | `npm run auditor:fix` |
-| `.htmlvalidate.json`  | `validate_html_validate_config` | `config.htmlValidate.rules`, `disabledRules`, `extraPlugins`               | `html-validate-undeclared-config-entry` | `npm run auditor:fix` |
-| `.markdownlint.json`  | `validate_markdown_lint_config` | `config.documentation.markdownLint.rules`, `disabledRules`                 | `markdownlint-undeclared-config-entry`  | `npm run auditor:fix` |
+| `vite.config.ts`      | `validate_vite_plus_config`     | `config.vitePlusConfig`, `config.paths.ignoreGlobs`, `config.testCoverage`         | `vite-plus-undeclared-config-entry`     | `npm run auditor:fix` |
+| `.stylelintrc.json`   | `validate_stylelint_config`     | `config.stylelint.strictValues.properties`, `ignoreValues`                         | `stylelint-undeclared-config-entry`     | `npm run auditor:fix` |
+| `tsconfig.json`       | `validate_tsconfig`             | `config.paths.ignoreGlobs`, `config.paths.dataRoots`                               | `tsconfig-undeclared-config-entry`      | `npm run auditor:fix` |
+| `.htmlvalidate.json`  | `validate_html_validate_config` | `config.htmlValidate.rules`, `disabledRules`, `extraPlugins`                       | `html-validate-undeclared-config-entry` | `npm run auditor:fix` |
+| `.markdownlint.json`  | `validate_markdown_lint_config` | `config.documentation.markdownLint.rules`, `disabledRules`                         | `markdownlint-undeclared-config-entry`  | `npm run auditor:fix` |
 
 ---
 

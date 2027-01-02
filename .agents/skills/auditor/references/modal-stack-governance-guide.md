@@ -129,7 +129,6 @@ modalStack.open({
 `@francogp/auditor/modals` provides default motion presets (`'scale-fade'`, `'fade'`, `'slide-up'`, `'slide-down'`, `'slide-left'`, `'slide-right'`, `'none'`), directional placement mapping (`resolveModalPlacementMotionPreset`), and structural layout helpers (`resolveModalStructuralStyles`), all 100% overridable globally or per modal:
 
 ```typescript
-import { gsap } from 'gsap';
 import {
   ModalAnimationController,
   createGsapModalDriver,
@@ -137,6 +136,7 @@ import {
   resolveModalPlacementMotionPreset,
   resolveModalStructuralStyles
 } from '@francogp/auditor/modals';
+import { gsap } from 'gsap';
 
 // Global custom default motion on the stack
 const stack = createModalStack<'Dialog' | 'SideDrawer'>({
@@ -180,14 +180,14 @@ const surfaceStyles = resolveModalStructuralStyles(drawerEntry, {
 All runtime instances (`ModalStackManager`, `ModalDomController`, `ModalAnimationController`, and `ModalSequenceQueue`) automatically define a non-enumerable `__v_skip: true` flag (`markModalNonReactive`) so Vue 3 / Pinia `reactive()` never proxies their internal `Map`/`Set` structures, and all `stack` configuration options accept the structural `ModalStackController<TModalKind, TMeta>` interface so Pinia `store.manager` (`UnwrapRef<ModalStackManager>`) compiles cleanly under `strictFunctionTypes: true` (you may also optionally wrap with `markRaw(...)` for explicit Pinia clarity):
 
 ```typescript
-import { computed, markRaw, shallowRef } from 'vue';
-import { defineStore } from 'pinia';
 import {
   ModalDomController,
   createModalStack,
   type ModalOpenOptions,
   type ModalStackSnapshot
 } from '@francogp/auditor/modals';
+import { defineStore } from 'pinia';
+import { computed, markRaw, shallowRef } from 'vue';
 
 export type AppModalKind = 'Inventory' | 'Shop' | 'Profile' | 'Settings' | 'Confirm';
 
@@ -252,8 +252,6 @@ export const useModalStackStore = defineStore('modalStack', () => {
 
 ```vue
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
-import { gsap } from 'gsap';
 import {
   ModalAnimationController,
   createBackdropPointerGuard,
@@ -262,6 +260,9 @@ import {
   resolveModalDomIds,
   type ModalStackEntry
 } from '@francogp/auditor/modals';
+import { gsap } from 'gsap';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+
 import { useModalStackStore, type AppModalKind, type AppModalMeta } from './modalStackStore';
 
 const props = defineProps<{
@@ -378,12 +379,12 @@ Bind `resolveModalCssVars(entry)` to the modal root element and reference CSS cu
 When domain workflows (such as post-battle rewards, onboarding steps, or multi-stage wizards) must display several modals strictly one after another ordered by priority without `setInterval` polling—and when instantiating `createModalStack` inside UI/store modules governed by `@francogp/domain-type/no-gsap-banned-ui-timers`, inject a GSAP `delayedCall` `timerDriver` on `ModalStackConfig` so exit-animation safety timeouts use GSAP's animation ticker with zero raw `setTimeout`:
 
 ```typescript
-import { gsap } from 'gsap';
 import {
   createModalSequenceQueue,
   createModalStack,
   type ModalTimerDriver
 } from '@francogp/auditor/modals';
+import { gsap } from 'gsap';
 
 type RewardStepKind = 'move_learning' | 'evolution' | 'event_auto_enroll';
 

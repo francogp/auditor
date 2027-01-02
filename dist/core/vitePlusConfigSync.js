@@ -78,7 +78,11 @@ function findLegacyEslintIgnores(projectRoot) {
 */
 function resolveAuditConfigIgnoreGlobs(config, target = "lint", projectRoot = process.cwd()) {
 	const baseIgnores = [...CANONICAL_SYSTEM_IGNORE_GLOBS, "**/*.d.ts"];
-	if (target === "fmt") baseIgnores.push("package-lock.json");
+	if (target === "fmt") {
+		const agentsGlobIdx = baseIgnores.indexOf(".agents/**");
+		if (agentsGlobIdx !== -1) baseIgnores.splice(agentsGlobIdx, 1, ".agents/hooks.json", ".agents/scripts/**", ".agents/plugins.json", ".agents/skills.json");
+		baseIgnores.push("package-lock.json");
+	}
 	const projectIgnores = config.paths?.ignoreGlobs ?? [];
 	const dirIgnores = (config.paths?.ignoredDirs ?? []).map((d) => d.endsWith("/**") ? d : `${d}/**`);
 	const patternIgnores = config.paths?.ignoredPatterns ?? [];

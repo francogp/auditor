@@ -60,22 +60,22 @@ connection errors. Never improvise rules that belong to these skills.
 
 ### Core Skills (Invoke in Every Session)
 
-| Skill | Role in the Loop |
-| --- | --- |
-| `/chrome-devtools` | Live browser control, `reload: true` / `reload: false` traces, `performance_analyze_insight`, `performance_analyze_custom_track`, `take_screenshot`, `take_snapshot`, `get_css_styles`, `emulate`, `lighthouse_audit`, network, and console issues. |
-| `/debug-optimize-lcp` | Track A (initial load) workflow: LCP subparts breakdown, insights, element/HTML audit snippets, waterfall checks, and load-optimization strategy order. |
-| [`/performance-optimization`](../performance-optimization/SKILL.md) | CWV budgets, bottleneck triage, strict `Measure -> Identify -> Fix -> Verify` discipline, noise/revert rule ("neutral is a revert"), and the Attempt Ledger. |
-| `/modern-web-guidance` | Mandatory consultation (`search` + `retrieve`) before editing any HTML, CSS, or client-side JS (containment, `content-visibility`, images, fonts, animations, complex interactions, Baseline fallbacks). |
+| Skill                                                               | Role in the Loop                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/chrome-devtools`                                                  | Live browser control, `reload: true` / `reload: false` traces, `performance_analyze_insight`, `performance_analyze_custom_track`, `take_screenshot`, `take_snapshot`, `get_css_styles`, `emulate`, `lighthouse_audit`, network, and console issues. |
+| `/debug-optimize-lcp`                                               | Track A (initial load) workflow: LCP subparts breakdown, insights, element/HTML audit snippets, waterfall checks, and load-optimization strategy order.                                                                                             |
+| [`/performance-optimization`](../performance-optimization/SKILL.md) | CWV budgets, bottleneck triage, strict `Measure -> Identify -> Fix -> Verify` discipline, noise/revert rule ("neutral is a revert"), and the Attempt Ledger.                                                                                        |
+| `/modern-web-guidance`                                              | Mandatory consultation (`search` + `retrieve`) before editing any HTML, CSS, or client-side JS (containment, `content-visibility`, images, fonts, animations, complex interactions, Baseline fallbacks).                                            |
 
 ### Conditional Specialist Skills (Invoke When Trace Findings Match)
 
-| Symptom / Domain | Skill to Invoke Actively |
-| --- | --- |
-| GSAP tweens, timelines, `ScrollTrigger`, SVG/DOM motion jank | [`/gsap-performance`](../gsap-performance/SKILL.md) |
+| Symptom / Domain                                                                       | Skill to Invoke Actively                                  |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| GSAP tweens, timelines, `ScrollTrigger`, SVG/DOM motion jank                           | [`/gsap-performance`](../gsap-performance/SKILL.md)       |
 | SCSS/CSS rules, GPU layer promotion, `will-change`, transition vs. animation conflicts | [`/scss-best-practices`](../scss-best-practices/SKILL.md) |
-| GC pauses, growing heap, detached DOM nodes hurting FPS | `/memory-leak-debugging` |
-| Focus, ARIA, contrast, or `prefers-reduced-motion` impacted by a fix | `/a11y-debugging` |
-| `list_pages` timeout, `--autoConnect` collision, or MCP connection failure | `/troubleshooting` |
+| GC pauses, growing heap, detached DOM nodes hurting FPS                                | `/memory-leak-debugging`                                  |
+| Focus, ARIA, contrast, or `prefers-reduced-motion` impacted by a fix                   | `/a11y-debugging`                                         |
+| `list_pages` timeout, `--autoConnect` collision, or MCP connection failure             | `/troubleshooting`                                        |
 
 ### Dynamic Plan & Scope Skills
 
@@ -122,7 +122,7 @@ must preserve:
 - **100% functional & feature parity**: Every control, panel, tooltip, hover
   highlight, pan/zoom/scroll interaction, keyboard shortcut, real-time update,
   and automated test continues to work identically.
-- **Real pipeline optimizations only**: Improve *how* the browser computes and
+- **Real pipeline optimizations only**: Improve _how_ the browser computes and
   composites the exact same output—never remove effects, disable or shorten
   animations, lower rendering resolution/DPR, or hide features to chase a
   number.
@@ -213,8 +213,8 @@ native `/chrome-devtools` tools:
    (`LCPBreakdown`, `DocumentLatency`, `RenderBlocking`, `LCPDiscovery`,
    `ForcedReflow`, `NetworkDependencyTree`, etc.).
 3. **Official LCP element & HTML audit snippets**: Run **both** snippets from
-   `/debug-optimize-lcp` (`references/lcp-snippets.md` — *"Identify LCP
-   Element"* and *"Audit Common Issues"*) via `evaluate_script` (`pageId`).
+   `/debug-optimize-lcp` (`references/lcp-snippets.md` — _"Identify LCP
+   Element"_ and _"Audit Common Issues"_) via `evaluate_script` (`pageId`).
 4. **Network waterfall, console & Lighthouse**: Call `list_network_requests` +
    `get_network_request` on the LCP resource and critical assets,
    `list_console_messages` (including browser Issues), and `lighthouse_audit`.
@@ -344,19 +344,19 @@ Repeat until a Step 3 exit condition is met.
 
 ### Track A — Initial Load & CWV (`reload: true`)
 
-| Metric | Baseline (Iter 1) | Previous (Iter N-1) | Current (Iter N) | Delta vs Prev | Status |
-| --- | --- | --- | --- | --- | --- |
-| LCP | ... | ... | ... | ... | Good / Needs Imp. / Poor |
-| INP | ... | ... | ... | ... | ... |
-| CLS | ... | ... | ... | ... | ... |
-| ForcedReflow | ... | ... | ... | ... | ... |
-| Console Errors / Issues | ... | ... | ... | ... | ... |
+| Metric                  | Baseline (Iter 1) | Previous (Iter N-1) | Current (Iter N) | Delta vs Prev | Status                   |
+| ----------------------- | ----------------- | ------------------- | ---------------- | ------------- | ------------------------ |
+| LCP                     | ...               | ...                 | ...              | ...           | Good / Needs Imp. / Poor |
+| INP                     | ...               | ...                 | ...              | ...           | ...                      |
+| CLS                     | ...               | ...                 | ...              | ...           | ...                      |
+| ForcedReflow            | ...               | ...                 | ...              | ...           | ...                      |
+| Console Errors / Issues | ...               | ...                 | ...              | ...           | ...                      |
 
 ### Track B — Interactive & Graphics Rendering (`reload: false`)
 
-| Scenario | Target (Hz / ms) | Avg FPS (pure) | p95 Frame (ms) | Max Frame (pure) | Dropped (native / 60Hz) | Jank (>50ms) | Native Insights | Visual Parity vs Baseline |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `<gesture>` | `... Hz / ... ms` | ... | ... | ... | `... / ...` | ... | ... | Pass / Fail |
+| Scenario    | Target (Hz / ms)  | Avg FPS (pure) | p95 Frame (ms) | Max Frame (pure) | Dropped (native / 60Hz) | Jank (>50ms) | Native Insights | Visual Parity vs Baseline |
+| ----------- | ----------------- | -------------- | -------------- | ---------------- | ----------------------- | ------------ | --------------- | ------------------------- |
+| `<gesture>` | `... Hz / ... ms` | ...            | ...            | ...              | `... / ...`             | ...          | ...             | Pass / Fail               |
 
 ### Findings & Bottlenecks
 
@@ -368,17 +368,17 @@ Repeat until a Step 3 exit condition is met.
 
 ### Attempt Ledger
 
-| Iter | Change | Before → After | Visual / Feature Parity | Verdict | Why |
-| --- | --- | --- | --- | --- | --- |
-| ... | ... | ... | Pass / Fail | kept / reverted | ... |
+| Iter | Change | Before → After | Visual / Feature Parity | Verdict         | Why |
+| ---- | ------ | -------------- | ----------------------- | --------------- | --- |
+| ...  | ...    | ...            | Pass / Fail             | kept / reverted | ... |
 
 ### Gate Decision
 
 `CONTINUE`, `STOP`, or `HALT` — one-sentence justification.
 
-**Exit Evidence**: *(on `STOP`)* include the line defined in [Exit Evidence Contract](#exit-evidence-contract).
+**Exit Evidence**: _(on `STOP`)_ include the line defined in [Exit Evidence Contract](#exit-evidence-contract).
 
-### Next Step *(on standalone `STOP`)*
+### Next Step _(on standalone `STOP`)_
 
 Recommend running [`/safe-commit-loop`](../safe-commit-loop/SKILL.md) for full verification, build, documentation alignment, certified commit, and remote push.
 ```

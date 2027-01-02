@@ -37,30 +37,30 @@
 
 ### Project Context Classification
 
-| Attribute | Value | Notes |
-| :--- | :--- | :--- |
-| **Repository Mode** | `<AUDITOR_REPO \| CONSUMER_PROJECT>` | `<package.json#name>` |
-| **Web Classification** | `<WEB_PROJECT \| NON_WEB_PROJECT>` | `<webRoot>` resolved from `paths.*` |
-| **Security Surface** | `<FULL \| MINIMAL>` | `<mapped trust boundaries>` |
-| **CI Baseline** | `<GREEN \| RED>` | `<npm run auditor status>` |
+| Attribute              | Value                                | Notes                               |
+| :--------------------- | :----------------------------------- | :---------------------------------- |
+| **Repository Mode**    | `<AUDITOR_REPO \| CONSUMER_PROJECT>` | `<package.json#name>`               |
+| **Web Classification** | `<WEB_PROJECT \| NON_WEB_PROJECT>`   | `<webRoot>` resolved from `paths.*` |
+| **Security Surface**   | `<FULL \| MINIMAL>`                  | `<mapped trust boundaries>`         |
+| **CI Baseline**        | `<GREEN \| RED>`                     | `<npm run auditor status>`          |
 
 ### Security Review & Hardening Findings
 
-| Severity | Confidence | Pillar | Location | Finding & Mitigation |
-| :--- | :--- | :--- | :--- | :--- |
-| `(pending)` | `-` | `-` | `-` | `-` |
+| Severity    | Confidence | Pillar | Location | Finding & Mitigation |
+| :---------- | :--------- | :----- | :------- | :------------------- |
+| `(pending)` | `-`        | `-`    | `-`      | `-`                  |
 
 ### Modern Web Guidance Findings (Web Only)
 
-| Guide ID | Status | Location | Recommendation & Fallback |
-| :--- | :--- | :--- | :--- |
-| `(pending or SKIPPED)` | `-` | `-` | `-` |
+| Guide ID               | Status | Location | Recommendation & Fallback |
+| :--------------------- | :----- | :------- | :------------------------ |
+| `(pending or SKIPPED)` | `-`    | `-`      | `-`                       |
 
 ### Advisory Tools & Targeted Refactor Candidates
 
-| Tool | Candidates | Priority | Suggested Action |
-| :--- | :--- | :--- | :--- |
-| `(pending)` | `-` | `-` | `-` |
+| Tool        | Candidates | Priority | Suggested Action |
+| :---------- | :--------- | :------- | :--------------- |
+| `(pending)` | `-`        | `-`      | `-`              |
 
 ### Prioritized Improvement Plan
 

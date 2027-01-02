@@ -13,7 +13,7 @@ At the start of every update-discovery request (including typos and compound req
   2. `@francogp/auditor` itself (`npm run auditor:update check` in `CONSUMER_PROJECT`).
   3. Agent skills (`npm exec --yes -- skills check` + `/find-skills` + `.agents/skills/`).
   4. Configured upstream runtimes/stacks (Node.js, Docker Engine/Desktop via `docker --version`, and `supabase/supabase` `docker/` when applicable).
-  Returning a libraries-only report without the **Skills Status Table** on an unqualified query is strictly incomplete.
+     Returning a libraries-only report without the **Skills Status Table** on an unqualified query is strictly incomplete.
 - **Active Skill Path**: Always read these guides from `.agents/skills/auditor/references/` — NEVER search or grep inside `node_modules/@francogp/auditor/`.
 - **Compound Prompts Rule**: If the user asks to search for updates **and** fix audit errors in the same turn, you may diagnose/fix blocking audit errors, but you MUST still produce the complete Update Discovery report (Phases 0–3) and you MUST NOT run `node -e` or modify `package.json` / `package-lock.json` to upgrade libraries until Phase 4 approval.
 
@@ -23,10 +23,10 @@ At the start of every update-discovery request (including typos and compound req
 
 Inspect `package.json#name` at the active workspace root first:
 
-| Mode | Condition | Scope of `/find-skills` & `npm outdated` | How `@francogp/auditor` Updates Are Handled |
-| :--- | :--- | :--- | :--- |
-| `AUDITOR_REPO` | `package.json#name === '@francogp/auditor'` | Auditor's own `dependencies`, `devDependencies`, `peerDependencies`, `skills-lock.json`, and upstream `supabase/supabase` `docker/` changelog. | Updates may be executed normally inside the repo upon user approval (updating `peerDependencies`, skills, and `SUPABASE_DOCKER_SCHEMA_VERSION` if needed). |
-| `CONSUMER_PROJECT` | `package.json#name !== '@francogp/auditor'` | Strictly the **user's host project** (`package.json`, `skills-lock.json`, and stack-relevant skills). | Check read-only via `npm run auditor:update check` (NEVER run `npm run auditor:update` during discovery). If outdated, report `@francogp/auditor` as **one more row** in the Pending Libraries table with its changelog summary and `npm run auditor:update` as the upgrade action. |
+| Mode               | Condition                                   | Scope of `/find-skills` & `npm outdated`                                                                                                       | How `@francogp/auditor` Updates Are Handled                                                                                                                                                                                                                                         |
+| :----------------- | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUDITOR_REPO`     | `package.json#name === '@francogp/auditor'` | Auditor's own `dependencies`, `devDependencies`, `peerDependencies`, `skills-lock.json`, and upstream `supabase/supabase` `docker/` changelog. | Updates may be executed normally inside the repo upon user approval (updating `peerDependencies`, skills, and `SUPABASE_DOCKER_SCHEMA_VERSION` if needed).                                                                                                                          |
+| `CONSUMER_PROJECT` | `package.json#name !== '@francogp/auditor'` | Strictly the **user's host project** (`package.json`, `skills-lock.json`, and stack-relevant skills).                                          | Check read-only via `npm run auditor:update check` (NEVER run `npm run auditor:update` during discovery). If outdated, report `@francogp/auditor` as **one more row** in the Pending Libraries table with its changelog summary and `npm run auditor:update` as the upgrade action. |
 
 ---
 

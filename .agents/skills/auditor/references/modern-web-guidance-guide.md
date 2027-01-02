@@ -61,6 +61,7 @@ npm exec --yes -- modern-web-guidance@latest legacy-scan src --json
 ```
 
 **Mandatory 4-Step Verification Loop for `legacy-scan`**:
+
 1. **Scan**: Execute `legacy-scan <path> --json` on the target web directory (e.g. `src` or `src/components`).
 2. **Verify**: Evaluate every finding against its `keepWhen` / `dropWhen` rubric; discard false positives (browser fallbacks, cross-file helpers, vendor code).
 3. **Retrieve & Report**: Call `retrieve "<guide-id>"` for each verified finding and include it in your Improvement Plan / audit report alongside `@francogp/auditor` findings (noting that `legacy-scan` covers ~20% of the catalog with deterministic rules).
@@ -70,15 +71,16 @@ npm exec --yes -- modern-web-guidance@latest legacy-scan src --json
 
 ## 3. Mandatory Integration with `/auditor` Workflows
 
-| User Request / Auditor Trigger | Required `auditor` Scripts | Required `/modern-web-guidance` Actions |
-| :--- | :--- | :--- |
-| **Web / UI Audit** (`validate_accessibility`, `validate_web_performance`, `validate_component_styles`, `validate_html_validate`) | `npm run auditor` / `npm run auditor:next` | Run `search` + `retrieve` for any failing UI/CSS/DOM domain, or `legacy-scan src --json` for broad frontend audits. |
-| **Improvement Advice & Refactoring** (`auditor:config`, `auditor:motion`, `auditor:magic`, "qué mejoras recomiendas") | `npm run auditor:config` / `auditor:magic discover` / `auditor:motion discover` | Run `legacy-scan src --json` + `search`/`retrieve` for relevant UI primitives (`dialog`, `popover`, `forms`, `performance`, `css`) so recommendations reflect modern Baseline Web standards. |
-| **Building or Fixing Web UI** (`.vue`, `.html`, `.scss`, client `.ts`) | `npm run auditor:lint` | Run `search` + `retrieve` **first**, adapt vanilla HTML/CSS/JS patterns to Vue 3 (`showModal()` via template refs, `:root`/`@starting-style` unscoped), and respect Baseline fallback policies. |
+| User Request / Auditor Trigger                                                                                                   | Required `auditor` Scripts                                                      | Required `/modern-web-guidance` Actions                                                                                                                                                         |
+| :------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Web / UI Audit** (`validate_accessibility`, `validate_web_performance`, `validate_component_styles`, `validate_html_validate`) | `npm run auditor` / `npm run auditor:next`                                      | Run `search` + `retrieve` for any failing UI/CSS/DOM domain, or `legacy-scan src --json` for broad frontend audits.                                                                             |
+| **Improvement Advice & Refactoring** (`auditor:config`, `auditor:motion`, `auditor:magic`, "qué mejoras recomiendas")            | `npm run auditor:config` / `auditor:magic discover` / `auditor:motion discover` | Run `legacy-scan src --json` + `search`/`retrieve` for relevant UI primitives (`dialog`, `popover`, `forms`, `performance`, `css`) so recommendations reflect modern Baseline Web standards.    |
+| **Building or Fixing Web UI** (`.vue`, `.html`, `.scss`, client `.ts`)                                                           | `npm run auditor:lint`                                                          | Run `search` + `retrieve` **first**, adapt vanilla HTML/CSS/JS patterns to Vue 3 (`showModal()` via template refs, `:root`/`@starting-style` unscoped), and respect Baseline fallback policies. |
 
 ### Web Project Detection Rule (`WEB_PROJECT` vs `NON_WEB_PROJECT`)
 
 Only run `/modern-web-guidance` when the project is classified as `WEB_PROJECT`:
+
 - `package.json` declares frontend UI dependencies (`vue`, `react`, `svelte`, `astro`, `nuxt`, `next`, `solid-js`) or a root `index.html` exists, **or**
 - `.vue`, `.html`, `.scss`, or `.css` files exist inside the roots configured in `.auditor/audit.config.ts` (`paths.componentsRoots`, `paths.viewsRoots`, `paths.stylesRoots`, `paths.codeRoots`; resolve `<webRoot>` dynamically from those configured paths, never hardcode `src/`).
 

@@ -209,7 +209,7 @@ Architecture & Tooling Engineers.
 - [`version.ts`](./version.ts): Runtime Single Source of Truth for framework version, build ID, and timestamp metadata.
 - [`versionAnalyzer.ts`](./versionAnalyzer.ts): Heuristic Git diff analyzer, subsystem impact classifier, CandidateVersions contract, and SemVer bump calculation engine (supporting major, minor, patch, and build).
 - [`viteConfigAst.ts`](./viteConfigAst.ts): Pure TypeScript Compiler AST parser, inspector, builder, and transformer for `vite.config.ts` and legacy configuration files.
-- [`vitePlusConfigSync.ts`](./vitePlusConfigSync.ts): Canonical Vite+ configuration builder, synchronization engine, and non-destructive legacy config migrator.
+- [`vitePlusConfigSync.ts`](./vitePlusConfigSync.ts): Canonical Vite+ configuration builder, synchronization engine, and non-destructive legacy config migrator (replaces `.agents/**` in `fmt.ignorePatterns` with `.agents/hooks.json`, `.agents/scripts/**`, `.agents/plugins.json`, and `.agents/skills.json` so local non-locked skills are formatted natively by `vp fmt` while `skills-lock.json` entries remain ignored via `getLockedSkillsIgnoreGlobs()`).
 - [`vitePrecompressPlugin.ts`](./vitePrecompressPlugin.ts): Canonical Vite+ precompression plugin using native Node.js 26+ node:zlib (Brotli Q11, Gzip L9) with multi-server scaffolding (Nginx, Apache, Caddy).
 - [`vueSfcParser.ts`](./vueSfcParser.ts): Canonical Vue Single File Component (SFC) block extractor for template, script, and style blocks.
 
